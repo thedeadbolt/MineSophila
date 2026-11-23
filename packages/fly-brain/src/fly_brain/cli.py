@@ -1790,6 +1790,26 @@ def _heading_angles(
     return angles
 
 
+def _release_settings(
+    config: ConnectomeModelConfig, component_types: dict[str, set[str]]
+) -> tuple[tuple[tuple[str, float], ...], tuple[str, ...]]:
+    """Release thresholds per cell type and the spiking types, from ``neuron_models``.
+
+    Explicit ``release_thresholds`` win; every cell type of a threshold or spiking component
+    otherwise starts at ``release_threshold_initial``.
+    """
+    thresholds = dict(config.release_thresholds)
+    spiking: set[str] = set()
+    for component, kind in config.neuron_models.items():
+        if kind == "graded":
+            continue
+        for cell_type in component_types.get(component, set()):
+            thresholds.setdefault(cell_type, config.release_threshold_initial)
+            if kind == "spiking":
+                spiking.add(cell_type)
+    return tuple(sorted(thresholds.items())), tuple(sorted(spiking))
+
+
 def _goal_plasticity(
     graph: ConnectomeGraph,
     components: dict[str, NetworkComponent],
@@ -1949,6 +1969,16 @@ def _build_connectome(
         extra_specs=data_driven_component_specs(goal_types, steering_types),
     )
     components = {component.spec.name: component for component in network.components}
+    component_types = {
+        name: set(
+            graph.neurons.cell_types[
+                np.isin(graph.neurons.neuron_ids, component.neuron_ids)
+            ].tolist()
+        )
+        for name, component in components.items()
+        if name in config.neuron_models
+    }
+    release_thresholds, spiking_types = _release_settings(config, component_types)
     input_map = build_receptor_input_map(layout, graph, components["photoreceptors"])
     readout_neuron_ids = np.unique(
         np.concatenate([components[name].neuron_ids for name in config.readout_components])
@@ -1975,8 +2005,10 @@ def _build_connectome(
         LeakyRateDynamics(
             config.time_constant,
             config.activation,
-            tuple(sorted(config.release_thresholds.items())),
+            release_thresholds,
             config.release_threshold_sharpness,
+            learn_release_thresholds=config.learn_release_thresholds,
+            spiking_types=spiking_types,
         ),
         SynapseCountPolicy(
             config.initial_edge_gain,

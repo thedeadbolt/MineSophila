@@ -270,3 +270,40 @@ def test_gains_transfer_by_type_pair_name() -> None:
 
     np.testing.assert_allclose(raw, [-1.0, 0.5, 9.0])
     assert matched == 2
+
+
+def test_neuron_models_assign_release_per_component() -> None:
+    from fly_brain.cli import _release_settings  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.models import ConnectomeModelConfig
+
+    config = ConnectomeModelConfig(
+        activation="graded",
+        components=("photoreceptors", "visual_projection", "goal_circuit", "steering_outputs"),
+        neuron_models={"steering_outputs": "threshold", "goal_circuit": "spiking"},
+        release_thresholds={"PFL3": 0.2},
+        release_threshold_initial=-0.1,
+    )
+    types = {"steering_outputs": {"DNa02", "LAL121"}, "goal_circuit": {"FC2A", "PFL3"}}
+
+    thresholds, spiking = _release_settings(config, types)
+
+    assert thresholds == (("DNa02", -0.1), ("FC2A", -0.1), ("LAL121", -0.1), ("PFL3", 0.2))
+    assert spiking == ("FC2A", "PFL3")
+
+
+def test_neuron_models_are_validated() -> None:
+    from fly_brain.models import ConnectomeModelConfig
+
+    with pytest.raises(ValueError, match="neuron model"):
+        ConnectomeModelConfig(
+            activation="graded",
+            components=("photoreceptors", "visual_projection"),
+            neuron_models={"visual_projection": "bursting"},  # pyright: ignore[reportArgumentType]
+        )
+    with pytest.raises(ValueError, match="not a selected component"):
+        ConnectomeModelConfig(activation="graded", neuron_models={"compass": "threshold"})
+    with pytest.raises(ValueError, match="graded"):
+        ConnectomeModelConfig(
+            components=("photoreceptors", "visual_projection"),
+            neuron_models={"visual_projection": "threshold"},
+        )

@@ -65,6 +65,14 @@ class ConnectomeModelConfig:
     compass_type_bias: dict[str, float] = field(default_factory=dict[str, float])
     release_thresholds: dict[str, float] = field(default_factory=dict[str, float])
     release_threshold_sharpness: float = 20.0
+    # Per selected component: "graded" (default), "threshold" (smooth rectifier, a firing-rate
+    # stand-in for spiking) or "spiking" (all-or-none with reset). Types without an explicit
+    # release_thresholds entry start at release_threshold_initial.
+    neuron_models: dict[str, Literal["graded", "threshold", "spiking"]] = field(
+        default_factory=dict[str, Literal["graded", "threshold", "spiking"]]
+    )
+    release_threshold_initial: float = -0.1
+    learn_release_thresholds: bool = False
     egocentric_input: Literal["none", "pfn_vector"] = "none"
     goal_plasticity: Literal["none", "tangential_fc2"] = "none"
     readout_signal: Literal["state", "release"] = "state"
@@ -75,6 +83,17 @@ class ConnectomeModelConfig:
     goal_type_bias: dict[str, float] = field(default_factory=dict[str, float])
 
     def __post_init__(self) -> None:
+        for component, kind in self.neuron_models.items():
+            if kind not in {"graded", "threshold", "spiking"}:
+                raise ValueError(f"unsupported neuron model {kind!r} for {component!r}")
+            if component not in self.components:
+                raise ValueError(f"neuron model for {component!r}: not a selected component")
+        if any(kind != "graded" for kind in self.neuron_models.values()) and (
+            self.activation != "graded"
+        ):
+            raise ValueError("threshold and spiking neuron models need graded dynamics")
+        if not np.isfinite(self.release_threshold_initial):
+            raise ValueError("release_threshold_initial must be finite")
         if not np.isfinite(self.goal_auxiliary_weight) or self.goal_auxiliary_weight < 0:
             raise ValueError("goal_auxiliary_weight must be non-negative")
         if not 0 < self.goal_bump_gain <= 2:
