@@ -29,6 +29,9 @@ class LeakyRateDynamics:
     release_sharpness: float = 20.0
     # Treat the thresholds above as initial values of trainable parameters, one per cell type.
     learn_release_thresholds: bool = False
+    # Cell types simulated as spiking: all-or-none release when the state crosses the type's
+    # release threshold, then a reset to rest. Trained with a surrogate gradient.
+    spiking_types: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not np.isfinite(self.time_constant) or self.time_constant <= 0:
@@ -40,6 +43,9 @@ class LeakyRateDynamics:
         names = [name for name, _ in self.release_thresholds]
         if len(names) != len(set(names)):
             raise ValueError("release threshold cell types must be unique")
+        missing = set(self.spiking_types) - {name for name, _ in self.release_thresholds}
+        if missing:
+            raise ValueError(f"spiking types need a release threshold: {sorted(missing)}")
         if self.learn_release_thresholds and not self.release_thresholds:
             raise ValueError("learn_release_thresholds needs release_thresholds to learn")
         if self.release_thresholds and self.activation != "graded":
@@ -64,6 +70,14 @@ class LeakyRateDynamics:
         if self.activation == "graded":
             return 0.5 * jnp.tanh(2.0 * state)
         return state
+
+    def spike(self, state: jax.Array, threshold: jax.Array) -> jax.Array:
+        """All-or-none spike (0 or 1) forward; fast-sigmoid surrogate gradient backward."""
+        distance = state - threshold
+        sharpness = self.release_sharpness
+        surrogate = 0.5 * (1.0 + sharpness * distance / (1.0 + jnp.abs(sharpness * distance)))
+        hard = (distance > 0).astype(state.dtype)
+        return surrogate + jax.lax.stop_gradient(hard - surrogate)
 
     def thresholded_release(self, state: jax.Array, threshold: jax.Array) -> jax.Array:
         """Graded release behind a smooth threshold (ADR 0028), zero at rest.

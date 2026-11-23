@@ -560,3 +560,60 @@ def test_learned_release_thresholds_are_trainable_per_cell_type() -> None:
     assert fixed.initialize_parameters(0).release_threshold.shape == (0,)
     with pytest.raises(ValueError, match="learn"):
         LeakyRateDynamics(activation="graded", learn_release_thresholds=True)
+
+
+def _spiking_brain() -> BrainCompiler:
+    return BrainCompiler(
+        BrainModelSpec(
+            network(graph()),
+            (
+                InputPort(
+                    "receptors",
+                    np.array([1, 2]),
+                    InjectionRule.CLAMPED,
+                    BiologicalStatus.APPROXIMATION,
+                ),
+            ),
+            OutputHead("localisation", np.array([4]), 2),
+            LeakyRateDynamics(
+                time_constant=2.0,
+                activation="graded",
+                release_thresholds=(("relay", 0.2),),
+                spiking_types=("relay",),
+            ),
+            SynapseCountPolicy(use_neurotransmitter_signs=False),
+        )
+    )
+
+
+def test_spiking_neurons_fire_intermittently_and_reset() -> None:
+    model = _spiking_brain().compile()
+    parameters = model.initialize_parameters(0)
+
+    def relay_spikes(drive: float) -> np.ndarray:
+        inputs = jnp.full((60, 1, 2), drive, dtype=jnp.float32)
+        activity = np.asarray(model.run(parameters, model.initialize_state(1), inputs).activity)
+        release = np.asarray(model.release(jnp.asarray(activity[:, 0])))
+        return release[:, 2]
+
+    weak, strong = relay_spikes(0.3), relay_spikes(1.0)
+
+    assert model.spike_gate is not None
+    assert model.spike_gate.tolist() == [False, False, True, False]
+    assert set(np.round(strong, 6).tolist()) <= {0.0, 0.5}  # all-or-none
+    assert 0 < (strong > 0).sum() < strong.size  # fires, then resets
+    assert (strong > 0).sum() > (weak > 0).sum()  # stronger drive, more spikes
+
+
+def test_spiking_neurons_pass_surrogate_gradients() -> None:
+    model = _spiking_brain().compile()
+    parameters = model.initialize_parameters(0)
+    inputs = jnp.full((30, 1, 2), 0.8, dtype=jnp.float32)
+
+    def loss(p: BrainParameters) -> jax.Array:
+        return jnp.sum(model.run(p, model.initialize_state(1), inputs).output ** 2)
+
+    gradients = jax.grad(loss)(parameters)
+
+    assert all(bool(jnp.isfinite(leaf).all()) for leaf in jax.tree.leaves(gradients))
+    assert float(jnp.abs(gradients.edge_gain).sum()) > 0

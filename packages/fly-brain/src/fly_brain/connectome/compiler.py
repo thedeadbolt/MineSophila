@@ -145,6 +145,7 @@ class CompiledBrain:
     release_threshold: NDArray[np.float32] | None = None
     release_group: NDArray[np.int32] | None = None  # gated type per neuron, -1 if graded
     release_group_initial: NDArray[np.float32] | None = None
+    spike_gate: NDArray[np.bool_] | None = None  # spiking neurons (a subset of the gated ones)
     egocentric_source_indexes: NDArray[np.int32] | None = None
     egocentric_target_indexes: NDArray[np.int32] | None = None
     egocentric_target_offsets: NDArray[np.float32] | None = None
@@ -172,7 +173,18 @@ class CompiledBrain:
             learned = parameters.release_threshold[jnp.maximum(group, 0)]
             threshold = jnp.where(group >= 0, learned, threshold)
         gated = self.dynamics.thresholded_release(activity, threshold[None, :])
+        if self.spike_gate is not None:
+            spikes = 0.5 * self.dynamics.spike(activity, threshold[None, :])
+            gated = jnp.where(jnp.asarray(self.spike_gate)[None, :], spikes, gated)
         return jnp.where(jnp.asarray(self.release_gate)[None, :], gated, graded)
+
+    def _threshold(self, parameters: BrainParameters) -> jax.Array:
+        threshold = jnp.asarray(self.release_threshold)
+        if self.release_group is not None and parameters.release_threshold.shape[0] > 0:
+            group = jnp.asarray(self.release_group)
+            learned = parameters.release_threshold[jnp.maximum(group, 0)]
+            threshold = jnp.where(group >= 0, learned, threshold)
+        return threshold
 
     def initialize_parameters(self, seed: int = 0) -> BrainParameters:
         key = jax.random.key(seed)
@@ -271,6 +283,12 @@ class CompiledBrain:
         if not self.parameter_policy.train_neuron_bias:
             bias = jax.lax.stop_gradient(bias)
         activity = self.dynamics.transition(state.activity, drive + bias, self.dt)
+        if self.spike_gate is not None:
+            # Neurons that spiked this transition reset to rest.
+            fired = self.dynamics.spike(state.activity, self._threshold(parameters)[None, :])
+            activity = jnp.where(
+                jnp.asarray(self.spike_gate)[None, :], activity * (1.0 - fired), activity
+            )
         for targets, port_values in clamped:
             activity = activity.at[:, targets].set(port_values)
         output = activity[:, self.readout_indexes] @ parameters.readout_weights
@@ -384,6 +402,12 @@ class BrainCompiler:
         offsets = [0]
         for port in self.spec.input_ports:
             offsets.append(offsets[-1] + port.neuron_ids.size)
+        gate, threshold = self._release_gate(graph.neurons.cell_types)
+        group, group_initial = self._release_groups(graph.neurons.cell_types)
+        source_ego, target_ego, offsets_ego = self._egocentric(neuron_ids)
+        plastic, rate_group, rate_count, gate_sources = self._plastic(
+            neuron_ids, sources, targets, graph.neurons.cell_types
+        )
         return CompiledBrain(
             readonly(neuron_ids.astype(np.int64, copy=False)),
             readonly(sources),
@@ -401,10 +425,18 @@ class BrainCompiler:
             self.spec.parameter_policy,
             self.spec.dt,
             self.spec.output_head.output_width,
-            *self._release_gate(graph.neurons.cell_types),
-            *self._release_groups(graph.neurons.cell_types),
-            *self._egocentric(neuron_ids),
-            *self._plastic(neuron_ids, sources, targets, graph.neurons.cell_types),
+            release_gate=gate,
+            release_threshold=threshold,
+            release_group=group,
+            release_group_initial=group_initial,
+            spike_gate=self._spike_gate(graph.neurons.cell_types),
+            egocentric_source_indexes=source_ego,
+            egocentric_target_indexes=target_ego,
+            egocentric_target_offsets=offsets_ego,
+            plastic_edge_indexes=plastic,
+            plastic_rate_group=rate_group,
+            plastic_rate_count=rate_count,
+            gate_source_indexes=gate_sources,
         )
 
     def _plastic(
@@ -431,6 +463,15 @@ class BrainCompiler:
             int(group.max() + 1),
             readonly(np.searchsorted(neuron_ids, rule.gate_source_ids).astype(np.int32)),
         )
+
+    def _spike_gate(self, cell_types: NDArray[np.str_]) -> NDArray[np.bool_] | None:
+        spiking = self.spec.dynamics.spiking_types
+        if not spiking:
+            return None
+        gate = np.isin(cell_types, list(spiking))
+        if not gate.any():
+            raise ValueError("spiking types name no cell type in the network")
+        return readonly(gate)
 
     def _release_groups(
         self, cell_types: NDArray[np.str_]
