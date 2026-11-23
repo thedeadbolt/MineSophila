@@ -358,3 +358,63 @@ current behaviour.
   `bump_phase` turns. Comment the field list on #30 and #32.
 - [ ] **Step 5: Commit** `docs(fly-brain): add fan-shaped-body goal memory results`. Then update
   ADR 0028 and ADR 0030 to Accepted if the user agrees.
+
+---
+
+## Revision 2 (2026-11-23): synaptic goal store, MVP first
+
+Tasks 4–7 above assumed FC2 holds the goal in activity. The stage-1 fit and the data-driven
+attractor test (ADR 0031) show the anatomy does not support that, so ADR 0032 replaces them
+with a synaptic goal store. The user's direction is MVP first: no separate plasticity fit
+(clip training uses truncation long enough to span occlusions), GPU acceleration later if
+needed, and as many neurons and parameters as needed. Tasks 1–3 stand, as do the PFL3 probe and
+write-path code.
+
+### Task R1: Data-driven goal circuit and steering outputs
+- `MaleCNSLoader.input_share_types(target_types, minimum_share=0.01) -> tuple[str, ...]` and
+  `output_share_types(source_types, minimum_share=0.02)`: shares over edges at or above the
+  loader threshold, from the raw weights.
+- Components `goal_circuit` (types giving ≥1% of input to FC2*, hDelta*, PFL3, plus those
+  targets) and `steering_outputs` (types receiving ≥2% of PFL3 output). They are resolved in
+  `_build_connectome` from the loader, and their type lists are recorded in the report.
+- Tests: on the `write_release` fixture, both share functions return the expected types for a
+  planted share.
+
+### Task R2: Plastic tangential → FC2 synapses
+- `CompiledBrain.plastic_edge_indexes` (edges whose source type starts with "FB" and whose
+  target type starts with "FC2"), `plastic_rate_group` (the source type per plastic edge), and
+  `gate_source_indexes` (visual projection).
+- `BrainState` gains `fast: jax.Array = (B, 0)`. `BrainParameters` gains `plastic_log_rate`
+  (per rate group), `plastic_threshold`, `plastic_log_decay` and `gate_weights` (sources, 1)
+  plus `gate_bias`. Old checkpoints load: all default to empty.
+- In `step`, the plastic edges use `w · g · (1 + tanh(u))`, and
+  `u ← u + exp(log_rate)·γ·(r_pre·(r_post − θ) − exp(log_decay)·u)` with
+  `γ = sigmoid(release[gate] @ gate_weights + gate_bias)`.
+- Tests:
+  - with the gate forced open while a target is driven, then closed, the plastic weight stays
+    changed and the target's drive from a tonic source stays shaped;
+  - with no plastic edges the step output is bit-identical;
+  - old checkpoints load.
+
+### Task R3: Config, gain transfer and readout
+- `ConnectomeModelConfig`: `goal_plasticity: "none" | "tangential_fc2"`, which requires
+  `goal_circuit`.
+- `--initial-checkpoint-config OLD.json`: rebuild the old brain, map its gains onto the new
+  one by `SOURCE>TARGET` name, and default pairs it lacks to the initial gain. Biases transfer
+  by body id.
+- Config `connectome-clips-central-complex-goal-store-v1.json`:
+  - the fitted compass;
+  - components = compass config + `goal_circuit`, `vector_inputs`, `steering_outputs`;
+  - `weight_normalization: "full"`;
+  - `egocentric_input: "pfn_vector"`;
+  - `goal_plasticity: "tangential_fc2"`;
+  - thresholded release on PEN, PFN and PFL3;
+  - `readout_components: ["steering_outputs"]`;
+  - `truncation_steps: 128`.
+- Tests: config validation; name-based gain transfer on fixture brains.
+
+### Task R4: Train, evaluate, deliver
+- Train batch B (then A) detached, and score `test_occluded` against the GRUs, the projection
+  readout, the fitted-integrator compass and the 16.8° ceiling.
+- `trace-clip` gains the plastic weights' column profile and `goal_phase`.
+- Results doc, plan status, viewer comments (#32, #33).
