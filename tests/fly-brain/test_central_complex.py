@@ -122,3 +122,19 @@ def test_cell_types_without_fan_shaped_body_are_unchanged() -> None:
     assert not set(plain) & set(fan_shaped_body_cell_types())
     assert set(central_complex_cell_types()) <= set(plain)
     assert set(with_fb) == set(plain) | set(fan_shaped_body_cell_types())
+
+
+def test_data_driven_specs_select_given_types_and_skip_empty_lists() -> None:
+    from fly_brain.connectome.central_complex import data_driven_component_specs
+
+    specs = data_driven_component_specs(("FC2A", "FB5A"), ())
+
+    assert [spec.name for spec in specs] == ["goal_circuit"]
+    assert specs[0].role.value == "memory"
+    network = build_first_visual_network(
+        _graph(),
+        component_names=("photoreceptors", "visual_projection", "goal_circuit"),
+        extra_specs=data_driven_component_specs(("FB5A",), ()),
+    )
+    by_name = {item.spec.name: item for item in network.components}
+    assert by_name["goal_circuit"].neuron_ids.tolist() == [9]

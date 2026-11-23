@@ -53,6 +53,54 @@ class MaleCNSLoader:
         if self.minimum_synapse_count < 1:
             raise ValueError("minimum_synapse_count must be positive")
 
+    def input_share_types(
+        self, target_groups: tuple[tuple[str, ...], ...], *, minimum_share: float
+    ) -> tuple[str, ...]:
+        """Cell types giving at least ``minimum_share`` of any target group's input.
+
+        Shares are over edges at or above ``minimum_synapse_count``. Each group's total input is
+        pooled over its cell types. Untyped neurons are not reported.
+        """
+        types = self._types()
+        weights = self._strong_weights()
+        found: set[str] = set()
+        for group in target_groups:
+            targets = [body for body, cell_type in types.items() if cell_type in group]
+            edges = weights.filter(pc.is_in(weights["body_post"], value_set=pa.array(targets)))
+            found |= _shares(
+                edges["body_pre"].to_pylist(), edges["weight"].to_pylist(), types, minimum_share
+            )
+        return tuple(sorted(found))
+
+    def output_share_types(
+        self, source_types: tuple[str, ...], *, minimum_share: float
+    ) -> tuple[str, ...]:
+        """Cell types receiving at least ``minimum_share`` of ``source_types``' pooled output."""
+        types = self._types()
+        weights = self._strong_weights()
+        sources = [body for body, cell_type in types.items() if cell_type in source_types]
+        edges = weights.filter(pc.is_in(weights["body_pre"], value_set=pa.array(sources)))
+        found = _shares(
+            edges["body_post"].to_pylist(), edges["weight"].to_pylist(), types, minimum_share
+        )
+        return tuple(sorted(found))
+
+    def _types(self) -> dict[int, str]:
+        table = feather.read_table(
+            self.root / _FILES["annotations"][0], columns=["bodyId", "type"], memory_map=True
+        )
+        return {
+            int(body): str(cell_type)
+            for body, cell_type in zip(
+                table["bodyId"].to_pylist(), table["type"].to_pylist(), strict=True
+            )
+            if cell_type
+        }
+
+    def _strong_weights(self) -> pa.Table:
+        weights = feather.read_table(self.root / _FILES["weights"][0], memory_map=True)
+        return weights.filter(pc.greater_equal(weights["weight"], self.minimum_synapse_count))
+
     def annotation_ids(
         self,
         *,
@@ -201,3 +249,15 @@ def _verify(path: Path, expected: str) -> None:
             digest.update(block)
     if digest.hexdigest() != expected:
         raise ValueError(f"MaleCNS artifact checksum mismatch: {path.name}")
+
+
+def _shares(
+    partners: list[int], counts: list[int], types: dict[int, str], minimum_share: float
+) -> set[str]:
+    totals: dict[str, int] = {}
+    for partner, count in zip(partners, counts, strict=True):
+        name = types.get(int(partner))
+        if name:
+            totals[name] = totals.get(name, 0) + int(count)
+    pooled = sum(counts)
+    return {name for name, count in totals.items() if pooled and count / pooled >= minimum_share}

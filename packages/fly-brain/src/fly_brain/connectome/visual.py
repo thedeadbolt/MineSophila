@@ -103,9 +103,12 @@ def build_first_visual_network(
     *,
     minimum_synapse_count: int = 5,
     component_names: tuple[str, ...] | None = None,
+    extra_specs: tuple[ComponentSpec, ...] = (),
 ) -> BrainNetwork:
+    """Assemble named components; ``extra_specs`` adds components resolved at load time."""
     resolver = ComponentResolver(graph)
     specs = (
+        *extra_specs,
         *first_visual_component_specs(),
         visual_kenyon_input_component_spec(minimum_synapse_count),
         visual_kenyon_component_spec(minimum_synapse_count),

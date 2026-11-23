@@ -43,12 +43,18 @@ from fly_brain.connectome.central_complex import (
     ANTERIOR_VISUAL_INPUT_TYPES,
     COMPASS_TYPES,
     FAN_SHAPED_BODY_COLUMN_TYPES,
+    GOAL_CIRCUIT_COMPONENT,
+    GOAL_CIRCUIT_INPUT_SHARE,
+    GOAL_CIRCUIT_TARGETS,
     GOAL_MEMORY_TYPES,
     GOAL_TANGENTIAL_TYPES,
     RING_NEURON_TYPES,
+    STEERING_OUTPUT_COMPONENT,
+    STEERING_OUTPUT_SHARE,
     STEERING_TYPES,
     TUBERCLE_BULB_TYPES,
     VECTOR_INPUT_TYPES,
+    data_driven_component_specs,
 )
 from fly_brain.connectome.compass import (
     CompassOperatingPoint,
@@ -1675,14 +1681,37 @@ def _load_connectome_config(
         raise ValueError(f"invalid connectome experiment setting: {error}") from error
 
 
-def _connectome_cell_types(config: ConnectomeModelConfig) -> tuple[str, ...]:
+def _connectome_cell_types(
+    config: ConnectomeModelConfig, data_driven: tuple[str, ...] = ()
+) -> tuple[str, ...]:
     """Named cell types to load; central-complex and fan-shaped-body types only when selected."""
     cell_types = PHOTORECEPTOR_TYPES + LAMINA_RELAY_TYPES + MEDULLA_RELAY_TYPES
     if set(CENTRAL_COMPLEX_COMPONENTS).intersection(config.components):
         cell_types += central_complex_cell_types()
     if set(FAN_SHAPED_BODY_COMPONENTS).intersection(config.components):
         cell_types += fan_shaped_body_cell_types()
-    return cell_types
+    return cell_types + data_driven
+
+
+def _data_driven_types(
+    connectome_root: Path, config: ConnectomeModelConfig
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Goal-circuit and steering-output cell types (ADR 0032), when those components are used."""
+    loader = MaleCNSLoader(
+        connectome_root,
+        minimum_synapse_count=config.minimum_synapse_count,
+        verify_checksums=False,
+    )
+    goal: tuple[str, ...] = ()
+    steering: tuple[str, ...] = ()
+    if GOAL_CIRCUIT_COMPONENT in config.components:
+        found = loader.input_share_types(
+            GOAL_CIRCUIT_TARGETS, minimum_share=GOAL_CIRCUIT_INPUT_SHARE
+        )
+        goal = tuple(sorted(set(found) | {t for group in GOAL_CIRCUIT_TARGETS for t in group}))
+    if STEERING_OUTPUT_COMPONENT in config.components:
+        steering = loader.output_share_types(("PFL3",), minimum_share=STEERING_OUTPUT_SHARE)
+    return goal, steering
 
 
 def _heading_angles(
@@ -1767,7 +1796,8 @@ def _build_connectome(
     ReceptorInputMap,
     BrainCompiler,
 ]:
-    cell_types = _connectome_cell_types(config)
+    goal_types, steering_types = _data_driven_types(connectome_root, config)
+    cell_types = _connectome_cell_types(config, goal_types + steering_types)
     selector_loader = MaleCNSLoader(
         connectome_root,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -1793,6 +1823,7 @@ def _build_connectome(
         graph,
         minimum_synapse_count=config.minimum_synapse_count,
         component_names=config.components,
+        extra_specs=data_driven_component_specs(goal_types, steering_types),
     )
     components = {component.spec.name: component for component in network.components}
     input_map = build_receptor_input_map(layout, graph, components["photoreceptors"])

@@ -95,3 +95,17 @@ def test_male_cns_loader_counts_full_input_including_unloaded_neurons(tmp_path: 
     ).load()
     assert plain.neurons.input_synapse_counts is None
     assert plain.graph_sha256 == graph.graph_sha256
+
+
+def test_male_cns_share_types_select_by_input_and_output_share(tmp_path: Path) -> None:
+    write_release(tmp_path)
+    loader = MaleCNSLoader(tmp_path, minimum_synapse_count=5, verify_checksums=False)
+
+    # "lamina" (20) hears 8 synapses from "photoreceptor" and 20 from "other": 29% and 71%.
+    assert loader.input_share_types((("lamina",),), minimum_share=0.5) == ("other",)
+    assert loader.input_share_types((("lamina",),), minimum_share=0.2) == (
+        "other",
+        "photoreceptor",
+    )
+    # "other" sends all of its (thresholded) output to "lamina".
+    assert loader.output_share_types(("other",), minimum_share=0.5) == ("lamina",)

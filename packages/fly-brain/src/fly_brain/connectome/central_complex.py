@@ -169,3 +169,40 @@ def fan_shaped_body_cell_types() -> tuple[str, ...]:
         + GOAL_MEMORY_TYPES
         + GOAL_TANGENTIAL_TYPES
     )
+
+
+# Data-driven selections (ADR 0032), resolved from the connectome at load time.
+GOAL_CIRCUIT_COMPONENT = "goal_circuit"
+STEERING_OUTPUT_COMPONENT = "steering_outputs"
+GOAL_CIRCUIT_TARGETS = (GOAL_MEMORY_TYPES, FAN_SHAPED_BODY_COLUMN_TYPES, ("PFL3",))
+GOAL_CIRCUIT_INPUT_SHARE = 0.01
+STEERING_OUTPUT_SHARE = 0.02
+
+
+def data_driven_component_specs(
+    goal_circuit_types: tuple[str, ...], steering_output_types: tuple[str, ...]
+) -> tuple[ComponentSpec, ...]:
+    specs: list[ComponentSpec] = []
+    if goal_circuit_types:
+        specs.append(
+            ComponentSpec(
+                GOAL_CIRCUIT_COMPONENT,
+                AnnotationEquals("cell_types", goal_circuit_types),
+                ComponentRole.MEMORY,
+                "FC2, hDelta and PFL3 with every type giving them at least 1% of their input "
+                "in the connectome: the fan-shaped-body goal circuit.",
+                BiologicalStatus.ANATOMICAL,
+            )
+        )
+    if steering_output_types:
+        specs.append(
+            ComponentSpec(
+                STEERING_OUTPUT_COMPONENT,
+                AnnotationEquals("cell_types", steering_output_types),
+                ComponentRole.OUTPUT,
+                "Types receiving at least 2% of PFL3 output: where goal minus heading becomes "
+                "steering.",
+                BiologicalStatus.ANATOMICAL,
+            )
+        )
+    return tuple(specs)
