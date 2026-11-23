@@ -76,6 +76,12 @@ from fly_brain.connectome.goal import (
     fit_goal_write,
     probe_goal_heading,
 )
+from fly_brain.connectome.goal_probe import (
+    error_by_time_since_occlusion,
+    goal_hold_metrics,
+    onset_frames,
+    stored_pattern_phase,
+)
 from fly_brain.connectome.integrator import (
     CompassCircuit,
     IntegratorFitConfig,
@@ -259,6 +265,18 @@ def _parser() -> argparse.ArgumentParser:
     compass_probe.add_argument("--checkpoint", required=True, type=Path)
     compass_probe.add_argument("--split", default="test")
     compass_probe.add_argument("--report", required=True, type=Path)
+    store = commands.add_parser(
+        "probe-goal-store",
+        help="measure whether the fan-shaped-body goal store writes, holds and causes memory",
+    )
+    store.add_argument("cache", type=Path)
+    store.add_argument("--layout-cache", required=True, type=Path)
+    store.add_argument("--connectome-root", required=True, type=Path)
+    store.add_argument("--config", required=True, type=Path)
+    store.add_argument("--checkpoint", required=True, type=Path)
+    store.add_argument("--split", default="test")
+    store.add_argument("--rotation-deg", type=float, default=90.0)
+    store.add_argument("--report", required=True, type=Path)
     trace = commands.add_parser(
         "trace-clip",
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
@@ -2248,6 +2266,173 @@ def _trace_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+def _probe_goal_store(args: argparse.Namespace) -> int:
+    """Levels 1-3 of 'is the goal stored?' on a trained goal-store checkpoint (ADR 0032)."""
+    model_config, transitions, _ = _load_connectome_clip_config(args.config)
+    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    graph, _, components, _, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    brain = compiler.compile()
+    if brain.plastic_edge_indexes is None or brain.gate_source_indexes is None:
+        raise ValueError("probe-goal-store needs a brain with plastic synapses")
+    model = ConnectomeClipModel(brain, transitions)
+    values, _ = load_checkpoint(args.checkpoint)
+    parameters = BrainParameters(**cast(Any, values))
+    dataset = CachedClipDataset.load(args.cache)
+    batch = _connectome_clip_batch(dataset, args.split, model_config, graph)
+    context = dataset.batch(args.split, include_context=True)
+    width = context.features.shape[2] - dataset.motion_context.shape[1]
+    yaw = context.features[:, :, width + YAW_CONTEXT_INDEX]
+    mask = batch.time_mask
+    present = (context.presence > 0.5) & mask
+    visible = dataset.interval_mask(args.split, "visible") & present
+    direction = context.direction
+    bearing = np.arctan2(direction[..., 1], direction[..., 0])
+    neurons = graph.neurons
+    types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
+    angles = _heading_angles(brain, graph, args.connectome_root)
+    epg = np.flatnonzero(types == "EPG")
+    fc2 = np.flatnonzero(np.isin(types, GOAL_MEMORY_TYPES))
+    gate_sources = np.asarray(brain.gate_source_indexes)
+    chosen = np.concatenate([epg, fc2, gate_sources])
+    plastic = np.asarray(brain.plastic_edge_indexes)
+    plastic_target = np.asarray(brain.target_indexes)[plastic]
+    onsets = onset_frames(visible, present, mask)
+
+    def run(params: BrainParameters, **interventions: Any) -> dict[str, NDArray[np.float64]]:
+        parts: dict[str, list[NDArray[np.float64]]] = {
+            k: [] for k in ("bump", "goal", "gate", "readout", "stored")
+        }
+        for start in range(0, mask.shape[0], 8):
+            rows = slice(start, start + 8)
+            extra = {k: v[rows] for k, v in interventions.items() if k != "permutation"}
+            if "permutation" in interventions:
+                extra["permutation"] = interventions["permutation"]
+            result = model.probe(params, batch.features[rows], mask[rows], chosen, **extra)
+            act = result.activity
+            parts["bump"].append(
+                np.stack([bump_phase_strength(a[:, : epg.size], angles[epg])[0] for a in act])
+            )
+            fc2_act = act[:, :, epg.size : epg.size + fc2.size]
+            parts["goal"].append(
+                np.stack([goal_phase_strength(a, angles[fc2])[0] for a in fc2_act])
+            )
+            # Gate sources are visual-projection neurons: graded, never thresholded.
+            release = 0.5 * np.tanh(2.0 * act[:, :, epg.size + fc2.size :])
+            gate_logit = release @ np.asarray(params.gate_weights)[:, 0] + float(
+                params.gate_bias[0]
+            )
+            parts["gate"].append(0.5 * (1.0 + np.tanh(0.5 * gate_logit)))  # sigmoid
+            parts["readout"].append(result.readout.astype(np.float64))
+            parts["stored"].append(
+                stored_pattern_phase(np.tanh(result.fast), plastic_target, angles)
+            )
+        out = {k: np.concatenate(v) for k, v in parts.items()}
+        out["bump"] = np.radians(out["bump"])
+        out["goal"] = np.radians(out["goal"])
+        return out
+
+    def bearing_error(readout: NDArray[np.float64]) -> NDArray[np.float64]:
+        flat = readout.reshape(-1, 4)
+        _, azimuth, elevation = readout_decoding(flat)
+        a, e = np.radians(azimuth), np.radians(elevation)
+        guess = np.stack([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)], axis=1)
+        cos = np.clip((guess * direction.reshape(-1, 3)).sum(1), -1.0, 1.0)
+        return np.degrees(np.arccos(cos)).reshape(readout.shape[:2])
+
+    base = run(parameters)
+    step = np.zeros_like(base["bump"])
+    step[:, 1:] = np.angle(np.exp(1j * np.diff(base["bump"], axis=1)))
+    turning = mask & (np.abs(yaw) > 0.5)
+    turning[:, 0] = False
+    yaw_rad = np.radians(yaw[turning])
+    gain = float(np.dot(yaw_rad, step[turning]) / max(np.dot(yaw_rad, yaw_rad), 1e-12))
+    gain = gain if gain > 0.05 else 0.05
+    error = bearing_error(base["readout"])
+    hidden = present & ~visible
+
+    def occluded(readout: NDArray[np.float64]) -> float:
+        return float(bearing_error(readout)[hidden].mean())
+
+    hold = goal_hold_metrics(base["goal"], base["bump"], bearing, visible, present, gain)
+    gate_corr = float(np.corrcoef(base["gate"][mask], visible[mask].astype(float))[0, 1])
+    stored_vs_goal = float(
+        np.degrees(np.abs(np.angle(np.exp(1j * (base["stored"] - base["goal"])))))[hidden].mean()
+    )
+    knockouts: dict[str, object] = {}
+    frozen = parameters._replace(plastic_log_rate=jnp.full_like(parameters.plastic_log_rate, -30.0))  # pyright: ignore[reportUnknownMemberType]
+    knockouts["freeze_plasticity"] = occluded(run(frozen)["readout"])
+    knockouts["erase_at_occlusion"] = occluded(run(parameters, erase_fast=onsets)["readout"])
+    shut = parameters._replace(gate_bias=jnp.full_like(parameters.gate_bias, -1e3))  # pyright: ignore[reportUnknownMemberType]
+    knockouts["gate_shut"] = occluded(run(shut)["readout"])
+    permutation = _rotation_permutation(brain, angles, np.radians(args.rotation_deg) * gain)
+    rotated = run(parameters, permute_fast=onsets, permutation=permutation)
+    _, base_az, _ = readout_decoding(base["readout"].reshape(-1, 4))
+    _, rot_az, _ = readout_decoding(rotated["readout"].reshape(-1, 4))
+    shift = np.angle(np.exp(1j * np.radians(rot_az - base_az))).reshape(mask.shape)
+    knockouts["rotate_store"] = {
+        "requested_world_deg": args.rotation_deg,
+        "mean_shift_deg": float(np.degrees(np.angle(np.exp(1j * shift[hidden]).mean()))),
+        "occluded_error_deg": occluded(rotated["readout"]),
+    }
+    report = {
+        "format": "fly-brain-goal-store-probe-v1",
+        "git_revision": _git_revision(),
+        "checkpoint": str(args.checkpoint),
+        "checkpoint_sha256": _file_sha256(args.checkpoint),
+        "config": str(args.config),
+        "split": args.split,
+        "bump_gain": gain,
+        "behaviour": {
+            "visible_error_deg": float(error[visible].mean()),
+            "occluded_error_deg": float(error[hidden].mean()),
+            "by_time_since_occlusion": error_by_time_since_occlusion(error, visible, present),
+        },
+        "mechanism": {
+            **hold,
+            "gate_visible_correlation": gate_corr,
+            "gate_mean_visible": float(base["gate"][visible].mean()),
+            "gate_mean_hidden": float(base["gate"][hidden].mean()),
+            "stored_pattern_vs_goal_deg": stored_vs_goal,
+        },
+        "knockouts_occluded_error_deg": knockouts,
+        "components": {name: int(c.neuron_ids.size) for name, c in components.items()},
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(
+        json.dumps(
+            {k: report[k] for k in ("behaviour", "mechanism", "knockouts_occluded_error_deg")}
+        )
+    )
+    return 0
+
+
+def _rotation_permutation(
+    brain: CompiledBrain, angles: NDArray[np.float64], rotation: float
+) -> NDArray[np.int64]:
+    """Plastic-edge reordering that rotates each tangential's stored pattern by ``rotation``.
+
+    New edge (s -> t) takes the weight of edge (s -> t*), where t* is s's plastic target whose
+    heading is nearest to angle(t) - rotation. Edges without angled targets keep their weight.
+    """
+    plastic = np.asarray(brain.plastic_edge_indexes)
+    sources = np.asarray(brain.source_indexes)[plastic]
+    targets = np.asarray(brain.target_indexes)[plastic]
+    order = np.arange(plastic.size)
+    for source in np.unique(sources):
+        own = np.flatnonzero((sources == source) & np.isfinite(angles[targets]))
+        if own.size < 2:
+            continue
+        theta = angles[targets[own]]
+        for position, edge in enumerate(own):
+            wanted = theta[position] - rotation
+            nearest = int(np.argmin(np.abs(np.angle(np.exp(1j * (theta - wanted))))))
+            order[edge] = own[nearest]
+    return order
+
+
 def _type_pair_names(brain: CompiledBrain, types: NDArray[np.str_]) -> list[str]:
     """``SOURCE>TARGET`` per edge group, for cell-type-pair gains (one name per gain)."""
     names = [""] * brain.edge_gain_count
@@ -3090,6 +3275,8 @@ def main(argv: list[str] | None = None) -> int:
             return _fit_compass_integrator(args)
         if args.command == "trace-clip":
             return _trace_clip(args)
+        if args.command == "probe-goal-store":
+            return _probe_goal_store(args)
         if args.command == "fit-goal-memory":
             return _fit_goal_memory(args)
         if args.command == "train-recurrent":
