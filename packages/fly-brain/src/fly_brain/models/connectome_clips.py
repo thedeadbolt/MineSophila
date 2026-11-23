@@ -117,6 +117,20 @@ class ConnectomeClipModel:
             dtype=np.float32,
         )
 
+    def fast_weights(
+        self,
+        parameters: BrainParameters,
+        port_values: NDArray[np.float32],
+        time_mask: NDArray[np.bool_],
+    ) -> NDArray[np.float32]:
+        """Plastic synapses' fast weights after each frame, shape (B, T, plastic edges)."""
+        values, mask = self._check(port_values, time_mask)
+        collect = jax.jit(partial(_fast_weights, model=self))
+        return np.asarray(
+            jax.device_get(collect(parameters, jnp.asarray(values), jnp.asarray(mask))),
+            dtype=np.float32,
+        )
+
     def with_readout_normalization(
         self,
         parameters: BrainParameters,
@@ -310,6 +324,32 @@ def _readout_activity(
         parameters, model.brain.initialize_state(values.shape[0]), values, mask, model=model
     )
     return activity
+
+
+def _fast_weights(
+    parameters: BrainParameters, values: jax.Array, mask: jax.Array, *, model: ConnectomeClipModel
+) -> jax.Array:
+    effective = _effective_parameters(parameters, model)
+
+    def frame(current: BrainState, item: tuple[jax.Array, jax.Array]):
+        frame_values, active = item
+
+        def transition(_: int, inner: BrainState) -> BrainState:
+            return model.brain.step(effective, inner, frame_values).state
+
+        updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
+        next_state = BrainState(
+            jnp.where(active[:, None], updated.activity, current.activity),
+            jnp.where(active[:, None], updated.fast, current.fast),
+        )
+        return next_state, next_state.fast
+
+    _, fast = jax.lax.scan(
+        frame,
+        model.brain.initialize_state(values.shape[0]),
+        (jnp.swapaxes(values, 0, 1), jnp.swapaxes(mask, 0, 1)),
+    )
+    return jnp.swapaxes(fast, 0, 1)
 
 
 def _neuron_activity(

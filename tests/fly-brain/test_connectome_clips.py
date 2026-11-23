@@ -214,3 +214,12 @@ def test_existing_fixture_brain_output_is_pinned() -> None:
     np.testing.assert_allclose(
         prediction.direction[0, -1], [0.772278, -0.586732, 0.243581], atol=2e-6
     )
+
+
+def test_clip_model_reports_fast_weights_per_frame() -> None:
+    model = ConnectomeClipModel(compiled_brain(), 2)
+    batch = clips()
+
+    fast = model.fast_weights(model.initialize(0), batch.features[:2], batch.time_mask[:2])
+
+    assert fast.shape == (2, batch.features.shape[1], 0)

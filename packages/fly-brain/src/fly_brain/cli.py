@@ -2170,12 +2170,18 @@ def _trace_clip(args: argparse.Namespace) -> int:
     )
     bump_phase = np.full(length, np.nan)
     bump_strength = np.full(length, np.nan)
-    goal: dict[str, NDArray[np.float32]] = {}
+    goal: dict[str, NDArray[Any]] = {}
+    if brain.plastic_edge_indexes is not None:
+        plastic = np.asarray(brain.plastic_edge_indexes)
+        fast = model.fast_weights(parameters, port_values, mask)[0]
+        goal["plastic_weight"] = np.tanh(fast).astype(np.float16)
+        goal["plastic_source_id"] = brain.neuron_ids[brain.source_indexes[plastic]]
+        goal["plastic_target_id"] = brain.neuron_ids[brain.target_indexes[plastic]]
     if "compass" in model_config.components:
         epg = np.flatnonzero(types == "EPG")
         bump_phase, bump_strength = bump_phase_strength(activity[:, epg], angles[epg])
-    if "goal_memory" in model_config.components:
-        fc2 = np.flatnonzero(np.isin(types, GOAL_MEMORY_TYPES))
+    fc2 = np.flatnonzero(np.isin(types, GOAL_MEMORY_TYPES))
+    if fc2.size:
         goal_phase, goal_strength = goal_phase_strength(activity[:, fc2], angles[fc2])
         goal = {
             "goal_phase": goal_phase.astype(np.float32),
