@@ -163,6 +163,22 @@ fades, and the phase loss stays near 1 throughout. The loaded circuit explains w
 The stage-2 (PFL3 comparison) and stage-3 (PFN write) fits are implemented but not yet run on
 MaleCNS.
 
+**Data-driven circuit, true input fractions (ADR 0031).** Taking every type that gives at least
+1% of the input to FC2, hΔ or PFL3 yields 64 types and 865 neurons. They cover 72%, 50% and 89%
+of those targets' real input. Weighted by each target's whole-connectome input:
+
+| Uniform gain | Modes with Re λ ≥ 0.9 | Best FC2 first-harmonic content among them |
+|---:|---:|---:|
+| 1 | 0 | – |
+| 2 | 2 | 0.26 |
+| 4 (cap) | 2 | 0.26 |
+| 6 | 5 | 0.33 |
+| 8 | 12 | 0.41 |
+
+FB5A's transmitter (predicted GABA, low confidence) makes no difference. In activity, the
+anatomy offers no attractor that could hold a goal direction in FC2. A neuron-level FlyWire
+analysis reaches the same conclusion (arXiv:2607.18969).
+
 ## Level 4 (batch B), test split
 
 600 clips from 150 scenes; the test split has 6,340 occluded frames with honey present. Occluded
