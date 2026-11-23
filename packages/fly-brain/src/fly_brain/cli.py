@@ -83,7 +83,7 @@ from fly_brain.connectome.integrator import (
     constant_turn_response,
     fit_compass_integrator,
 )
-from fly_brain.connectome.ports import EgocentricProjection
+from fly_brain.connectome.ports import EgocentricProjection, PlasticSynapses
 from fly_brain.connectome.subcircuit import extract_subcircuit
 from fly_brain.connectome.trace import (
     bump_phase_strength,
@@ -241,6 +241,11 @@ def _parser() -> argparse.ArgumentParser:
     clip_connectome.add_argument("--connectome-root", required=True, type=Path)
     clip_connectome.add_argument("--config", required=True, type=Path)
     clip_connectome.add_argument("--initial-checkpoint", type=Path)
+    clip_connectome.add_argument(
+        "--initial-checkpoint-config",
+        type=Path,
+        help="config of a checkpoint from a different graph: transfer gains by cell-type pair",
+    )
     clip_connectome.add_argument("--report", required=True, type=Path)
     clip_connectome.add_argument("--checkpoint", required=True, type=Path)
     compass_probe = commands.add_parser(
@@ -701,11 +706,19 @@ def _train_connectome_clips(args: argparse.Namespace) -> int:
             if isinstance(checkpoint_connectome, dict)
             else None
         )
-        if graph_sha != graph.graph_sha256:
-            raise ValueError("initial checkpoint graph does not match the compiled graph")
         loaded = BrainParameters(**cast(Any, values))
         fresh = model.initialize(training_config.seed)
-        if loaded.edge_gain.shape != fresh.edge_gain.shape:
+        transfer: dict[str, object] | None = None
+        if graph_sha != graph.graph_sha256:
+            if args.initial_checkpoint_config is None:
+                raise ValueError(
+                    "initial checkpoint graph does not match the compiled graph; pass "
+                    "--initial-checkpoint-config to transfer gains by cell-type pair"
+                )
+            loaded, transfer = _transfer_checkpoint(
+                loaded, args.initial_checkpoint_config, layout, args.connectome_root, model, graph
+            )
+        elif loaded.edge_gain.shape != fresh.edge_gain.shape:
             raise ValueError("initial checkpoint gains do not match the parameter policy")
         # Keep the circuit; the readout is re-learned because the readout neurons may differ.
         initial = fresh._replace(edge_gain=loaded.edge_gain, neuron_bias=loaded.neuron_bias)
@@ -713,6 +726,7 @@ def _train_connectome_clips(args: argparse.Namespace) -> int:
             "path": str(args.initial_checkpoint),
             "sha256": _file_sha256(args.initial_checkpoint),
             "reused": ["edge_gain", "neuron_bias"],
+            "transfer": transfer,
         }
     operating_point: dict[str, object] | None = None
     if model_config.compass_operating_point == "fitted":
@@ -1750,6 +1764,89 @@ def _heading_angles(
     return angles
 
 
+def _goal_plasticity(
+    graph: ConnectomeGraph,
+    components: dict[str, NetworkComponent],
+    config: ConnectomeModelConfig,
+) -> PlasticSynapses | None:
+    """FB-tangential -> FC2 plastic synapses gated by visual projection (ADR 0032)."""
+    if config.goal_plasticity == "none":
+        return None
+    neurons = graph.neurons
+    circuit = components["goal_circuit"].neuron_ids
+    types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, circuit)]
+    tangentials = circuit[np.char.startswith(types.astype(str), "FB")]
+    goal = circuit[np.isin(types, GOAL_MEMORY_TYPES)]
+    return PlasticSynapses(
+        source_ids=tangentials,
+        target_ids=goal,
+        gate_source_ids=components["visual_projection"].neuron_ids,
+    )
+
+
+def _transfer_checkpoint(
+    loaded: BrainParameters,
+    old_config_path: Path,
+    layout: SensorLayout,
+    connectome_root: Path,
+    model: ConnectomeClipModel,
+    graph: ConnectomeGraph,
+) -> tuple[BrainParameters, dict[str, object]]:
+    """Map a checkpoint from another graph onto ``model``: gains by pair name, biases by body."""
+    old_config, _, _ = _load_connectome_clip_config(old_config_path)
+    old_graph, _, _, _, old_compiler = _build_connectome(layout, connectome_root, old_config)
+    old_brain = old_compiler.compile()
+    if np.asarray(loaded.edge_gain).shape != (old_brain.edge_gain_count,):
+        raise ValueError("the initial checkpoint does not match its stated config")
+    old_types = old_graph.neurons.cell_types[
+        np.searchsorted(old_graph.neurons.neuron_ids, old_brain.neuron_ids)
+    ]
+    brain = model.brain
+    types = graph.neurons.cell_types[np.searchsorted(graph.neurons.neuron_ids, brain.neuron_ids)]
+    new_pairs = _type_pair_names(brain, types)
+    default = np.asarray(model.initialize(0).edge_gain)
+    raw, matched = _transfer_gains(
+        _type_pair_names(old_brain, old_types), np.asarray(loaded.edge_gain), new_pairs, default
+    )
+    bias = np.zeros(brain.neuron_ids.size, dtype=np.float32)
+    old_bias = dict(
+        zip(old_brain.neuron_ids.tolist(), np.asarray(loaded.neuron_bias).tolist(), strict=True)
+    )
+    for index, body in enumerate(brain.neuron_ids.tolist()):
+        bias[index] = old_bias.get(body, 0.0)
+    report: dict[str, object] = {
+        "config": str(old_config_path),
+        "matched_pairs": matched,
+        "pairs": len(new_pairs),
+        "matched_neurons": int(np.isin(brain.neuron_ids, old_brain.neuron_ids).sum()),
+    }
+    return (
+        loaded._replace(
+            edge_gain=jnp.asarray(raw),  # pyright: ignore[reportUnknownMemberType]
+            neuron_bias=jnp.asarray(bias),  # pyright: ignore[reportUnknownMemberType]
+        ),
+        report,
+    )
+
+
+def _transfer_gains(
+    old_pairs: list[str],
+    old_raw: NDArray[np.floating],
+    new_pairs: list[str],
+    default_raw: NDArray[np.floating],
+) -> tuple[NDArray[np.float32], int]:
+    """Raw gains for ``new_pairs`` from an older brain's ``SOURCE>TARGET`` gains, else default."""
+    by_name = dict(zip(old_pairs, np.asarray(old_raw, dtype=np.float64).tolist(), strict=True))
+    raw = np.array(
+        [
+            by_name.get(pair, float(default))
+            for pair, default in zip(new_pairs, default_raw, strict=True)
+        ],
+        dtype=np.float32,
+    )
+    return raw, sum(pair in by_name for pair in new_pairs)
+
+
 def _egocentric_projection(
     graph: ConnectomeGraph,
     components: dict[str, NetworkComponent],
@@ -1865,6 +1962,7 @@ def _build_connectome(
         ),
         config.dt,
         _egocentric_projection(graph, components, connectome_root, config),
+        _goal_plasticity(graph, components, config),
     )
     return graph, network, components, input_map, BrainCompiler(spec)
 

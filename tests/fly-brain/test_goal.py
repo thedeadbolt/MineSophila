@@ -244,3 +244,29 @@ def test_goal_write_fit_returns_learned_and_frozen_values() -> None:
     assert set(fit.gains) == set(circuit.group_pairs)
     assert fit.egocentric_scale > 0
     assert np.isfinite(fit.write_error_deg)
+
+
+def test_goal_plasticity_requires_its_components() -> None:
+    from fly_brain.models import ConnectomeModelConfig
+
+    ok = ConnectomeModelConfig(
+        components=("photoreceptors", "visual_projection", "goal_circuit"),
+        goal_plasticity="tangential_fc2",
+    )
+    assert ok.goal_plasticity == "tangential_fc2"
+    with pytest.raises(ValueError, match="goal_circuit"):
+        ConnectomeModelConfig(goal_plasticity="tangential_fc2")
+
+
+def test_gains_transfer_by_type_pair_name() -> None:
+    from fly_brain.cli import _transfer_gains  # pyright: ignore[reportPrivateUsage]
+
+    old_pairs = ["A>B", "B>C", "C>A"]
+    old_raw = np.array([0.5, -1.0, 2.0])
+    new_pairs = ["B>C", "A>B", "D>A"]
+    default = np.array([9.0, 9.0, 9.0])
+
+    raw, matched = _transfer_gains(old_pairs, old_raw, new_pairs, default)
+
+    np.testing.assert_allclose(raw, [-1.0, 0.5, 9.0])
+    assert matched == 2
