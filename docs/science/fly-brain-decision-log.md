@@ -1,0 +1,137 @@
+# fly-brain decision log
+
+A chronological record of the decisions that shaped the fly-brain connectome model: what was
+decided, the evidence for it, and where the detail lives. Each entry links to its ADR (the
+decision), its results doc (the evidence) and, where useful, its commit. Add entries at the end;
+do not rewrite past ones. If a later decision reverses one, say so in the new entry.
+
+## How to read it
+
+- **Decision:** what changed in the model or the plan.
+- **Evidence:** the measurement that motivated it.
+- **Status:** Accepted, Proposed (awaiting review) or Superseded.
+
+---
+
+## 2026-11-21: Graded, signed dynamics (ADR 0027, Accepted)
+
+- **Decision:** neurons have a graded potential around rest, release is `0.5·tanh(2v)`,
+  neurotransmitter signs are on, and type-pair gains are bounded.
+- **Evidence:** the legacy ReLU policy diverged over clips (activity reached about 4 × 10⁵) and
+  lost inhibition at the first synapse. The graded policy stays bounded and keeps the
+  information (`pathway-information-ladder.md`).
+
+## 2026-11-21: Readouts must be normalised; the loss was the readout, not the circuit
+
+- **Decision:** connectome models z-score their readout neurons
+  (`readout_normalization: "initial"`).
+- **Evidence:** on level 1 the optic lobe keeps bearing to within 0.7° of the frontend (2.79°
+  against 2.26° at the visual-projection neurons, measured with an MLP decoder). The trained
+  linear readouts reached only about 14–23°.
+
+## 2026-11-21: The central complex, not Kenyon cells, for direction memory
+
+- **Decision:** direction memory is sought in the central complex. The mushroom body is kept for
+  identity and value memory (#29).
+- **Evidence:** visual Kenyon cells lose bearing (11.4–12.2° against 7.1° for their own inputs).
+  Only 103 of the 9,201 visual-projection neurons feed them (`pathway-information-ladder.md`,
+  `temporal-learning-results.md`).
+
+## 2026-11-23: The compass was silent; ring-attractor operating point (9h)
+
+- **Decision:** search the compass type-pair gains for a first-harmonic ring mode, and add tonic
+  bias.
+- **Evidence:** EPG activity was about 10⁻⁴ with a uniform leading mode, eigenvalue 0.52
+  (`connectome-clip-memory-results.md`).
+
+## 2026-11-23: Bridge angles were mirrored on the left (fix, 3e8ffc6)
+
+- **Decision:** Ln and R(9−n) share a heading, as confirmed by MaleCNS Delta7 instance names.
+- **Evidence:** the ring search had been optimising a scrambled pattern (harmonic content 0.63).
+  After the fix it is clean.
+
+## 2026-11-23: Thresholded release per cell type; fitted compass integrator (ADR 0028, Proposed)
+
+- **Decision:** PEN release sits behind a smooth threshold. The compass is fitted by gradient as
+  an integrator on recorded yaw, with bump gain about 0.4 and four transitions per frame.
+- **Evidence:** linear PENs cannot rotate a bump. At gain 1 the circuit tops out at about
+  2–3°/frame. The fitted compass dead-reckons hidden bearing at 23–34° on batch B (holding the
+  last bearing gives 62°; the ceiling is 16.8°).
+
+## 2026-11-23: Fan-shaped-body components with connectivity angles (ADR 0030, Proposed)
+
+- **Decision:**
+  - add opt-in PFN, hΔ, FC2 and FB5A components, with heading angles derived from connectivity;
+  - add a learned egocentric vector into PFN, labelled an approximation, standing in for the
+    noduli route.
+- **Evidence:** PFL3's goal input comes from the fan-shaped body (FC2 13%, hΔ 20%, tangentials
+  38%). No visual neuron reaches FC2 directly. FB column labels are about 35° off heading.
+
+## 2026-11-23: FC2 does not hold the goal in activity
+
+- **Decision:** abandon the activity-attractor goal memory.
+- **Evidence:**
+  - the hand-picked circuit has no persistent goal mode, and its hold fit stays at chance (94°);
+  - FB5A is GABAergic, there is no FC2 → hΔ → FC2 loop, and hΔ scrambles ring patterns;
+  - a literature check agrees: a neuron-level FlyWire preprint (arXiv:2607.18969) finds no FC2
+    attractor (ADR 0030, literature section).
+
+## 2026-11-23: Whole-connectome input fractions and two-ended headings (ADR 0031, Proposed)
+
+- **Decision:**
+  - optional normalisation by each neuron's *full* connectome input;
+  - separate input-side and output-side headings for two-ended cells (hΔ).
+- **Evidence:**
+  - loaded-only normalisation inflated FC2's modelled input to 96% inside the circuit, against
+    39% in reality;
+  - hΔ input and output sides differ by a median of 117°.
+  - The data-driven 865-neuron circuit with true fractions still has no FC2 attractor (0.26 at
+    the gain cap).
+- **Note:** the MVP keeps `"loaded"` normalisation. Switching needs a level-1 retrain and a
+  compass re-fit.
+
+## 2026-11-23: A synaptic goal store (ADR 0032, Proposed)
+
+- **Decision:**
+  - store the goal in plastic FB tangential → FC2 synapses (2,652 edges), with fast weights in
+    the recurrent state, a gated rule, and the gate read from the model's own vision;
+  - choose the goal circuit and steering outputs from the connectome, by input or output share;
+  - train with 128-frame truncation.
+- **Evidence:** the anatomy offers no activity attractor. Insect vector-memory models store
+  goals in fan-shaped-body synapses, and memories set the FC2 goal in flies (Nature 2026).
+
+## 2026-11-23: Proving the store works: probe-goal-store
+
+- **Decision:** judge goal memory on three levels:
+  1. behaviour (error by time since occlusion);
+  2. mechanism (write, hold, gate selectivity, stored pattern);
+  3. causality (freeze, erase, shut the gate, rotate the store).
+- **Evidence for needing it:** a lower training loss can come from presence or visible frames.
+  Only knockouts show the memory is causal.
+
+## 2026-11-23: Goal store v1 is present but not used
+
+- **Result:** 67.2° hidden bearing on batch B (compass only: 69.9°), with the best presence yet
+  (0.797).
+  - The knockouts change nothing and rotating the store shifts no prediction.
+  - The gate is not selective (0.80 open with honey visible, 0.77 with it hidden).
+  - FC2 minus EPG alone decodes hidden bearing at 50.8°.
+- **Diagnosis:**
+  - the store gets credit only through a readout that cannot express goal minus heading;
+  - the half-open gate wrote noise.
+
+## 2026-11-23: A biological nonlinear readout, and direct feedback for the store
+
+- **Decision:**
+  - **v2:** the readout sees *release* of PFL and steering-output neurons (thresholded, so
+    nonlinear), and the write gate starts closed.
+  - **v3:** add a training-only target, FC2 phase = EPG phase + k·bearing on honey-present frames.
+- **Why not an MLP readout:** an artificial decoder could do the circuit's work. Nonlinearity
+  should come from modelled neurons (PFL3 → LAL/DNa02). MLP decoders stay a diagnostic.
+
+## 2026-11-23: GPU acceleration
+
+- **Decision:** train on the RX 7600 through a separate environment (AMD JAX 0.9.1 + ROCm 7.13,
+  `HSA_OVERRIDE_GFX_VERSION=11.0.0`), at batch 20.
+- **Evidence:** 2.7 s/step against 9–11 s/step on the CPU. Batch 20 uses 3.5 GB of the 8 GB.
+  GPU results should be checked against CPU once, because the JAX versions differ.
