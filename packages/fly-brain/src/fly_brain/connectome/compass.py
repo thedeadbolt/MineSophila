@@ -272,3 +272,29 @@ def projection_offsets(
     reached = total > 0
     result[reached] = np.angle(vector[reached])
     return result
+
+
+def output_angles(
+    source: NDArray[np.integer],
+    target: NDArray[np.integer],
+    weight: NDArray[np.floating],
+    input_angles: NDArray[np.floating],
+    assign: NDArray[np.bool_],
+) -> NDArray[np.float64]:
+    """Output-side heading of neurons in ``assign``: circular mean of their targets' input angles.
+
+    Two-ended cells such as hDelta read in one fan-shaped-body column and write about half a
+    turn away, so their input-side angle (from ``connectivity_angles``) does not describe where
+    they send their signal. NaN where a neuron has no angled target.
+    """
+    angles = np.asarray(input_angles, dtype=np.float64)
+    use = assign[source] & np.isfinite(angles[target])
+    vector = np.zeros(angles.size, dtype=np.complex128)
+    total = np.zeros(angles.size)
+    magnitude = np.abs(np.asarray(weight, dtype=np.float64)[use])
+    np.add.at(vector, source[use], magnitude * np.exp(1j * angles[target[use]]))
+    np.add.at(total, source[use], magnitude)
+    result = np.full(angles.size, np.nan)
+    reached = total > 0
+    result[reached] = np.angle(vector[reached])
+    return result

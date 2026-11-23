@@ -2031,6 +2031,13 @@ def _trace_clip(args: argparse.Namespace) -> int:
             component_activity[:, position] = activity[:, selected].mean(axis=1)
             component_release[:, position] = release[:, selected].mean(axis=1)
     angles = _heading_angles(brain, graph, args.connectome_root)
+    outputs = output_angles(
+        brain.source_indexes,
+        brain.target_indexes,
+        brain.anatomical_weights,
+        angles,
+        np.isfinite(angles),
+    )
     bump_phase = np.full(length, np.nan)
     bump_strength = np.full(length, np.nan)
     goal: dict[str, NDArray[np.float32]] = {}
@@ -2080,6 +2087,7 @@ def _trace_clip(args: argparse.Namespace) -> int:
         cell_type=types.astype(str),
         side=neurons.sides[order].astype(str),
         pb_angle=angles.astype(np.float32),
+        output_angle=outputs.astype(np.float32),
         stage=np.array([names[i] if i >= 0 else "" for i in component_index]),
         yaw=context.features[row, :length, width + YAW_CONTEXT_INDEX],
         presence=dataset.presence[start:stop],

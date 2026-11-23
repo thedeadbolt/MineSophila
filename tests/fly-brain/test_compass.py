@@ -264,3 +264,21 @@ def test_projection_offsets_average_target_minus_source_angle() -> None:
     assert offsets[1] == pytest.approx(np.radians(-45.0))
     assert np.isnan(offsets[2])
     assert np.isnan(offsets[3])
+
+
+def test_output_angles_follow_the_targets_input_angles() -> None:
+    from fly_brain.connectome.compass import output_angles
+
+    # Neuron 0 (input angle 0) projects to targets at 170 and 190 deg: output side 180 deg.
+    # Neuron 1 projects to an unangled neuron only: no output angle. Neuron 4 is not assigned.
+    angles = np.radians(np.array([0.0, 90.0, 170.0, 190.0, 45.0, np.nan]))
+    source = np.array([0, 0, 1, 4])
+    target = np.array([2, 3, 5, 2])
+    weight = np.array([1.0, 1.0, 1.0, 1.0])
+    assign = np.array([True, True, False, False, False, False])
+
+    out = output_angles(source, target, weight, angles, assign)
+
+    assert abs(np.angle(np.exp(1j * (out[0] - np.pi)))) < 1e-9
+    assert np.isnan(out[1])
+    assert np.isnan(out[4])
