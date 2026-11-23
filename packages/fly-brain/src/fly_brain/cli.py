@@ -713,7 +713,9 @@ def _train_connectome_clips(args: argparse.Namespace) -> int:
         raise ValueError("connectome clip training needs a port-value clip cache")
     if manifest.get("input_map_sha256") != _input_map_sha256(input_map):
         raise ValueError("port-value cache was built with a different receptor input map")
-    model = ConnectomeClipModel(compiler.compile(), transitions)
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
     initial: BrainParameters | None = None
     initial_manifest: dict[str, object] | None = None
     if args.initial_checkpoint is not None:
@@ -2011,7 +2013,9 @@ def _probe_compass(args: argparse.Namespace) -> int:
     model_config, transitions, _ = _load_connectome_clip_config(args.config)
     layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
     graph, _, _, _, compiler = _build_connectome(layout, args.connectome_root, model_config)
-    model = ConnectomeClipModel(compiler.compile(), transitions)
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
     brain = model.brain
     values, _ = load_checkpoint(args.checkpoint)
     parameters = BrainParameters(**cast(Any, values))
@@ -2131,7 +2135,7 @@ def _trace_clip(args: argparse.Namespace) -> int:
         layout, args.connectome_root, model_config
     )
     brain = compiler.compile()
-    model = ConnectomeClipModel(brain, transitions)
+    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
     values, _ = load_checkpoint(args.checkpoint)
     parameters = BrainParameters(**cast(Any, values))
     dataset = CachedClipDataset.load(args.cache)
@@ -2276,7 +2280,7 @@ def _probe_goal_store(args: argparse.Namespace) -> int:
     brain = compiler.compile()
     if brain.plastic_edge_indexes is None or brain.gate_source_indexes is None:
         raise ValueError("probe-goal-store needs a brain with plastic synapses")
-    model = ConnectomeClipModel(brain, transitions)
+    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
     values, _ = load_checkpoint(args.checkpoint)
     parameters = BrainParameters(**cast(Any, values))
     dataset = CachedClipDataset.load(args.cache)

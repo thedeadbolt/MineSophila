@@ -12,7 +12,7 @@ and the same balanced localisation loss and evaluator as the recurrent (GRU) con
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -69,8 +69,13 @@ class ConnectomeClipModel:
     transitions_per_frame: int = 2
     readout_mean: NDArray[np.float32] | None = None
     readout_scale: NDArray[np.float32] | None = None
+    # "release": the readout sees presynaptic release (thresholded where gated), as downstream
+    # neurons do, instead of the readout neurons' linear state (ADR 0032).
+    readout_signal: Literal["state", "release"] = "state"
 
     def __post_init__(self) -> None:
+        if self.readout_signal not in {"state", "release"}:
+            raise ValueError(f"unsupported readout_signal {self.readout_signal!r}")
         if self.brain.output_width != 4:
             raise ValueError("localisation output head must have width four")
         if self.transitions_per_frame < 1:
@@ -339,6 +344,8 @@ def _frames(
             jnp.where(active[:, None], updated.activity, current.activity),
             jnp.where(active[:, None], updated.fast, current.fast),
         )
+        if indexes is None and model.readout_signal == "release":
+            return next_state, model.brain.release(next_state.activity)[:, readout]
         return next_state, next_state.activity[:, readout]
 
     final, activity = jax.lax.scan(
@@ -406,9 +413,12 @@ def _probe_frames(
             jnp.where(active[:, None], updated.activity, current.activity),
             jnp.where(active[:, None], updated.fast, current.fast),
         )
-        output = (
-            next_state.activity[:, readout] @ effective.readout_weights + effective.readout_bias
+        signal = (
+            model.brain.release(next_state.activity)
+            if model.readout_signal == "release"
+            else next_state.activity
         )
+        output = signal[:, readout] @ effective.readout_weights + effective.readout_bias
         return next_state, (next_state.activity[:, chosen], output, next_state.fast)
 
     _, (activity, output, fast) = jax.lax.scan(

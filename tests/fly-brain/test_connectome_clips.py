@@ -259,3 +259,22 @@ def test_probe_run_erases_and_permutes_fast_weights_at_flagged_frames(
     assert np.abs(erased.fast[0, 5]).max() < np.abs(plain.fast[0, 5]).max() / 2
     np.testing.assert_allclose(swapped.fast[0, 4], plain.fast[0, 4])
     assert not np.allclose(swapped.fast[0, 5], plain.fast[0, 5])
+
+
+def test_release_readout_reads_presynaptic_release_of_readout_neurons() -> None:
+    brain = compiled_brain()
+    state_model = ConnectomeClipModel(brain, 2)
+    release_model = ConnectomeClipModel(brain, 2, readout_signal="release")
+    batch = clips()
+    parameters = state_model.initialize(0)
+    readout = np.asarray(brain.readout_indexes)
+
+    states = state_model.activity(parameters, batch.features[:2], batch.time_mask[:2], readout)
+    probe = release_model.probe(parameters, batch.features[:2], batch.time_mask[:2], readout)
+
+    expected = (0.5 * np.tanh(2.0 * states)) @ np.asarray(parameters.readout_weights) + np.asarray(
+        parameters.readout_bias
+    )
+    np.testing.assert_allclose(probe.readout, expected, atol=1e-5)
+    with pytest.raises(ValueError, match="readout_signal"):
+        ConnectomeClipModel(brain, 2, readout_signal="spikes")  # pyright: ignore[reportArgumentType]

@@ -67,11 +67,14 @@ class ConnectomeModelConfig:
     release_threshold_sharpness: float = 20.0
     egocentric_input: Literal["none", "pfn_vector"] = "none"
     goal_plasticity: Literal["none", "tangential_fc2"] = "none"
+    readout_signal: Literal["state", "release"] = "state"
     goal_operating_point: Literal["none", "fitted"] = "none"
     goal_gains: dict[str, float] = field(default_factory=dict[str, float])
     goal_type_bias: dict[str, float] = field(default_factory=dict[str, float])
 
     def __post_init__(self) -> None:
+        if self.readout_signal not in {"state", "release"}:
+            raise ValueError(f"unsupported readout signal {self.readout_signal!r}")
         if self.goal_plasticity not in {"none", "tangential_fc2"}:
             raise ValueError(f"unsupported goal plasticity {self.goal_plasticity!r}")
         if self.goal_plasticity != "none" and "goal_circuit" not in self.components:

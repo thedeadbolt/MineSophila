@@ -181,7 +181,8 @@ class CompiledBrain:
                 "plastic_threshold": jnp.zeros(1, dtype=jnp.float32),
                 "plastic_log_decay": jnp.full(1, np.log(0.01), jnp.float32),
                 "gate_weights": jnp.zeros((self.gate_source_indexes.size, 1), jnp.float32),
-                "gate_bias": jnp.zeros(1, dtype=jnp.float32),
+                # Closed at the start (sigmoid(-3) ~ 0.05): writing must be learned (ADR 0032).
+                "gate_bias": jnp.full(1, -3.0, dtype=jnp.float32),
             }
         return BrainParameters(
             **plastic,
