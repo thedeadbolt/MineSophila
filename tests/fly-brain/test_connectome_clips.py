@@ -1,3 +1,6 @@
+# pyright: reportUnknownMemberType=false
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -6,6 +9,7 @@ from fly_brain.connectome import (
     BrainCompiler,
     BrainModelSpec,
     BrainNetwork,
+    CompiledBrain,
     ComponentResolver,
     ComponentRole,
     ComponentSpec,
@@ -223,3 +227,35 @@ def test_clip_model_reports_fast_weights_per_frame() -> None:
     fast = model.fast_weights(model.initialize(0), batch.features[:2], batch.time_mask[:2])
 
     assert fast.shape == (2, batch.features.shape[1], 0)
+
+
+def test_probe_run_erases_and_permutes_fast_weights_at_flagged_frames(
+    plastic_brain: Callable[..., CompiledBrain],
+) -> None:
+    import jax.numpy as jnp
+
+    model = ConnectomeClipModel(plastic_brain(output_width=4), 1)
+    parameters = model.initialize(0)._replace(
+        plastic_log_rate=jnp.zeros(1),
+        plastic_threshold=jnp.zeros(1),
+        plastic_log_decay=jnp.asarray([-10.0]),
+        gate_weights=jnp.asarray([[40.0]]),
+        gate_bias=jnp.asarray([-12.0]),
+    )
+    values = np.tile(np.array([0.8, 0.8, 1.0], dtype=np.float32), (1, 8, 1))
+    mask = np.ones((1, 8), dtype=np.bool_)
+    erase = np.zeros((1, 8), dtype=np.bool_)
+    erase[0, 5] = True
+
+    plain = model.probe(parameters, values, mask, np.array([1, 2]))
+    erased = model.probe(parameters, values, mask, np.array([1, 2]), erase_fast=erase)
+    swapped = model.probe(
+        parameters, values, mask, np.array([1, 2]), permute_fast=erase, permutation=np.array([1, 0])
+    )
+
+    assert plain.fast.shape == (1, 8, 2)
+    assert plain.readout.shape == (1, 8, 4)
+    np.testing.assert_allclose(erased.fast[0, 4], plain.fast[0, 4])
+    assert np.abs(erased.fast[0, 5]).max() < np.abs(plain.fast[0, 5]).max() / 2
+    np.testing.assert_allclose(swapped.fast[0, 4], plain.fast[0, 4])
+    assert not np.allclose(swapped.fast[0, 5], plain.fast[0, 5])

@@ -12,6 +12,7 @@ and the same balanced localisation loss and evaluator as the recurrent (GRU) con
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
+from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -52,6 +53,12 @@ class ConnectomeClipTrainingConfig:
 class ConnectomeClipTrainingResult:
     parameters: BrainParameters
     losses: tuple[float, ...]
+
+
+class ClipProbe(NamedTuple):
+    activity: NDArray[np.float32]  # (B, T, chosen neurons)
+    readout: NDArray[np.float32]  # (B, T, 4) raw localisation output
+    fast: NDArray[np.float32]  # (B, T, plastic edges)
 
 
 @dataclass(frozen=True)
@@ -115,6 +122,50 @@ class ConnectomeClipModel:
         return np.asarray(
             jax.device_get(collect(parameters, jnp.asarray(values), jnp.asarray(mask))),
             dtype=np.float32,
+        )
+
+    def probe(
+        self,
+        parameters: BrainParameters,
+        port_values: NDArray[np.float32],
+        time_mask: NDArray[np.bool_],
+        neuron_indexes: NDArray[np.integer],
+        *,
+        erase_fast: NDArray[np.bool_] | None = None,
+        permute_fast: NDArray[np.bool_] | None = None,
+        permutation: NDArray[np.integer] | None = None,
+    ) -> ClipProbe:
+        """Run clips with interventions on plastic weights, before the flagged (B, T) frames.
+
+        ``erase_fast`` zeroes the fast weights; ``permute_fast`` reorders them by
+        ``permutation`` (new edge e takes old edge ``permutation[e]``).
+        """
+        values, mask = self._check(port_values, time_mask)
+        indexes = np.asarray(neuron_indexes, dtype=np.int32)
+        flags = np.zeros(mask.shape, dtype=np.bool_)
+        erase = flags if erase_fast is None else np.asarray(erase_fast, dtype=np.bool_)
+        permute = flags if permute_fast is None else np.asarray(permute_fast, dtype=np.bool_)
+        plastic = (
+            0 if self.brain.plastic_edge_indexes is None else self.brain.plastic_edge_indexes.size
+        )
+        order = np.arange(plastic) if permutation is None else np.asarray(permutation)
+        if order.shape != (plastic,):
+            raise ValueError("permutation must reorder every plastic edge")
+        collect = jax.jit(partial(_probe_frames, model=self, indexes=indexes))
+        activity, readout, fast = jax.device_get(
+            collect(
+                parameters,
+                jnp.asarray(values),
+                jnp.asarray(mask),
+                jnp.asarray(erase),
+                jnp.asarray(permute),
+                jnp.asarray(order, dtype=jnp.int32),
+            )
+        )
+        return ClipProbe(
+            np.asarray(activity, np.float32),
+            np.asarray(readout, np.float32),
+            np.asarray(fast, np.float32),
         )
 
     def fast_weights(
@@ -324,6 +375,48 @@ def _readout_activity(
         parameters, model.brain.initialize_state(values.shape[0]), values, mask, model=model
     )
     return activity
+
+
+def _probe_frames(
+    parameters: BrainParameters,
+    values: jax.Array,
+    mask: jax.Array,
+    erase: jax.Array,
+    permute: jax.Array,
+    order: jax.Array,
+    *,
+    model: ConnectomeClipModel,
+    indexes: NDArray[np.int32],
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    effective = _effective_parameters(parameters, model)
+    chosen = jnp.asarray(indexes)
+    readout = jnp.asarray(model.brain.readout_indexes)
+
+    def frame(current: BrainState, item: tuple[jax.Array, ...]):
+        frame_values, active, wipe, shuffle = item
+        fast = jnp.where(wipe[:, None], 0.0, current.fast)
+        fast = jnp.where(shuffle[:, None], fast[:, order], fast)
+        current = BrainState(current.activity, fast)
+
+        def transition(_: int, inner: BrainState) -> BrainState:
+            return model.brain.step(effective, inner, frame_values).state
+
+        updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
+        next_state = BrainState(
+            jnp.where(active[:, None], updated.activity, current.activity),
+            jnp.where(active[:, None], updated.fast, current.fast),
+        )
+        output = (
+            next_state.activity[:, readout] @ effective.readout_weights + effective.readout_bias
+        )
+        return next_state, (next_state.activity[:, chosen], output, next_state.fast)
+
+    _, (activity, output, fast) = jax.lax.scan(
+        frame,
+        model.brain.initialize_state(values.shape[0]),
+        tuple(jnp.swapaxes(x, 0, 1) for x in (values, mask, erase, permute)),
+    )
+    return tuple(jnp.swapaxes(x, 0, 1) for x in (activity, output, fast))  # type: ignore[return-value]
 
 
 def _fast_weights(
