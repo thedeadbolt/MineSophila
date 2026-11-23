@@ -226,7 +226,8 @@ class CompiledBrain:
         fast = state.fast
         if self.plastic_edge_indexes is not None:
             plastic = jnp.asarray(self.plastic_edge_indexes)
-            recurrent = recurrent.at[:, plastic].multiply(1.0 + jnp.tanh(fast))
+            # Plastic edge indexes are unique by construction (np.flatnonzero).
+            recurrent = recurrent.at[:, plastic].multiply(1.0 + jnp.tanh(fast), unique_indices=True)
             fast = self._plastic_update(parameters, release, fast)
         drive = jnp.zeros_like(state.activity)
         drive = drive.at[:, self.target_indexes].add(recurrent)

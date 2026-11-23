@@ -555,3 +555,17 @@ def test_brains_without_plasticity_have_empty_fast_state() -> None:
 
     assert model.initialize_state(3).fast.shape == (3, 0)
     assert model.initialize_parameters(0).plastic_log_rate.shape == (0,)
+
+
+def test_plastic_brain_has_finite_gradients() -> None:
+    model = _plastic_brain()
+    parameters = model.initialize_parameters(seed=0)
+    inputs = jnp.tile(jnp.array([[0.8, 0.8, 1.0]]), (6, 1, 1))
+
+    def loss(p: BrainParameters) -> jax.Array:
+        return jnp.sum(model.run(p, model.initialize_state(1), inputs).output ** 2)
+
+    gradients = jax.grad(loss)(parameters)
+
+    assert all(bool(jnp.isfinite(leaf).all()) for leaf in jax.tree.leaves(gradients))
+    assert float(jnp.abs(gradients.gate_weights).sum()) > 0
