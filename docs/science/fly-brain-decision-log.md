@@ -135,3 +135,31 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   `HSA_OVERRIDE_GFX_VERSION=11.0.0`), at batch 20.
 - **Evidence:** 2.7 s/step against 9–11 s/step on the CPU. Batch 20 uses 3.5 GB of the 8 GB.
   GPU results should be checked against CPU once, because the JAX versions differ.
+
+## 2026-11-23: Release readout helps; the store still needs direct feedback (v2)
+
+- **Result:** reading thresholded PFL3 and steering outputs as release cuts hidden bearing from
+  67.2° to 53.7° and visible bearing from 53.3° to 43.1°.
+- **Store:** the closed gate never opened, so all knockouts are null. The store gets credit only
+  through the readout, the same chicken-and-egg problem as v1. That motivates v3's direct
+  goal-phase target.
+
+## 2026-11-23: Graded, threshold and spiking neurons per component
+
+- **Decision:** `neuron_models` chooses `"graded"`, `"threshold"` (a smooth rectifier, the
+  firing-rate stand-in for spiking) or `"spiking"` for each component. Spiking means
+  all-or-none release, a reset after each spike, and surrogate gradients.
+  `learn_release_thresholds` makes the thresholds trainable per cell type, started at
+  `release_threshold_initial` (−0.1, slightly below rest, like the fitted PEN).
+- **Why:** in the fly, photoreceptors, the lamina and most medulla interneurons are graded,
+  while most downstream neurons spike. Thresholds were what made the compass turn and PFL3
+  compare goal with heading.
+- **Rollout, one step at a time, each measured:** steering outputs (v4) → fan-shaped body →
+  compass (re-fit) → visual projection (level-1 retrain).
+
+## 2026-11-23: Run folders
+
+- **Decision:** `train-connectome-clips --run-dir` writes one folder per run. It holds a copy of
+  the config, a manifest (command, git revision and dirty flag, Python/JAX/devices, input
+  hashes, times, exit code, result summary), the report and the checkpoint. `list-runs`
+  compares them. v4 is the first run saved this way.

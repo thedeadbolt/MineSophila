@@ -179,6 +179,33 @@ FB5A's transmitter (predicted GABA, low confidence) makes no difference. In acti
 anatomy offers no attractor that could hold a goal direction in FC2. A neuron-level FlyWire
 analysis reaches the same conclusion (arXiv:2607.18969).
 
+## Synaptic goal store (ADR 0032), batch B level 3, test split
+
+Goal-circuit plastic tangential → FC2 synapses, PFN egocentric input and the fitted compass.
+Levels 2 and 3 come from `probe-goal-store`.
+
+| Run | Change | Hidden bearing | Visible bearing | Presence (balanced) |
+|---|---|---:|---:|---:|
+| Compass only (fitted integrator) | – | 69.9° | 50.3° | – |
+| Goal store v1 (CPU, batch 4, 1,500 steps) | linear steering-output readout; gate starts at 0.5 | 67.2° | 53.3° | **0.797** |
+| Goal store v2 (GPU, batch 20, 400 steps) | PFL and steering outputs read as release; gate starts closed | **53.7°** | **43.1°** | 0.706 |
+| Projection readout (earlier best) | – | 51.1° | 37.3° | 0.71 |
+
+- **v2's hidden-bearing error by time since occlusion** (frames, from 1 onwards): 77° → 80° →
+  52° → 31° → 26°. Long occlusions end far above chance.
+- **Neither store is used.** For both v1 and v2:
+  - freezing plasticity, erasing the store at occlusion onset, or shutting the gate leaves
+    hidden error unchanged;
+  - rotating the stored pattern by 90° shifts no prediction.
+- **v1's gate was open everywhere** (0.80 with honey visible, 0.77 hidden), so it wrote noise.
+  **v2's gate stayed closed** (0.05 everywhere). Either way the store gets credit only through
+  the readout, so nothing pushes it to become useful.
+- **v2's gains come from the readout.** Reading thresholded PFL3 and the steering outputs as
+  release cut hidden error by 13.5° and visible error by 10°.
+- **The information is there:** in v1, FC2 minus EPG alone decodes hidden bearing at 50.8°.
+- **Next:** v3 adds a training-only goal-phase target (FC2 = EPG + k·bearing on honey-present
+  frames). v4 adds thresholded steering outputs with learned thresholds.
+
 ## Level 4 (batch B), test split
 
 600 clips from 150 scenes; the test split has 6,340 occluded frames with honey present. Occluded
