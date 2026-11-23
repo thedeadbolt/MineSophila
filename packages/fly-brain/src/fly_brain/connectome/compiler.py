@@ -153,6 +153,7 @@ class CompiledBrain:
     plastic_rate_group: NDArray[np.int32] | None = None
     plastic_rate_count: int = 0
     gate_source_indexes: NDArray[np.int32] | None = None
+    plastic_sign: NDArray[np.float32] | None = None  # +1 excitatory, -1 inhibitory synapse
 
     def release(self, activity: jax.Array, parameters: BrainParameters | None = None) -> jax.Array:
         """Presynaptic release per neuron: graded, or thresholded for gated cell types.
@@ -299,7 +300,11 @@ class CompiledBrain:
     def _plastic_update(
         self, parameters: BrainParameters, release: jax.Array, fast: jax.Array
     ) -> jax.Array:
-        """Gated rule: u += rate · gate · (pre · (post - threshold) - decay · u)."""
+        """Gated rule: u += rate · gate · (sign · pre · (post - threshold) - decay · u).
+
+        ``sign`` is the synapse's sign, so activity strengthens excitatory synapses and weakens
+        inhibitory ones onto active targets: either way the target gains net drive.
+        """
         if (
             self.plastic_edge_indexes is None
             or self.plastic_rate_group is None
@@ -315,7 +320,8 @@ class CompiledBrain:
         )
         rate = jnp.exp(parameters.plastic_log_rate)[jnp.asarray(self.plastic_rate_group)]
         decay = jnp.exp(parameters.plastic_log_decay)
-        change = pre * (post - parameters.plastic_threshold) - decay * fast
+        sign = 1.0 if self.plastic_sign is None else jnp.asarray(self.plastic_sign)[None, :]
+        change = sign * pre * (post - parameters.plastic_threshold) - decay * fast
         return fast + rate[None, :] * gate * change
 
     def run(
@@ -437,6 +443,9 @@ class BrainCompiler:
             plastic_rate_group=rate_group,
             plastic_rate_count=rate_count,
             gate_source_indexes=gate_sources,
+            plastic_sign=None
+            if plastic is None
+            else readonly(np.sign(weights[plastic]).astype(np.float32)),
         )
 
     def _plastic(

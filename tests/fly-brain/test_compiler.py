@@ -617,3 +617,26 @@ def test_spiking_neurons_pass_surrogate_gradients() -> None:
 
     assert all(bool(jnp.isfinite(leaf).all()) for leaf in jax.tree.leaves(gradients))
     assert float(jnp.abs(gradients.edge_gain).sum()) > 0
+
+
+def test_inhibitory_plastic_synapses_weaken_onto_active_targets(plastic_brain) -> None:  # pyright: ignore[reportMissingParameterType]
+    # The same write as the excitatory test, with the tangential made glutamatergic
+    # (inhibitory): the driven goal neuron should be released from inhibition, so its synapse's
+    # fast weight falls below the undriven one's.
+    model = plastic_brain(inhibitory=True)
+    parameters = model.initialize_parameters(seed=0)._replace(
+        plastic_log_rate=jnp.zeros(1),
+        plastic_threshold=jnp.zeros(1),
+        plastic_log_decay=jnp.asarray([-10.0]),
+        gate_weights=jnp.asarray([[40.0]]),
+        gate_bias=jnp.asarray([-12.0]),
+    )
+    write = jnp.tile(jnp.array([[0.8, 0.8, 1.0]]), (20, 1, 1))
+
+    after = model.run(parameters, model.initialize_state(1), write).final_state
+
+    assert model.plastic_sign is not None
+    assert model.plastic_sign.tolist() == [-1.0, -1.0]
+    order = np.argsort(np.asarray(model.target_indexes)[np.asarray(model.plastic_edge_indexes)])
+    driven, undriven = np.asarray(after.fast)[0][order]
+    assert driven < undriven - 0.05

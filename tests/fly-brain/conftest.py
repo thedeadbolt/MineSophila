@@ -49,7 +49,7 @@ def sensor_layout() -> SensorLayout:
     )
 
 
-def _make_plastic_brain(output_width: int = 2) -> CompiledBrain:
+def _make_plastic_brain(output_width: int = 2, inhibitory: bool = False) -> CompiledBrain:
     from fly_brain.connectome.ports import PlasticSynapses
 
     # 1 tangential (T), 2 goal neurons (G1, G2), 1 gate source (V). T -> G1 and T -> G2 are
@@ -61,7 +61,7 @@ def _make_plastic_brain(output_width: int = 2) -> CompiledBrain:
             cell_types=np.array(["FB5A", "FC2A", "FC2A", "LC10a"]),
             classes=np.array(["CX", "CX", "CX", "visual_projection"]),
             neuropils=np.array(["FB", "FB", "FB", "LO"]),
-            neurotransmitters=np.array(["ACh", "ACh", "ACh", "ACh"]),
+            neurotransmitters=np.array(["glutamate" if inhibitory else "ACh", "ACh", "ACh", "ACh"]),
             sides=np.array(["L", "L", "R", "L"]),
         ),
         SynapseTable(
@@ -94,7 +94,7 @@ def _make_plastic_brain(output_width: int = 2) -> CompiledBrain:
         ),
         OutputHead("out", np.array([2, 3]), output_width),
         LeakyRateDynamics(time_constant=2.0, activation="graded"),
-        SynapseCountPolicy(),
+        SynapseCountPolicy(use_neurotransmitter_signs=inhibitory),
         plasticity=PlasticSynapses(
             source_ids=np.array([1]), target_ids=np.array([2, 3]), gate_source_ids=np.array([4])
         ),
