@@ -103,6 +103,8 @@ class BrainParameters(NamedTuple):
     plastic_log_decay: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
     gate_weights: jax.Array = jnp.zeros((0, 1), dtype=jnp.float32)
     gate_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    # Learned release thresholds, one per gated cell type (empty when thresholds are fixed).
+    release_threshold: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
 
 
 class BrainState(NamedTuple):
@@ -141,6 +143,8 @@ class CompiledBrain:
     output_width: int
     release_gate: NDArray[np.bool_] | None = None
     release_threshold: NDArray[np.float32] | None = None
+    release_group: NDArray[np.int32] | None = None  # gated type per neuron, -1 if graded
+    release_group_initial: NDArray[np.float32] | None = None
     egocentric_source_indexes: NDArray[np.int32] | None = None
     egocentric_target_indexes: NDArray[np.int32] | None = None
     egocentric_target_offsets: NDArray[np.float32] | None = None
@@ -149,14 +153,25 @@ class CompiledBrain:
     plastic_rate_count: int = 0
     gate_source_indexes: NDArray[np.int32] | None = None
 
-    def release(self, activity: jax.Array) -> jax.Array:
-        """Presynaptic release per neuron: graded, or thresholded for gated cell types."""
+    def release(self, activity: jax.Array, parameters: BrainParameters | None = None) -> jax.Array:
+        """Presynaptic release per neuron: graded, or thresholded for gated cell types.
+
+        With learned thresholds, pass ``parameters`` to use them; otherwise the initial values
+        apply.
+        """
         graded = self.dynamics.release(activity)
         if self.release_gate is None or self.release_threshold is None:
             return graded
-        gated = self.dynamics.thresholded_release(
-            activity, jnp.asarray(self.release_threshold)[None, :]
-        )
+        threshold = jnp.asarray(self.release_threshold)
+        if (
+            parameters is not None
+            and self.release_group is not None
+            and parameters.release_threshold.shape[0] > 0
+        ):
+            group = jnp.asarray(self.release_group)
+            learned = parameters.release_threshold[jnp.maximum(group, 0)]
+            threshold = jnp.where(group >= 0, learned, threshold)
+        gated = self.dynamics.thresholded_release(activity, threshold[None, :])
         return jnp.where(jnp.asarray(self.release_gate)[None, :], gated, graded)
 
     def initialize_parameters(self, seed: int = 0) -> BrainParameters:
@@ -184,6 +199,8 @@ class CompiledBrain:
                 # Closed at the start (sigmoid(-3) ~ 0.05): writing must be learned (ADR 0032).
                 "gate_bias": jnp.full(1, -3.0, dtype=jnp.float32),
             }
+        if self.release_group_initial is not None:
+            plastic["release_threshold"] = jnp.asarray(self.release_group_initial)
         return BrainParameters(
             **plastic,
             edge_gain=jnp.full(self.edge_gain_count, initial_gain, dtype=jnp.float32),
@@ -218,7 +235,7 @@ class CompiledBrain:
         edge_gain = parameters.edge_gain[self.edge_group_indexes]
         if self.parameter_policy.maximum_edge_gain is not None:
             edge_gain = self.parameter_policy.maximum_edge_gain * jax.nn.sigmoid(edge_gain)
-        release = self.release(state.activity)
+        release = self.release(state.activity, parameters)
         recurrent = (
             release[:, self.source_indexes]
             * jnp.asarray(self.anatomical_weights)[None, :]
@@ -385,6 +402,7 @@ class BrainCompiler:
             self.spec.dt,
             self.spec.output_head.output_width,
             *self._release_gate(graph.neurons.cell_types),
+            *self._release_groups(graph.neurons.cell_types),
             *self._egocentric(neuron_ids),
             *self._plastic(neuron_ids, sources, targets, graph.neurons.cell_types),
         )
@@ -413,6 +431,19 @@ class BrainCompiler:
             int(group.max() + 1),
             readonly(np.searchsorted(neuron_ids, rule.gate_source_ids).astype(np.int32)),
         )
+
+    def _release_groups(
+        self, cell_types: NDArray[np.str_]
+    ) -> tuple[NDArray[np.int32] | None, NDArray[np.float32] | None]:
+        dynamics = self.spec.dynamics
+        if not dynamics.learn_release_thresholds:
+            return None, None
+        thresholds = dict(dynamics.release_thresholds)
+        names = sorted(name for name in thresholds if name in set(cell_types.tolist()))
+        position = {name: index for index, name in enumerate(names)}
+        group = np.array([position.get(str(name), -1) for name in cell_types], dtype=np.int32)
+        initial = np.array([thresholds[name] for name in names], dtype=np.float32)
+        return readonly(group), readonly(initial)
 
     def _egocentric(
         self, neuron_ids: NDArray[np.integer]

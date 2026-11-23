@@ -516,3 +516,47 @@ def test_plastic_brain_has_finite_gradients(plastic_brain) -> None:  # pyright: 
 
     assert all(bool(jnp.isfinite(leaf).all()) for leaf in jax.tree.leaves(gradients))
     assert float(jnp.abs(gradients.gate_weights).sum()) > 0
+
+
+def test_learned_release_thresholds_are_trainable_per_cell_type() -> None:
+    import pytest
+
+    learned = BrainCompiler(
+        BrainModelSpec(
+            network(graph()),
+            (
+                InputPort(
+                    "receptors",
+                    np.array([1, 2]),
+                    InjectionRule.CLAMPED,
+                    BiologicalStatus.APPROXIMATION,
+                ),
+            ),
+            OutputHead("localisation", np.array([4]), 2),
+            LeakyRateDynamics(
+                time_constant=2.0,
+                activation="graded",
+                release_thresholds=(("relay", -0.1), ("output", 0.2)),
+                learn_release_thresholds=True,
+            ),
+            SynapseCountPolicy(),
+        )
+    ).compile()
+    parameters = learned.initialize_parameters(0)
+
+    np.testing.assert_allclose(np.asarray(parameters.release_threshold), [0.2, -0.1])
+    assert learned.release_group is not None
+    assert learned.release_group.tolist() == [-1, -1, 1, 0]
+    state = learned.initialize_state(1)._replace(activity=jnp.array([[0.0, 0.0, 0.3, 0.0]]))
+    inputs = jnp.ones((1, 2))
+
+    def loss(threshold: jax.Array) -> jax.Array:
+        p = parameters._replace(release_threshold=threshold)
+        return jnp.sum(learned.step(p, state, inputs).output ** 2)
+
+    gradient = jax.grad(loss)(parameters.release_threshold)
+    assert float(jnp.abs(gradient[1])) > 0  # the relay's threshold shapes its release
+    fixed = compiled_brain().compile()
+    assert fixed.initialize_parameters(0).release_threshold.shape == (0,)
+    with pytest.raises(ValueError, match="learn"):
+        LeakyRateDynamics(activation="graded", learn_release_thresholds=True)

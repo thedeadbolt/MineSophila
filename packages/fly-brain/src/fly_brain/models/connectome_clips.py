@@ -363,7 +363,7 @@ def _frames(
             jnp.where(active[:, None], updated.fast, current.fast),
         )
         if indexes is None and model.readout_signal == "release":
-            return next_state, model.brain.release(next_state.activity)[:, readout]
+            return next_state, model.brain.release(next_state.activity, parameters)[:, readout]
         return next_state, next_state.activity[:, readout]
 
     final, activity = jax.lax.scan(
@@ -432,7 +432,7 @@ def _probe_frames(
             jnp.where(active[:, None], updated.fast, current.fast),
         )
         signal = (
-            model.brain.release(next_state.activity)
+            model.brain.release(next_state.activity, effective)
             if model.readout_signal == "release"
             else next_state.activity
         )
@@ -560,7 +560,7 @@ def _apply_truncated_goal(
             jnp.where(active[:, None], updated.fast, current.fast),
         )
         signal = (
-            model.brain.release(next_state.activity)
+            model.brain.release(next_state.activity, effective)
             if model.readout_signal == "release"
             else next_state.activity
         )

@@ -27,6 +27,8 @@ class LeakyRateDynamics:
     activation: ActivationName = "tanh"
     release_thresholds: tuple[tuple[str, float], ...] = ()
     release_sharpness: float = 20.0
+    # Treat the thresholds above as initial values of trainable parameters, one per cell type.
+    learn_release_thresholds: bool = False
 
     def __post_init__(self) -> None:
         if not np.isfinite(self.time_constant) or self.time_constant <= 0:
@@ -38,6 +40,8 @@ class LeakyRateDynamics:
         names = [name for name, _ in self.release_thresholds]
         if len(names) != len(set(names)):
             raise ValueError("release threshold cell types must be unique")
+        if self.learn_release_thresholds and not self.release_thresholds:
+            raise ValueError("learn_release_thresholds needs release_thresholds to learn")
         if self.release_thresholds and self.activation != "graded":
             raise ValueError("release thresholds need graded dynamics")
         if not all(np.isfinite(value) for _, value in self.release_thresholds):
