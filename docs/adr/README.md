@@ -36,3 +36,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0028](0028-thresholded-release-and-fitted-compass-integrator.md) | Thresholded release per cell type and a fitted compass integrator | Proposed |
 | [0030](0030-fan-shaped-body-goal-memory.md) | Fan-shaped-body goal memory with a learned egocentric vector input | Proposed |
 | [0031](0031-whole-connectome-weights-and-two-ended-headings.md) | Whole-connectome input fractions and two-ended heading angles | Proposed |
+| [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Proposed |
