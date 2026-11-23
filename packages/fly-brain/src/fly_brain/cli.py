@@ -118,6 +118,7 @@ from fly_brain.datasets import (
     load_image_localization_batches,
 )
 from fly_brain.experiments import load_checkpoint, save_checkpoint
+from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.models import (
     ActionPrediction,
     ActionTemporalBatch,
@@ -253,8 +254,15 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="config of a checkpoint from a different graph: transfer gains by cell-type pair",
     )
-    clip_connectome.add_argument("--report", required=True, type=Path)
-    clip_connectome.add_argument("--checkpoint", required=True, type=Path)
+    clip_connectome.add_argument("--report", type=Path)
+    clip_connectome.add_argument("--checkpoint", type=Path)
+    clip_connectome.add_argument(
+        "--run-dir",
+        type=Path,
+        help="save state: write config copy, manifest, report and checkpoint into this folder",
+    )
+    runs = commands.add_parser("list-runs", help="compare the run folders under a directory")
+    runs.add_argument("root", type=Path)
     compass_probe = commands.add_parser(
         "probe-compass",
         help="measure compass activity, eigenmodes and EPG bump tracking of a clip checkpoint",
@@ -700,6 +708,42 @@ def _load_connectome_clip_config(
 
 
 def _train_connectome_clips(args: argparse.Namespace) -> int:
+    """Train, optionally inside a run folder that records everything needed to reproduce it."""
+    if args.run_dir is None:
+        if args.report is None or args.checkpoint is None:
+            raise ValueError("give --report and --checkpoint, or --run-dir")
+        return _train_connectome_clips_into(args)
+    args.report = args.report or args.run_dir / "report.json"
+    args.checkpoint = args.checkpoint or args.run_dir / "checkpoint.npz"
+    inputs = {
+        "cache": args.cache,
+        "layout_cache": args.layout_cache,
+        **({"initial_checkpoint": args.initial_checkpoint} if args.initial_checkpoint else {}),
+    }
+    manifest = start_run(args.run_dir, sys.argv, args.config, inputs)
+    code = 1
+    try:
+        code = _train_connectome_clips_into(args)
+    finally:
+        finish_run(args.run_dir, manifest, exit_code=code)
+    return code
+
+
+def _list_runs(args: argparse.Namespace) -> int:
+    rows = list_runs(args.root)
+    columns = ("name", "started", "git", "occluded_deg", "visible_deg", "presence", "devices")
+    print("\t".join(columns))
+    for row in rows:
+        print(
+            "\t".join(
+                f"{row[c]:.3f}" if isinstance(row.get(c), float) else str(row.get(c, ""))
+                for c in columns
+            )
+        )
+    return 0
+
+
+def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model_config, transitions, training_config = _load_connectome_clip_config(args.config)
     layout_dataset = CachedStillDataset.load(args.layout_cache)
@@ -3341,6 +3385,8 @@ def main(argv: list[str] | None = None) -> int:
             return _fit_compass_integrator(args)
         if args.command == "trace-clip":
             return _trace_clip(args)
+        if args.command == "list-runs":
+            return _list_runs(args)
         if args.command == "probe-goal-store":
             return _probe_goal_store(args)
         if args.command == "fit-goal-memory":
