@@ -55,6 +55,7 @@ from fly_brain.connectome.compass import (
     bump_metrics,
     compass_modes,
     connectivity_angles,
+    output_angles,
     pb_glomerulus_angle,
     projection_offsets,
     ring_attractor_gains,
