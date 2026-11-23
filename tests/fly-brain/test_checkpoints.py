@@ -33,3 +33,5 @@ def test_old_checkpoints_load_without_egocentric_weights(tmp_path: Path) -> None
     parameters = BrainParameters(**values)  # pyright: ignore[reportArgumentType]
 
     assert parameters.egocentric_weights.shape == (0, 2)
+    assert parameters.plastic_log_rate.shape == (0,)
+    assert parameters.gate_weights.shape == (0, 1)

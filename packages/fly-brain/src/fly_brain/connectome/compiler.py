@@ -11,7 +11,13 @@ from numpy.typing import NDArray
 
 from fly_brain.connectome.dynamics import LeakyRateDynamics
 from fly_brain.connectome.network import BrainNetwork
-from fly_brain.connectome.ports import EgocentricProjection, InjectionRule, InputPort, OutputHead
+from fly_brain.connectome.ports import (
+    EgocentricProjection,
+    InjectionRule,
+    InputPort,
+    OutputHead,
+    PlasticSynapses,
+)
 from fly_brain.contracts._arrays import readonly
 
 EdgeGainMode = Literal["global", "cell_type_pair", "per_edge"]
@@ -55,6 +61,7 @@ class BrainModelSpec:
     parameter_policy: SynapseCountPolicy = field(default_factory=SynapseCountPolicy)
     dt: float = 1.0
     egocentric: EgocentricProjection | None = None
+    plasticity: PlasticSynapses | None = None
 
     def __post_init__(self) -> None:
         if not self.input_ports:
@@ -89,10 +96,19 @@ class BrainParameters(NamedTuple):
     # (egocentric sources, 2); empty for brains without an egocentric projection and for
     # checkpoints written before it existed.
     egocentric_weights: jax.Array = jnp.zeros((0, 2), dtype=jnp.float32)
+    # Plastic synapses (ADR 0032): a learning rate per presynaptic cell type, the postsynaptic
+    # threshold and decay of the rule, and the write gate's readout. Empty without plasticity.
+    plastic_log_rate: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    plastic_threshold: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    plastic_log_decay: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    gate_weights: jax.Array = jnp.zeros((0, 1), dtype=jnp.float32)
+    gate_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
 
 
 class BrainState(NamedTuple):
     activity: jax.Array
+    # Fast weights of plastic synapses, (B, plastic edges); (1, 0) when there are none.
+    fast: jax.Array = jnp.zeros((1, 0), dtype=jnp.float32)
 
 
 class BrainStep(NamedTuple):
@@ -128,6 +144,10 @@ class CompiledBrain:
     egocentric_source_indexes: NDArray[np.int32] | None = None
     egocentric_target_indexes: NDArray[np.int32] | None = None
     egocentric_target_offsets: NDArray[np.float32] | None = None
+    plastic_edge_indexes: NDArray[np.int32] | None = None
+    plastic_rate_group: NDArray[np.int32] | None = None
+    plastic_rate_count: int = 0
+    gate_source_indexes: NDArray[np.int32] | None = None
 
     def release(self, activity: jax.Array) -> jax.Array:
         """Presynaptic release per neuron: graded, or thresholded for gated cell types."""
@@ -154,7 +174,17 @@ class CompiledBrain:
             egocentric = 1e-3 * jax.random.normal(
                 jax.random.fold_in(key, 1), (self.egocentric_source_indexes.size, 2)
             )
+        plastic: dict[str, jax.Array] = {}
+        if self.plastic_edge_indexes is not None and self.gate_source_indexes is not None:
+            plastic = {
+                "plastic_log_rate": jnp.full(self.plastic_rate_count, np.log(0.05), jnp.float32),
+                "plastic_threshold": jnp.zeros(1, dtype=jnp.float32),
+                "plastic_log_decay": jnp.full(1, np.log(0.01), jnp.float32),
+                "gate_weights": jnp.zeros((self.gate_source_indexes.size, 1), jnp.float32),
+                "gate_bias": jnp.zeros(1, dtype=jnp.float32),
+            }
         return BrainParameters(
+            **plastic,
             edge_gain=jnp.full(self.edge_gain_count, initial_gain, dtype=jnp.float32),
             neuron_bias=neuron_bias,
             readout_weights=jax.random.normal(key, (self.readout_indexes.size, self.output_width))
@@ -166,7 +196,11 @@ class CompiledBrain:
     def initialize_state(self, batch_size: int) -> BrainState:
         if batch_size < 1:
             raise ValueError("batch_size must be positive")
-        return BrainState(jnp.zeros((batch_size, self.neuron_ids.size), dtype=jnp.float32))
+        plastic = 0 if self.plastic_edge_indexes is None else self.plastic_edge_indexes.size
+        return BrainState(
+            jnp.zeros((batch_size, self.neuron_ids.size), dtype=jnp.float32),
+            jnp.zeros((batch_size, plastic), dtype=jnp.float32),
+        )
 
     @property
     def input_width(self) -> int:
@@ -189,6 +223,11 @@ class CompiledBrain:
             * jnp.asarray(self.anatomical_weights)[None, :]
             * edge_gain[None, :]
         )
+        fast = state.fast
+        if self.plastic_edge_indexes is not None:
+            plastic = jnp.asarray(self.plastic_edge_indexes)
+            recurrent = recurrent.at[:, plastic].multiply(1.0 + jnp.tanh(fast))
+            fast = self._plastic_update(parameters, release, fast)
         drive = jnp.zeros_like(state.activity)
         drive = drive.at[:, self.target_indexes].add(recurrent)
         if (
@@ -217,8 +256,30 @@ class CompiledBrain:
             activity = activity.at[:, targets].set(port_values)
         output = activity[:, self.readout_indexes] @ parameters.readout_weights
         output = output + parameters.readout_bias
-        next_state = BrainState(activity)
+        next_state = BrainState(activity, fast)
         return BrainStep(next_state, activity, output)
+
+    def _plastic_update(
+        self, parameters: BrainParameters, release: jax.Array, fast: jax.Array
+    ) -> jax.Array:
+        """Gated rule: u += rate · gate · (pre · (post - threshold) - decay · u)."""
+        if (
+            self.plastic_edge_indexes is None
+            or self.plastic_rate_group is None
+            or self.gate_source_indexes is None
+        ):
+            return fast
+        plastic = jnp.asarray(self.plastic_edge_indexes)
+        pre = release[:, jnp.asarray(self.source_indexes)[plastic]]
+        post = release[:, jnp.asarray(self.target_indexes)[plastic]]
+        gate = jax.nn.sigmoid(
+            release[:, jnp.asarray(self.gate_source_indexes)] @ parameters.gate_weights
+            + parameters.gate_bias
+        )
+        rate = jnp.exp(parameters.plastic_log_rate)[jnp.asarray(self.plastic_rate_group)]
+        decay = jnp.exp(parameters.plastic_log_decay)
+        change = pre * (post - parameters.plastic_threshold) - decay * fast
+        return fast + rate[None, :] * gate * change
 
     def run(
         self, parameters: BrainParameters, state: BrainState, external_input: jax.Array
@@ -323,6 +384,32 @@ class BrainCompiler:
             self.spec.output_head.output_width,
             *self._release_gate(graph.neurons.cell_types),
             *self._egocentric(neuron_ids),
+            *self._plastic(neuron_ids, sources, targets, graph.neurons.cell_types),
+        )
+
+    def _plastic(
+        self,
+        neuron_ids: NDArray[np.integer],
+        sources: NDArray[np.int32],
+        targets: NDArray[np.int32],
+        cell_types: NDArray[np.str_],
+    ) -> tuple[NDArray[np.int32] | None, NDArray[np.int32] | None, int, NDArray[np.int32] | None]:
+        rule = self.spec.plasticity
+        if rule is None:
+            return None, None, 0, None
+        if not np.isin(rule.gate_source_ids, neuron_ids).all():
+            raise ValueError("plastic gate sources contain neurons outside the network")
+        source_mask = np.isin(neuron_ids, rule.source_ids)
+        target_mask = np.isin(neuron_ids, rule.target_ids)
+        edges = np.flatnonzero(source_mask[sources] & target_mask[targets])
+        if edges.size == 0:
+            raise ValueError("plastic synapses select no edges")
+        _, group = np.unique(cell_types[sources[edges]], return_inverse=True)
+        return (
+            readonly(edges.astype(np.int32)),
+            readonly(group.astype(np.int32)),
+            int(group.max() + 1),
+            readonly(np.searchsorted(neuron_ids, rule.gate_source_ids).astype(np.int32)),
         )
 
     def _egocentric(

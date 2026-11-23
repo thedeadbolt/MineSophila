@@ -464,3 +464,94 @@ def test_neuron_table_selection_keeps_input_counts() -> None:
 
     assert chosen.input_synapse_counts is not None
     assert chosen.input_synapse_counts.tolist() == [0, 16]
+
+
+def _plastic_brain():
+    from fly_brain.connectome.ports import PlasticSynapses
+
+    # 1 tangential (T), 2 goal neurons (G1, G2), 1 gate source (V). T -> G1 and T -> G2 are
+    # plastic. T and V are clamped by a port; G1 can be driven additively.
+    source = ConnectomeGraph(
+        ConnectomeRelease("fixture", "1", "9a" * 32, "fixture://plastic", "CC0"),
+        NeuronTable(
+            neuron_ids=np.arange(1, 5),
+            cell_types=np.array(["FB5A", "FC2A", "FC2A", "LC10a"]),
+            classes=np.array(["CX", "CX", "CX", "visual_projection"]),
+            neuropils=np.array(["FB", "FB", "FB", "LO"]),
+            neurotransmitters=np.array(["ACh", "ACh", "ACh", "ACh"]),
+            sides=np.array(["L", "L", "R", "L"]),
+        ),
+        SynapseTable(
+            source_ids=np.array([1, 1, 4]),
+            target_ids=np.array([2, 3, 1]),
+            counts=np.array([10, 10, 1]),
+        ),
+    )
+    resolver = ComponentResolver(source)
+    network = BrainNetwork(source).with_component(
+        resolver.resolve(
+            ComponentSpec(
+                "all",
+                ExplicitIds((1, 2, 3, 4)),
+                ComponentRole.PROCESSING,
+                "all",
+                BiologicalStatus.ANATOMICAL,
+            )
+        )
+    )
+    spec = BrainModelSpec(
+        network,
+        (
+            InputPort(
+                "clamped", np.array([1, 4]), InjectionRule.CLAMPED, BiologicalStatus.APPROXIMATION
+            ),
+            InputPort(
+                "drive", np.array([2]), InjectionRule.ADDITIVE, BiologicalStatus.APPROXIMATION
+            ),
+        ),
+        OutputHead("out", np.array([2, 3]), 2),
+        LeakyRateDynamics(time_constant=2.0, activation="graded"),
+        SynapseCountPolicy(),
+        plasticity=PlasticSynapses(
+            source_ids=np.array([1]), target_ids=np.array([2, 3]), gate_source_ids=np.array([4])
+        ),
+    )
+    return BrainCompiler(spec).compile()
+
+
+def test_plastic_synapses_store_a_pattern_while_the_gate_is_open() -> None:
+    model = _plastic_brain()
+    parameters = model.initialize_parameters(seed=0)._replace(
+        plastic_log_rate=jnp.zeros(1),
+        plastic_threshold=jnp.zeros(1),
+        plastic_log_decay=jnp.asarray([-10.0]),
+        gate_weights=jnp.asarray([[40.0]]),
+        gate_bias=jnp.asarray([-12.0]),
+    )
+    # inputs: [T, V] clamped, then additive drive on G1. Write 20 steps (gate open, G1 driven),
+    # then hold 20 steps (gate closed, no drive).
+    write = jnp.tile(jnp.array([[0.8, 0.8, 1.0]]), (20, 1, 1))
+    hold = jnp.tile(jnp.array([[0.8, 0.0, 0.0]]), (20, 1, 1))
+    state = model.initialize_state(1)
+    after_write = model.run(parameters, state, write).final_state
+    # The gate reads the previous step's release, so the first hold step still writes once.
+    after_lag = model.run(parameters, after_write, hold[:1]).final_state
+    after_hold = model.run(parameters, after_lag, hold[1:]).final_state
+
+    assert model.plastic_edge_indexes is not None
+    assert after_write.fast.shape == (1, 2)
+    fast_write = np.asarray(after_lag.fast)[0]
+    fast_hold = np.asarray(after_hold.fast)[0]
+    order = np.argsort(np.asarray(model.target_indexes)[np.asarray(model.plastic_edge_indexes)])
+    g1_weight, g2_weight = fast_write[order]
+    assert g1_weight > g2_weight + 0.05  # the driven goal neuron's synapse strengthened
+    np.testing.assert_allclose(fast_hold, fast_write, atol=1e-3)  # gate closed: it persists
+    activity = np.asarray(after_hold.activity)[0]
+    assert activity[1] > activity[2]  # tonic T drive now favours G1 without any G1 input
+
+
+def test_brains_without_plasticity_have_empty_fast_state() -> None:
+    model = compiled_brain().compile()
+
+    assert model.initialize_state(3).fast.shape == (3, 0)
+    assert model.initialize_parameters(0).plastic_log_rate.shape == (0,)

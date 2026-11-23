@@ -270,7 +270,10 @@ def _frames(
             return model.brain.step(parameters, inner, frame_values).state
 
         updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
-        next_state = BrainState(jnp.where(active[:, None], updated.activity, current.activity))
+        next_state = BrainState(
+            jnp.where(active[:, None], updated.activity, current.activity),
+            jnp.where(active[:, None], updated.fast, current.fast),
+        )
         return next_state, next_state.activity[:, readout]
 
     final, activity = jax.lax.scan(

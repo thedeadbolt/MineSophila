@@ -650,10 +650,15 @@ def _encode_activity(
             return encoder.brain.step(parameters, inner_state, frame_values).state
 
         start = (
-            BrainState(jnp.zeros_like(current.activity)) if encoder.reset_each_frame else current
+            BrainState(jnp.zeros_like(current.activity), jnp.zeros_like(current.fast))
+            if encoder.reset_each_frame
+            else current
         )
         updated = jax.lax.fori_loop(0, encoder.transitions_per_frame, transition, start)
-        next_state = BrainState(jnp.where(active[:, None], updated.activity, current.activity))
+        next_state = BrainState(
+            jnp.where(active[:, None], updated.activity, current.activity),
+            jnp.where(active[:, None], updated.fast, current.fast),
+        )
         return next_state, next_state.activity[:, indexes]
 
     final_state, activity = jax.lax.scan(

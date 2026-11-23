@@ -42,6 +42,7 @@ from fly_brain.connectome.ports import (
     InjectionRule,
     InputPort,
     OutputHead,
+    PlasticSynapses,
     ReceptorInputMap,
     build_receptor_input_map,
 )
@@ -102,6 +103,7 @@ __all__ = [
     "NeuronSelector",
     "NeuronTable",
     "OutputHead",
+    "PlasticSynapses",
     "ReceptorInputMap",
     "SynapseCountPolicy",
     "SynapseTable",

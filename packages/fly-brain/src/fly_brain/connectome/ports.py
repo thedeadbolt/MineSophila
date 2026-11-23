@@ -67,6 +67,28 @@ class EgocentricProjection:
 
 
 @dataclass(frozen=True)
+class PlasticSynapses:
+    """Edges from ``source_ids`` to ``target_ids`` whose strength changes within a run (ADR 0032).
+
+    Each plastic edge carries a fast weight ``u`` in the recurrent state, with effective weight
+    ``w · g · (1 + tanh(u))``. A gate read from ``gate_source_ids`` (a learned sigmoid of their
+    release) opens writing. The rule's form is an approximation; its rates are learned.
+    """
+
+    source_ids: NDArray[np.int64]
+    target_ids: NDArray[np.int64]
+    gate_source_ids: NDArray[np.int64]
+    biological_status: BiologicalStatus = BiologicalStatus.APPROXIMATION
+
+    def __post_init__(self) -> None:
+        for name in ("source_ids", "target_ids", "gate_source_ids"):
+            ids = np.asarray(getattr(self, name), dtype=np.int64)
+            if ids.ndim != 1 or ids.size == 0 or np.unique(ids).size != ids.size:
+                raise ValueError(f"plastic synapse {name} must be non-empty and unique")
+            object.__setattr__(self, name, readonly(ids))
+
+
+@dataclass(frozen=True)
 class OutputHead:
     name: str
     neuron_ids: NDArray[np.int64]
