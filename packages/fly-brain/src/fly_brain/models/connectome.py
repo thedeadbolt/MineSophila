@@ -68,11 +68,19 @@ class ConnectomeModelConfig:
     egocentric_input: Literal["none", "pfn_vector"] = "none"
     goal_plasticity: Literal["none", "tangential_fc2"] = "none"
     readout_signal: Literal["state", "release"] = "state"
+    goal_auxiliary_weight: float = 0.0
+    goal_bump_gain: float = 0.4
     goal_operating_point: Literal["none", "fitted"] = "none"
     goal_gains: dict[str, float] = field(default_factory=dict[str, float])
     goal_type_bias: dict[str, float] = field(default_factory=dict[str, float])
 
     def __post_init__(self) -> None:
+        if not np.isfinite(self.goal_auxiliary_weight) or self.goal_auxiliary_weight < 0:
+            raise ValueError("goal_auxiliary_weight must be non-negative")
+        if not 0 < self.goal_bump_gain <= 2:
+            raise ValueError("goal_bump_gain must lie in (0, 2]")
+        if self.goal_auxiliary_weight > 0 and "compass" not in self.components:
+            raise ValueError("the goal auxiliary needs the compass component")
         if self.readout_signal not in {"state", "release"}:
             raise ValueError(f"unsupported readout signal {self.readout_signal!r}")
         if self.goal_plasticity not in {"none", "tangential_fc2"}:

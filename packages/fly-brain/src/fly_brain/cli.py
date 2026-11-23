@@ -159,6 +159,7 @@ from fly_brain.models import (
     train_recurrent_actions,
     train_spatial,
 )
+from fly_brain.models.connectome_clips import GoalAuxiliary
 from fly_brain.tasks import HoneyLocalizationPrediction, evaluate_localization
 from fly_vision.lattice import default_lattice
 from fly_vision.projection import to_unit
@@ -716,6 +717,11 @@ def _train_connectome_clips(args: argparse.Namespace) -> int:
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
+    if model_config.goal_auxiliary_weight > 0:
+        model = replace(
+            model,
+            goal_auxiliary=_goal_auxiliary(model.brain, graph, args.connectome_root, model_config),
+        )
     initial: BrainParameters | None = None
     initial_manifest: dict[str, object] | None = None
     if args.initial_checkpoint is not None:
@@ -2796,6 +2802,30 @@ def _fit_compass_integrator(args: argparse.Namespace) -> int:
     args.out.write_text(json.dumps(output, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"constant_turn": response}))
     return 0
+
+
+def _goal_auxiliary(
+    brain: CompiledBrain,
+    graph: ConnectomeGraph,
+    connectome_root: Path,
+    config: ConnectomeModelConfig,
+) -> GoalAuxiliary:
+    """EPG heading and FC2 goal neurons with their headings, for the goal target (ADR 0032)."""
+    neurons = graph.neurons
+    types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
+    angles = _heading_angles(brain, graph, connectome_root)
+    heading = np.flatnonzero((types == "EPG") & np.isfinite(angles))
+    goal = np.flatnonzero(np.isin(types, GOAL_MEMORY_TYPES) & np.isfinite(angles))
+    if heading.size == 0 or goal.size == 0:
+        raise ValueError("the goal auxiliary needs EPG and FC2 neurons with headings")
+    return GoalAuxiliary(
+        heading_indexes=heading,
+        heading_angles=angles[heading],
+        goal_indexes=goal,
+        goal_angles=angles[goal],
+        bump_gain=config.goal_bump_gain,
+        weight=config.goal_auxiliary_weight,
+    )
 
 
 def _fitted_compass(

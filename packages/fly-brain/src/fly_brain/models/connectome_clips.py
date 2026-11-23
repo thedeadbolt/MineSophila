@@ -55,6 +55,23 @@ class ConnectomeClipTrainingResult:
     losses: tuple[float, ...]
 
 
+class GoalAuxiliary(NamedTuple):
+    """Training-only target for the fan-shaped-body goal (ADR 0032).
+
+    On frames with honey present, the goal population's phase should equal the heading bump's
+    phase plus ``bump_gain`` times the honey's egocentric bearing (constant for still honey, so
+    it holds through occlusion). It is a target, never an input; the heading phase is treated
+    as fixed so the term trains the goal store, not the compass.
+    """
+
+    heading_indexes: NDArray[np.integer]
+    heading_angles: NDArray[np.floating]
+    goal_indexes: NDArray[np.integer]
+    goal_angles: NDArray[np.floating]
+    bump_gain: float
+    weight: float
+
+
 class ClipProbe(NamedTuple):
     activity: NDArray[np.float32]  # (B, T, chosen neurons)
     readout: NDArray[np.float32]  # (B, T, 4) raw localisation output
@@ -72,6 +89,7 @@ class ConnectomeClipModel:
     # "release": the readout sees presynaptic release (thresholded where gated), as downstream
     # neurons do, instead of the readout neurons' linear state (ADR 0032).
     readout_signal: Literal["state", "release"] = "state"
+    goal_auxiliary: GoalAuxiliary | None = None
 
     def __post_init__(self) -> None:
         if self.readout_signal not in {"state", "release"}:
@@ -484,8 +502,96 @@ def _loss(
     model: ConnectomeClipModel,
     truncation_steps: int,
 ) -> jax.Array:
-    raw = _apply_truncated(parameters, values, mask, model=model, truncation_steps=truncation_steps)
-    return temporal_localisation_loss(raw, mask, presence, direction)
+    auxiliary = model.goal_auxiliary
+    if auxiliary is None or auxiliary.weight == 0.0:
+        raw = _apply_truncated(
+            parameters, values, mask, model=model, truncation_steps=truncation_steps
+        )
+        return temporal_localisation_loss(raw, mask, presence, direction)
+    raw, vectors = _apply_truncated_goal(
+        parameters, values, mask, model=model, truncation_steps=truncation_steps
+    )
+    heading = jax.lax.stop_gradient(jnp.arctan2(vectors[..., 1], vectors[..., 0]))
+    bearing = jnp.arctan2(direction[..., 1], direction[..., 0])
+    target = heading + auxiliary.bump_gain * bearing
+    goal_c, goal_s = vectors[..., 2], vectors[..., 3]
+    agreement = (goal_c * jnp.cos(target) + goal_s * jnp.sin(target)) / jnp.sqrt(
+        goal_c**2 + goal_s**2 + 1e-4
+    )
+    present = mask.astype(jnp.float32) * presence
+    goal_loss = ((1.0 - agreement) * present).sum() / jnp.maximum(present.sum(), 1.0)
+    return temporal_localisation_loss(raw, mask, presence, direction) + auxiliary.weight * goal_loss
+
+
+def _population_vector(
+    activity: jax.Array, indexes: NDArray[np.integer], angles: NDArray[np.floating]
+) -> jax.Array:
+    """Rectified, baseline-subtracted release of ``indexes`` as a (B, 2) population vector."""
+    release = jnp.clip(0.5 * jnp.tanh(2.0 * activity[:, jnp.asarray(indexes)]), 0.0, None)
+    release = release - jnp.min(release, axis=1, keepdims=True)
+    theta = jnp.asarray(angles, dtype=jnp.float32)
+    return jnp.stack([release @ jnp.cos(theta), release @ jnp.sin(theta)], axis=1)
+
+
+def _apply_truncated_goal(
+    parameters: BrainParameters,
+    values: jax.Array,
+    mask: jax.Array,
+    *,
+    model: ConnectomeClipModel,
+    truncation_steps: int,
+) -> tuple[jax.Array, jax.Array]:
+    """Like ``_apply_truncated``, also returning (B, T, 4) heading and goal vectors."""
+    auxiliary = model.goal_auxiliary
+    if auxiliary is None:
+        raise ValueError("goal vectors need a goal auxiliary")
+    effective = _effective_parameters(parameters, model)
+    readout = jnp.asarray(model.brain.readout_indexes)
+
+    def frame(current: BrainState, item: tuple[jax.Array, jax.Array]):
+        frame_values, active = item
+
+        def transition(_: int, inner: BrainState) -> BrainState:
+            return model.brain.step(effective, inner, frame_values).state
+
+        updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
+        next_state = BrainState(
+            jnp.where(active[:, None], updated.activity, current.activity),
+            jnp.where(active[:, None], updated.fast, current.fast),
+        )
+        signal = (
+            model.brain.release(next_state.activity)
+            if model.readout_signal == "release"
+            else next_state.activity
+        )
+        vectors = jnp.concatenate(
+            [
+                _population_vector(
+                    next_state.activity, auxiliary.heading_indexes, auxiliary.heading_angles
+                ),
+                _population_vector(
+                    next_state.activity, auxiliary.goal_indexes, auxiliary.goal_angles
+                ),
+            ],
+            axis=1,
+        )
+        return next_state, (signal[:, readout], vectors)
+
+    state = model.brain.initialize_state(values.shape[0])
+    raws: list[jax.Array] = []
+    goals: list[jax.Array] = []
+    for start in range(0, values.shape[1], truncation_steps):
+        stop = min(start + truncation_steps, values.shape[1])
+        state, (activity, vectors) = jax.lax.scan(
+            jax.checkpoint(frame),
+            state,
+            (jnp.swapaxes(values[:, start:stop], 0, 1), jnp.swapaxes(mask[:, start:stop], 0, 1)),
+        )
+        activity = jnp.swapaxes(activity, 0, 1)
+        raws.append(activity @ effective.readout_weights + effective.readout_bias)
+        goals.append(jnp.swapaxes(vectors, 0, 1))
+        state = jax.tree.map(jax.lax.stop_gradient, state)
+    return jnp.concatenate(raws, axis=1), jnp.concatenate(goals, axis=1)
 
 
 def _prediction(raw: NDArray[np.float32], mask: NDArray[np.bool_]) -> TemporalPrediction:

@@ -278,3 +278,36 @@ def test_release_readout_reads_presynaptic_release_of_readout_neurons() -> None:
     np.testing.assert_allclose(probe.readout, expected, atol=1e-5)
     with pytest.raises(ValueError, match="readout_signal"):
         ConnectomeClipModel(brain, 2, readout_signal="spikes")  # pyright: ignore[reportArgumentType]
+
+
+def test_goal_auxiliary_adds_a_weighted_goal_phase_term() -> None:
+    import jax.numpy as jnp
+
+    from fly_brain.models.connectome_clips import GoalAuxiliary, _loss  # pyright: ignore[reportPrivateUsage]
+
+    brain = compiled_brain()
+    batch = clips()
+    angles = np.array([0.0, np.pi / 2])
+    auxiliary = GoalAuxiliary(
+        heading_indexes=np.array([2, 3]),
+        heading_angles=angles,
+        goal_indexes=np.array([3, 4]),
+        goal_angles=angles,
+        bump_gain=0.5,
+        weight=2.0,
+    )
+    plain = ConnectomeClipModel(brain, 2)
+    with_goal = ConnectomeClipModel(brain, 2, goal_auxiliary=auxiliary)
+    zero = ConnectomeClipModel(brain, 2, goal_auxiliary=auxiliary._replace(weight=0.0))
+    parameters = plain.initialize(0)
+    args = tuple(
+        jnp.asarray(x) for x in (batch.features, batch.time_mask, batch.presence, batch.direction)
+    )
+
+    base = float(_loss(parameters, *args, model=plain, truncation_steps=4))
+    unweighted = float(_loss(parameters, *args, model=zero, truncation_steps=4))
+    weighted = float(_loss(parameters, *args, model=with_goal, truncation_steps=4))
+
+    assert unweighted == pytest.approx(base, rel=1e-6)
+    assert weighted > base
+    assert weighted - base <= 2.0 * 2.0 + 1e-6  # the phase term lies in [0, 2]
