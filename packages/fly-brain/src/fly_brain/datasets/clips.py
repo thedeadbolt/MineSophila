@@ -29,6 +29,10 @@ from fly_vision.lattice import default_lattice, lattice_hash
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
 
+# A teacher command that stands still without turning (see action_targets).
+STILL_FORWARD = 0.1
+STILL_TURN = 1.0
+
 
 @dataclass(frozen=True)
 class CachedClipDataset:
@@ -279,8 +283,22 @@ class CachedClipDataset:
         mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
         return mask if include_hidden else mask & np.asarray(self.visible, dtype=np.bool_)
 
-    def action_targets(self, split: str, *, include_hidden: bool = True) -> ActionTargets:
-        """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``."""
+    def action_targets(
+        self,
+        split: str,
+        *,
+        include_hidden: bool = True,
+        still_weight: float | None = None,
+        mask_final_linger: bool = False,
+    ) -> ActionTargets:
+        """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``.
+
+        Optional imitation weights fight the "inertia" of behaviour cloning, where standing still
+        is the teacher's most common act: ``still_weight`` scales frames where the teacher stands
+        still without turning (forward < 0.1, |turn| < 1 degree/tick), and
+        ``mask_final_linger`` drops the stand-still run that ends a clip (the teacher lingering
+        at the honey after reaching it).
+        """
         selected = [index for index, value in enumerate(self.splits) if value == split]
         if not selected:
             raise ValueError(f"cached clip dataset has no {split!r} clips")
@@ -295,7 +313,19 @@ class CachedClipDataset:
             start, stop = self.offsets[clip_index : clip_index + 2]
             actions[row, :length] = self.teacher_actions[start:stop]
             mask[row, :length] = labelled[start:stop]
-        return ActionTargets(actions, mask)
+        if still_weight is None and not mask_final_linger:
+            return ActionTargets(actions, mask)
+        weights = np.ones(mask.shape, dtype=np.float32)
+        for row, length in enumerate(lengths):
+            command = actions[row, :length]
+            still = (command[:, 0] < STILL_FORWARD) & (np.abs(command[:, 2]) < STILL_TURN)
+            if still_weight is not None:
+                weights[row, :length][still] = still_weight
+            if mask_final_linger:
+                moving = np.flatnonzero(~still)
+                linger = moving[-1] + 1 if moving.size else 0
+                weights[row, linger:length] = 0.0
+        return ActionTargets(actions, mask, weights)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

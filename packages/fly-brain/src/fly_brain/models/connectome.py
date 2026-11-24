@@ -89,9 +89,21 @@ class ConnectomeModelConfig:
     action_scales: tuple[float, ...] = (1.0, 9.0, 6.0)
     action_weight: float = 1.0
     action_include_hidden: bool = True
+    # Extra cell types the action head reads (for example the collision and looming visual
+    # projection types LPLC1, LPLC2 and LC4), on top of action_components.
+    action_cell_types: tuple[str, ...] = ()
+    # Imitation weights against behaviour cloning's "inertia": stand-still frames without a turn
+    # count this much (None: 1), and the stand-still run ending a clip can be dropped.
+    action_still_weight: float | None = None
+    action_mask_final_linger: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "action_components", tuple(self.action_components))
+        object.__setattr__(self, "action_cell_types", tuple(self.action_cell_types))
+        if self.action_cell_types and not self.action_components:
+            raise ValueError("action_cell_types extend an action head; set action_components too")
+        if self.action_still_weight is not None and not 0.0 <= self.action_still_weight <= 1.0:
+            raise ValueError("action_still_weight must lie in [0, 1]")
         object.__setattr__(self, "action_columns", tuple(int(c) for c in self.action_columns))
         object.__setattr__(self, "action_scales", tuple(float(c) for c in self.action_scales))
         for component in self.action_components:

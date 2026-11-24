@@ -94,10 +94,12 @@ class ActionHead(NamedTuple):
 
 
 class ActionTargets(NamedTuple):
-    """Teacher commands (B, T, all action columns) and the frames that carry one (B, T)."""
+    """Teacher commands (B, T, all action columns), the frames that carry one (B, T), and
+    optional per-frame imitation weights (B, T)."""
 
     actions: NDArray[np.float32]
     mask: NDArray[np.bool_]
+    weights: NDArray[np.float32] | None = None
 
 
 @dataclass(frozen=True)
@@ -394,6 +396,11 @@ def train_connectome_clips(
             else {
                 "actions": jnp.asarray(actions.actions[rows, :width]),
                 "action_mask": jnp.asarray(actions.mask[rows, :width]),
+                **(
+                    {}
+                    if actions.weights is None
+                    else {"action_weights": jnp.asarray(actions.weights[rows, :width])}
+                ),
             }
         )
         loss, gradients = loss_and_grad(
@@ -633,6 +640,7 @@ def _loss(
     truncation_steps: int,
     actions: jax.Array | None = None,
     action_mask: jax.Array | None = None,
+    action_weights: jax.Array | None = None,
 ) -> jax.Array:
     auxiliary = model.goal_auxiliary
     head = model.action_head
@@ -653,7 +661,10 @@ def _loss(
         assert predicted is not None
         labelled = mask & (jnp.ones_like(mask) if action_mask is None else action_mask)
         target = actions[..., jnp.asarray(head.columns)] / jnp.asarray(head.scales)
-        weight = labelled.astype(jnp.float32)[..., None]
+        weight = labelled.astype(jnp.float32)
+        if action_weights is not None:
+            weight = weight * action_weights
+        weight = weight[..., None]
         squared = jnp.square(predicted - target) * weight
         total = total + head.weight * squared.sum() / jnp.maximum(
             weight.sum() * len(head.columns), 1.0

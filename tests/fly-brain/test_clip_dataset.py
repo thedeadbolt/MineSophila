@@ -216,3 +216,40 @@ def test_probe_clip_features_command_reports_each_group(tmp_path: Path) -> None:
     assert [entry["group"] for entry in written["groups"]] == ["a", "b"]
     assert [entry["input_width"] for entry in written["groups"]] == [1, 2]
     assert len(written["groups"][0]["seeds"]) == 2
+
+
+def test_action_targets_weight_standing_still_and_mask_the_final_linger() -> None:
+    actions = np.zeros((5, 6), dtype=np.float32)
+    # test clip frames 2..4: walk, stand and turn, stand still (the final linger)
+    actions[2] = [1.0, 0, 0.0, 0, 0, 0]
+    actions[3] = [0.0, 0, 6.0, 0, 0, 0]
+    actions[4] = [0.0, 0, 0.0, 0, 0, 0]
+    cached = replace(
+        dataset(), teacher_actions=actions, teacher_action_mask=np.ones(5, dtype=np.bool_)
+    )
+
+    plain = cached.action_targets("test", include_hidden=True)
+    weighted = cached.action_targets(
+        "test", include_hidden=True, still_weight=0.25, mask_final_linger=True
+    )
+
+    assert plain.weights is None
+    assert weighted.weights is not None
+    np.testing.assert_allclose(weighted.weights[0], [1.0, 1.0, 0.0])
+    assert weighted.mask.tolist() == [[True, True, True]]
+    stand_still = replace(
+        cached, teacher_actions=np.where(np.arange(5)[:, None] == 3, 0.0, actions)
+    )
+    middle = stand_still.action_targets(
+        "test", include_hidden=True, still_weight=0.25, mask_final_linger=True
+    )
+    assert middle.weights is not None
+    np.testing.assert_allclose(middle.weights[0], [1.0, 0.0, 0.0])  # the linger now starts at 3
+    early = replace(cached, teacher_actions=actions[[0, 1, 4, 3, 2]]).action_targets(
+        "test", include_hidden=True, still_weight=0.25, mask_final_linger=True
+    )
+    assert early.weights is not None
+    np.testing.assert_allclose(
+        early.weights[0],
+        [0.25, 1.0, 1.0],
+    )

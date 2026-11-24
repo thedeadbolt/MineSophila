@@ -548,3 +548,37 @@ def test_knockout_summary_tolerates_a_split_without_occluded_frames() -> None:
     )
 
     assert summary == {"intact": {"occluded_deg": None, "visible_deg": 9.0}}
+
+
+def test_zero_weighted_action_frames_do_not_change_the_loss() -> None:
+    import jax.numpy as jnp
+
+    from fly_brain.models.connectome_clips import _loss  # pyright: ignore[reportPrivateUsage]
+
+    brain = compiled_brain()
+    batch = clips()
+    targets = _action_targets(batch)
+    model = ConnectomeClipModel(brain, 2, action_head=_action_head(1.0))
+    parameters = model.initialize(0)
+    args = tuple(
+        jnp.asarray(x) for x in (batch.features, batch.time_mask, batch.presence, batch.direction)
+    )
+    weights = np.ones(batch.time_mask.shape, dtype=np.float32)
+    weights[:, -1] = 0.0
+    changed = targets.actions.copy()
+    changed[:, -1, 2] = -9.0
+
+    def loss(actions: np.ndarray) -> float:
+        return float(
+            _loss(
+                parameters,
+                *args,
+                model=model,
+                truncation_steps=4,
+                actions=jnp.asarray(actions),
+                action_mask=jnp.asarray(targets.mask),
+                action_weights=jnp.asarray(weights),
+            )
+        )
+
+    assert loss(changed) == pytest.approx(loss(targets.actions), rel=1e-6)

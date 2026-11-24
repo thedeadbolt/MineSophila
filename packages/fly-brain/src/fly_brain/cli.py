@@ -851,14 +851,27 @@ _ACTION_NAMES = ("forward", "strafe", "turn_rate", "pitch_rate", "jump", "delay_
 
 
 def _clip_action_head(
-    brain: CompiledBrain, components: dict[str, NetworkComponent], config: ConnectomeModelConfig
+    brain: CompiledBrain,
+    components: dict[str, NetworkComponent],
+    config: ConnectomeModelConfig,
+    graph: ConnectomeGraph | None = None,
 ) -> ActionHead:
-    """The action head reads the release of every neuron in ``config.action_components``."""
-    ids = np.unique(
-        np.concatenate(
-            [np.asarray(components[name].neuron_ids) for name in config.action_components]
+    """The action head reads the release of every neuron in ``config.action_components`` and,
+    with ``graph``, of every compiled neuron of ``config.action_cell_types``."""
+    parts = [np.asarray(components[name].neuron_ids) for name in config.action_components]
+    if config.action_cell_types:
+        if graph is None:
+            raise ValueError("action_cell_types need the connectome graph")
+        neurons = graph.neurons
+        types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
+        chosen = brain.neuron_ids[np.isin(types, config.action_cell_types)]
+        missing = set(config.action_cell_types) - set(
+            types[np.isin(types, config.action_cell_types)]
         )
-    )
+        if missing:
+            raise ValueError(f"action cell types not in the compiled brain: {sorted(missing)}")
+        parts.append(np.asarray(chosen))
+    ids = np.unique(np.concatenate(parts))
     indexes = np.searchsorted(brain.neuron_ids, ids)
     if np.any(indexes >= brain.neuron_ids.size) or not np.array_equal(
         brain.neuron_ids[indexes], ids
@@ -928,7 +941,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             goal_auxiliary=_goal_auxiliary(model.brain, graph, args.connectome_root, model_config),
         )
     if model_config.action_components:
-        model = replace(model, action_head=_clip_action_head(model.brain, components, model_config))
+        model = replace(
+            model, action_head=_clip_action_head(model.brain, components, model_config, graph)
+        )
     initial: BrainParameters | None = None
     initial_manifest: dict[str, object] | None = None
     if args.initial_checkpoint is not None:
@@ -1024,7 +1039,12 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     train_actions = (
         None
         if model.action_head is None
-        else dataset.action_targets("train", include_hidden=model_config.action_include_hidden)
+        else dataset.action_targets(
+            "train",
+            include_hidden=model_config.action_include_hidden,
+            still_weight=model_config.action_still_weight,
+            mask_final_linger=model_config.action_mask_final_linger,
+        )
     )
     result = train_connectome_clips(
         model, train, training_config, initial, progress=progress, actions=train_actions
@@ -2592,7 +2612,7 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
         brain,
         transitions,
         readout_signal=model_config.readout_signal,
-        action_head=_clip_action_head(brain, components, model_config),
+        action_head=_clip_action_head(brain, components, model_config, graph),
     )
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     frontend, _ = _connectome_frontend(
@@ -2972,7 +2992,9 @@ def _knockout_actions(args: argparse.Namespace) -> int:
     brain = compiler.compile()
     model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
     if model_config.action_components:
-        model = replace(model, action_head=_clip_action_head(brain, components, model_config))
+        model = replace(
+            model, action_head=_clip_action_head(brain, components, model_config, graph)
+        )
     checkpoint = args.run_dir / "checkpoint.npz"
     values, _ = load_checkpoint(checkpoint)
     parameters = BrainParameters(**cast(Any, values))
