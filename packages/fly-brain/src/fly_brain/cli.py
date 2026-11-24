@@ -2232,10 +2232,12 @@ def _trace_clip(args: argparse.Namespace) -> int:
     port_values = batch.features[row : row + 1, :length]
     mask = batch.time_mask[row : row + 1, :length]
     every = np.arange(brain.neuron_ids.size)
-    activity = model.activity(parameters, port_values, mask, every)[0]
-    release = np.asarray(brain.release(jnp.asarray(activity)))  # pyright: ignore[reportUnknownMemberType]
-    readout = activity[:, brain.readout_indexes] @ np.asarray(parameters.readout_weights)
-    readout = readout + np.asarray(parameters.readout_bias)
+    # The model's own probe gives the trained readout (state or release, as configured) and the
+    # plastic weights; release uses the learned thresholds.
+    probed = model.probe(parameters, port_values, mask, every)
+    activity = probed.activity[0]
+    readout = probed.readout[0]
+    release = np.asarray(brain.release(jnp.asarray(activity), parameters))  # pyright: ignore[reportUnknownMemberType]
     presence_prob, azimuth, elevation = readout_decoding(readout)
     neurons = graph.neurons
     order = np.searchsorted(neurons.neuron_ids, brain.neuron_ids)
@@ -2277,7 +2279,7 @@ def _trace_clip(args: argparse.Namespace) -> int:
     goal: dict[str, NDArray[Any]] = {}
     if brain.plastic_edge_indexes is not None:
         plastic = np.asarray(brain.plastic_edge_indexes)
-        fast = model.fast_weights(parameters, port_values, mask)[0]
+        fast = probed.fast[0]
         goal["plastic_weight"] = np.tanh(fast).astype(np.float16)
         goal["plastic_source_id"] = brain.neuron_ids[brain.source_indexes[plastic]]
         goal["plastic_target_id"] = brain.neuron_ids[brain.target_indexes[plastic]]
@@ -2287,10 +2289,8 @@ def _trace_clip(args: argparse.Namespace) -> int:
     fc2 = np.flatnonzero(np.isin(types, GOAL_MEMORY_TYPES))
     if fc2.size:
         goal_phase, goal_strength = goal_phase_strength(activity[:, fc2], angles[fc2])
-        goal = {
-            "goal_phase": goal_phase.astype(np.float32),
-            "goal_strength": goal_strength.astype(np.float32),
-        }
+        goal["goal_phase"] = goal_phase.astype(np.float32)
+        goal["goal_strength"] = goal_strength.astype(np.float32)
     start = int(dataset.offsets[clip_index])
     stop = start + length
     width = context.features.shape[2] - dataset.motion_context.shape[1]
@@ -2304,6 +2304,8 @@ def _trace_clip(args: argparse.Namespace) -> int:
             "transitions_per_frame": transitions,
             "compass_operating_point": model_config.compass_operating_point,
             "self_motion_scale": model_config.self_motion_scale,
+            "readout_signal": model_config.readout_signal,
+            "goal_bump_gain": model_config.goal_bump_gain,
         },
         "dataset": {"path": str(args.cache), "sha256": _file_sha256(args.cache)},
         "clip": {
