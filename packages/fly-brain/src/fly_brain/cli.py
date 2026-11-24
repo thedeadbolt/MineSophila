@@ -119,7 +119,7 @@ from fly_brain.datasets import (
 )
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
-from fly_brain.live import AgentStep, BrainAgent, FrameEncoder
+from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.models import (
     ActionHead,
     ActionPrediction,
@@ -169,6 +169,7 @@ from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
+from honey_factory_tools.control import ControlClient
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -316,6 +317,21 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_argument("--port-cache", required=True, type=Path, help="its port-value cache")
     _add_live_arguments(replay)
     replay.add_argument("--report", required=True, type=Path)
+    live = commands.add_parser(
+        "run-live",
+        help="drive Honey Factory with a trained brain through the control protocol",
+    )
+    live.add_argument(
+        "--connection-file", required=True, type=Path, help="honey-factory-control.json"
+    )
+    live.add_argument("--scene", default='{"preset": "level1"}', help="scene recipe as JSON")
+    live.add_argument("--seed", type=int, required=True)
+    live.add_argument("--scene-indexes", default="0", help="comma-separated, or FIRST-LAST")
+    live.add_argument("--max-steps", type=int, default=200)
+    live.add_argument("--reach-distance", type=float, default=1.5)
+    live.add_argument("--cube-face-size", type=int, default=1024)
+    live.add_argument("--out-dir", required=True, type=Path, help="episodes and summary go here")
+    _add_live_arguments(live)
     trace = commands.add_parser(
         "trace-clip",
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
@@ -2620,6 +2636,73 @@ def _replay_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scene_indexes(value: str) -> list[int]:
+    first, separator, last = value.partition("-")
+    if separator:
+        return list(range(int(first), int(last) + 1))
+    return [int(item) for item in value.split(",") if item.strip()]
+
+
+def _run_live(args: argparse.Namespace) -> int:
+    """Closed-loop episodes; truth (privileged connections) only scores them."""
+    session = _live_session(args)
+    scene = json.loads(args.scene)
+    capture = {
+        "mode": "PANORAMA_310",
+        "width": args.width,
+        "height": args.height,
+        "cube_face_size": args.cube_face_size,
+    }
+    head = session.model.action_head
+    assert head is not None
+    agent = BrainAgent(session.model, session.parameters)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    episodes_path = args.out_dir / "episodes.jsonl"
+    results: list[dict[str, Any]] = []
+    with ControlClient.connect(args.connection_file) as connection:
+        if not connection.privileged:
+            print("student connection: episodes cannot be scored for success", flush=True)
+        mapper = ActionMapper(head.columns, cast(dict[str, float], connection.settings["motor"]))
+        for scene_index in _scene_indexes(args.scene_indexes):
+            result = run_episode(
+                connection,
+                session.encoder,
+                agent,
+                mapper,
+                scene=scene,
+                seed=args.seed,
+                scene_index=scene_index,
+                capture=capture,
+                max_steps=args.max_steps,
+                reach_distance=args.reach_distance,
+            )
+            summary = result.summary()
+            results.append(summary)
+            with episodes_path.open("a") as stream:
+                stream.write(json.dumps({**summary, "trace": result.trace}) + "\n")
+            print(json.dumps(summary), flush=True)
+    scored = [r for r in results if r["min_distance"] is not None]
+    report = {
+        "format": "fly-brain-live-report-v1",
+        "git_revision": _git_revision(),
+        "run_dir": str(args.run_dir),
+        "scene": scene,
+        "seed": args.seed,
+        "episodes": len(results),
+        "privileged_scoring": bool(scored),
+        "success_rate": (sum(r["reached"] for r in scored) / len(scored)) if scored else None,
+        "failures": sum(r["failure"] is not None for r in results),
+        "median_reach_step": (
+            float(np.median([r["reach_step"] for r in results if r["reached"]]))
+            if any(r["reached"] for r in results)
+            else None
+        ),
+    }
+    (args.out_dir / "summary.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=2, sort_keys=True), flush=True)
+    return 0
+
+
 _DEFAULT_KNOCKOUTS: dict[str, tuple[str, ...]] = {
     "PFL3": ("PFL3",),
     "PFL": ("PFL1", "PFL2", "PFL3"),
@@ -3754,6 +3837,8 @@ def main(argv: list[str] | None = None) -> int:
             return _knockout_actions(args)
         if args.command == "replay-clip":
             return _replay_clip(args)
+        if args.command == "run-live":
+            return _run_live(args)
         if args.command == "list-runs":
             return _list_runs(args)
         if args.command == "probe-goal-store":

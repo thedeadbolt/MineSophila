@@ -119,3 +119,11 @@ def test_an_episode_times_out_or_records_a_failure() -> None:
     assert not failed.reached
     assert len(timed_out.trace) == 5
     assert set(timed_out.trace[0]) >= {"distance", "presence", "forward", "turn_rate"}
+
+
+def test_scene_indexes_accept_lists_and_ranges() -> None:
+    from fly_brain.cli import _scene_indexes  # pyright: ignore[reportPrivateUsage]
+
+    assert _scene_indexes("0") == [0]
+    assert _scene_indexes("1,3") == [1, 3]
+    assert _scene_indexes("2-4") == [2, 3, 4]
