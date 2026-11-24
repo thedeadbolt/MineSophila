@@ -27,8 +27,13 @@ public record ClipSettings(
 	Drift drift,
 	Teacher teacher,
 	MotorLimits motor,
-	ClipCodec codec
+	ClipCodec codec,
+	/** Whether an external student drives the teacher's ticks (ADR 0033); written only when true. */
+	boolean student
 ) {
+	/** The optional settings key that turns on student driving. */
+	public static final String STUDENT = "student";
+
 	/** Clip types a target-present scene draws from, in mix order. */
 	public static final List<ClipType> PRESENT_TYPES = List.of(ClipType.APPROACH, ClipType.PASS_BY, ClipType.SCAN, ClipType.OCCLUSION, ClipType.DETOUR, ClipType.SEARCH);
 
@@ -99,7 +104,7 @@ public record ClipSettings(
 		mix.put(ClipType.OCCLUSION, 0.10);
 		mix.put(ClipType.DETOUR, 0.15);
 		mix.put(ClipType.SEARCH, 0.15);
-		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF));
+		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false);
 	}
 
 	/** The ticks a clip of {@code type} may run. */
@@ -144,6 +149,10 @@ public record ClipSettings(
 		motor.addProperty("max_pitch_accel", this.motor.maxPitchAccel());
 		json.add("motor", motor);
 		json.add("codec", this.codec.toJson());
+		if (this.student) {
+			json.addProperty(STUDENT, true);
+		}
+
 		return json;
 	}
 
@@ -199,7 +208,8 @@ public record ClipSettings(
 				drift.decimal("hazard_fraction", 0.0, 1.0)),
 			new Teacher(teacher.integer32("min_visible_pixels", 0, Integer.MAX_VALUE), teacher.integer32("reacquire_ticks", 0, 100_000), teacher.decimal("reach_distance_blocks", tiny, 1.0e6)),
 			new MotorLimits(motor.decimal("max_turn_rate", tiny, 1.0e6), motor.decimal("max_turn_accel", tiny, 1.0e6), motor.decimal("max_pitch_rate", tiny, 1.0e6), motor.decimal("max_pitch_accel", tiny, 1.0e6)),
-			codec
+			codec,
+			clips.bool(STUDENT, false)
 		);
 	}
 }

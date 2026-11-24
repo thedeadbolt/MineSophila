@@ -20,6 +20,7 @@ import java.math.RoundingMode;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -282,9 +283,11 @@ public final class ConfigResolver {
 	/** The {@code clips} section over {@link ClipSettings#defaults}; nested objects merge member by member, {@code codec} is replaced whole. */
 	private static ClipSettings clips(JsonFields clips) {
 		JsonObject merged = ClipSettings.defaults().toJson();
-		clips.rejectUnknown(merged.keySet());
+		Set<String> known = new HashSet<>(merged.keySet());
+		known.add(ClipSettings.STUDENT);
+		clips.rejectUnknown(known);
 		for (String member : clips.raw().keySet()) {
-			JsonObject defaults = merged.get(member).isJsonObject() ? merged.getAsJsonObject(member) : null;
+			JsonObject defaults = merged.has(member) && merged.get(member).isJsonObject() ? merged.getAsJsonObject(member) : null;
 			if (defaults != null && !member.equals("codec")) {
 				JsonFields given = clips.object(member);
 				given.rejectUnknown(defaults.keySet());

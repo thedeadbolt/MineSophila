@@ -11,6 +11,7 @@ import io.github.thedeadbolt.honeyfactory.clip.EdgeGuard;
 import io.github.thedeadbolt.honeyfactory.clip.MissReasons;
 import io.github.thedeadbolt.honeyfactory.clip.ClipVideo;
 import io.github.thedeadbolt.honeyfactory.clip.ClipWriter;
+import io.github.thedeadbolt.honeyfactory.clip.Student;
 import io.github.thedeadbolt.honeyfactory.config.ResolvedConfig;
 import io.github.thedeadbolt.honeyfactory.contract.ClipRecord;
 import io.github.thedeadbolt.honeyfactory.contract.ClipSeeds;
@@ -181,6 +182,10 @@ public final class ClipGenerator implements Generator {
 				throw new IllegalStateException("context_padding " + natural.contextPadding() + " leaves the void visible at render distance " + distance
 					+ "; use at least " + 16 * distance + " blocks or lower the render distance");
 			}
+		}
+
+		if (this.clips.student() && this.environment.student() == null) {
+			throw new IllegalStateException("a student clip dataset (clips.student) needs a connected student");
 		}
 
 		this.started = this.clock.instant();
@@ -601,6 +606,11 @@ public final class ClipGenerator implements Generator {
 		/** Cells the body could reach from its start, by the true scene: the measure of search coverage, never the teacher's knowledge. */
 		private java.util.Set<Long> reachable = java.util.Set.of();
 		private int frame;
+		/** The frame that ended the last tick, and its index: what a student sees next (ADR 0033). */
+		private ClipEnvironment.@Nullable Frame lastFrame;
+		private int lastFrameIndex;
+		/** Ticks a student drove in this clip. */
+		private int studentTicks;
 		private @Nullable FallCheck fall;
 		/** Where the teacher first drove, or null while a script drives. */
 		private @Nullable CameraPose takeover;
@@ -642,8 +652,17 @@ public final class ClipGenerator implements Generator {
 					open();
 					ControlStep step = reset.step().step();
 					record(0, 0, reset.step().frames().getFirst(), labels(step, null, null, false, null, false));
+					this.lastFrame = reset.step().frames().getFirst();
+					this.lastFrameIndex = this.frame - 1;
 					this.last = step;
-					return tick(1);
+					Student student = ClipGenerator.this.environment.student();
+					if (!ClipGenerator.this.clips.student() || student == null) {
+						return tick(1);
+					}
+
+					Student.ClipStart begin = new Student.ClipStart(ClipGenerator.this.manifest.datasetId(), this.scene.descriptor.sceneId(), this.clipId, this.type,
+						this.scene.descriptor.split(), this.framesPerTick, this.attempt);
+					return student.clipStarted(begin).thenComposeAsync(ignored -> tick(1), ClipGenerator.this.environment.executor());
 				})
 				.whenComplete((record, error) -> {
 					if (error != null && this.writer != null && !this.writer.closed()) {
@@ -666,7 +685,10 @@ public final class ClipGenerator implements Generator {
 
 		private CompletableFuture<ClipRecord> tick(int tick) {
 			if (tick > this.ticks || this.reachedTick >= 0 && tick > this.reachedTick + ClipGenerator.this.clips.approachLingerTicks()) {
-				return CompletableFuture.supplyAsync(this::finish, ClipGenerator.this.environment.executor());
+				Student student = ClipGenerator.this.clips.student() ? ClipGenerator.this.environment.student() : null;
+				CompletableFuture<ClipRecord> finished = CompletableFuture.supplyAsync(this::finish, ClipGenerator.this.environment.executor());
+				return student == null ? finished
+					: finished.thenCompose(record -> student.clipEnded(record).thenApplyAsync(ignored -> record, ClipGenerator.this.environment.executor()));
 			}
 
 			if (ClipGenerator.this.cancelled) {
@@ -676,42 +698,54 @@ public final class ClipGenerator implements Generator {
 			TeacherInput input = perceive(tick);
 			this.coverage = this.seen.coverage(this.reachable);
 			Teacher.Decision decision = this.teacher.decide(input);
-			MotorCommand meant = this.driver.next(tick, input, decision);
-			MotorCommand command = this.guard.apply(meant, input.pose());
-			boolean guarded = command != meant;
-			return request(GenerationTimings.Phase.OBSERVE, () -> ClipGenerator.this.environment.step(command, decision.command())).thenCompose(step -> {
-				ControlStep control = step.step();
-				if (this.fall.fell(control.truth().pose().y(), control.senses().onGround())) {
-					throw new Redraw("the body fell to " + control.truth().pose());
-				}
+			MotorCommand scripted = this.driver.next(tick, input, decision);
+			Student student = ClipGenerator.this.clips.student() ? ClipGenerator.this.environment.student() : null;
+			boolean studentTick = student != null && this.driver.driver() != Driver.SCRIPT;
+			CompletableFuture<MotorCommand> chosen = studentTick
+				? student.command(new Student.Observation(this.clipId, tick, this.lastFrameIndex, this.lastFrame, this.last, decision))
+					.thenApplyAsync(command -> command, ClipGenerator.this.environment.executor())
+				: CompletableFuture.completedFuture(scripted);
+			return chosen.thenCompose(meant -> {
+				MotorCommand command = this.guard.apply(meant, input.pose());
+				boolean guarded = command != meant;
+				return request(GenerationTimings.Phase.OBSERVE, () -> ClipGenerator.this.environment.step(command, decision.command())).thenCompose(step -> {
+					ControlStep control = step.step();
+					if (this.fall.fell(control.truth().pose().y(), control.senses().onGround())) {
+						throw new Redraw("the body fell to " + control.truth().pose());
+					}
 
-				List<ClipEnvironment.Frame> frames = step.frames();
-				if (frames.size() != this.framesPerTick) {
-					throw new IllegalStateException("a step captured " + frames.size() + " frames, not " + this.framesPerTick);
-				}
+					List<ClipEnvironment.Frame> frames = step.frames();
+					if (frames.size() != this.framesPerTick) {
+						throw new IllegalStateException("a step captured " + frames.size() + " frames, not " + this.framesPerTick);
+					}
 
-				boolean drifting = this.driver.drifting();
-				Driver driver = this.driver.driver();
-				for (int k = 1; k <= this.framesPerTick; k++) {
-					record(tick, k, frames.get(k - 1), k == this.framesPerTick ? labels(control, command, decision, drifting, driver, guarded) : null);
-				}
+					// A student never drifts: what it commands is what it meant (ADR 0033).
+					boolean drifting = !studentTick && this.driver.drifting();
+					Driver driver = studentTick ? Driver.STUDENT : this.driver.driver();
+					for (int k = 1; k <= this.framesPerTick; k++) {
+						record(tick, k, frames.get(k - 1), k == this.framesPerTick ? labels(control, command, decision, drifting, driver, guarded) : null);
+					}
 
-				this.guardedTicks += guarded ? 1 : 0;
+					this.lastFrame = frames.get(this.framesPerTick - 1);
+					this.lastFrameIndex = this.frame - 1;
+					this.studentTicks += studentTick ? 1 : 0;
+					this.guardedTicks += guarded ? 1 : 0;
 
-				this.driftTicks += drifting ? 1 : 0;
-				this.drivers.merge(driver, 1, Integer::sum);
-				if (this.takeover == null && driver != Driver.SCRIPT) {
-					this.takeover = input.pose();
-				}
-				if (ClipRecord.seeksHoney(this.type) && this.reachedTick < 0 && TrackBehaviour.reached(control.truth().pose(), this.scene.target, this.context)) {
-					this.reachedTick = tick;
-				}
+					this.driftTicks += drifting ? 1 : 0;
+					this.drivers.merge(driver, 1, Integer::sum);
+					if (this.takeover == null && driver != Driver.SCRIPT) {
+						this.takeover = input.pose();
+					}
+					if (ClipRecord.seeksHoney(this.type) && this.reachedTick < 0 && TrackBehaviour.reached(control.truth().pose(), this.scene.target, this.context)) {
+						this.reachedTick = tick;
+					}
 
-				this.ran = tick;
-				this.executed.add(command);
-				this.modes.merge(decision.mode(), 1, Integer::sum);
-				this.last = control;
-				return tick(tick + 1);
+					this.ran = tick;
+					this.executed.add(command);
+					this.modes.merge(decision.mode(), 1, Integer::sum);
+					this.last = control;
+					return tick(tick + 1);
+				});
 			});
 		}
 
@@ -761,8 +795,10 @@ public final class ClipGenerator implements Generator {
 
 			boolean reached = this.reachedTick >= 0;
 			boolean seeks = ClipRecord.seeksHoney(this.type);
-			ClipRecord.MissReason miss = seeks && !reached
+			ClipRecord.MissReason found = seeks && !reached
 				? new MissReasons(this.scene.grid, ClipGenerator.this.arena.core(), ClipGenerator.this.clips.teacher().reachDistanceBlocks()).of(this.start.pose(), this.takeover, this.last.truth().pose(), this.scene.target) : null;
+			// A miss on a way the student drove is the student's failure, not the teacher's (ADR 0033).
+			ClipRecord.MissReason miss = found == ClipRecord.MissReason.TEACHER_FAILURE && this.studentTicks > 0 ? ClipRecord.MissReason.STUDENT_FAILURE : found;
 			ClipRecord.EndReason end = reached && this.ran < this.ticks ? ClipRecord.EndReason.REACHED : ClipRecord.EndReason.LENGTH;
 			return new ClipRecord(SchemaVersion.CURRENT, this.clipId, this.scene.descriptor.sceneId(), this.scene.descriptor.split(), this.index, this.requested, this.type, this.attempt,
 				this.seeds, this.start.pose(), this.framesPerTick, this.ran, ClipRecord.frameCount(this.ran, this.framesPerTick), end,

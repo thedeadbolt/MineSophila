@@ -13,6 +13,7 @@ import io.github.thedeadbolt.honeyfactory.scene.ScenePlan;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What clip generation needs from the running game (M12-2): the control loop's reset and
@@ -64,4 +65,9 @@ public interface ClipEnvironment {
 
 	/** Runs work on the thread that may issue the next request. */
 	Executor executor();
+
+	/** The student that drives a student clip dataset's teacher ticks (ADR 0033), or null when none is connected. */
+	default @Nullable Student student() {
+		return null;
+	}
 }

@@ -69,6 +69,8 @@ public final class ScriptedClipEnvironment implements ClipEnvironment {
 	private double climbed;
 	/** Executed commands, in order, across every clip. */
 	final List<MotorCommand> executed = new ArrayList<>();
+	/** The student a test connects (ADR 0033), or null. */
+	io.github.thedeadbolt.honeyfactory.clip.@org.jspecify.annotations.Nullable Student student;
 	boolean ended;
 
 	/** Runs queued requests, including any they queue, until none remain. */
@@ -221,6 +223,11 @@ public final class ScriptedClipEnvironment implements ClipEnvironment {
 	@Override
 	public void announce(String message) {
 		this.announcements.add(message);
+	}
+
+	@Override
+	public io.github.thedeadbolt.honeyfactory.clip.@org.jspecify.annotations.Nullable Student student() {
+		return this.student;
 	}
 
 	@Override
