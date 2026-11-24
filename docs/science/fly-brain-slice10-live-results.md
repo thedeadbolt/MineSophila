@@ -95,3 +95,38 @@ Round 1 (level 3, seeds 900–902, 30 episodes) is being collected.
 - **Freezing:** if it comes from the teacher's stop-and-turn rule, it may be better to relabel or
   reweight those frames than to change the circuit.
 - **Walls:** whether the circuit needs an obstacle pathway (#36), held until DAgger is measured.
+
+## Student-driven datasets (ADR 0033)
+
+Live evaluations are now generated as ordinary clip datasets with the fly driving the teacher's
+ticks (`fly-brain drive-student`). The teacher still labels every tick, and the datasets
+validate, open in the visualizer and carry per-clip neural traces
+(`<dataset>/fly-brain/traces/`).
+
+| Dataset | Student clips | Reached | Notes |
+|---|---:|---:|---|
+| `student-l1` (6 scenes × 2) | 7 | 6 | one `student_failure`; 12 guarded ticks in one clip |
+| `student-l3` (8 scenes × 3) | 22 | 4 | 3,687 student ticks |
+
+### What the level-3 student dataset shows
+
+Per tick, the dataset holds the fly's command and the teacher's command for the same state.
+Pooled over all student ticks:
+
+- **Walls:** the fly is pressed against something on 19% of ticks. There it keeps walking
+  (forward 0.83) where the teacher would stop (0.04) and turn hard (9°/tick, against the
+  fly's 4°/tick). In three clips it spends 82–95% of the clip against a wall.
+- **Stopping just short:** in `s000000-c02` and `s000007-c00` the honey is visible on every
+  tick and the teacher would walk straight on (forward 0.99–1.00). The fly walks to 2.3–2.6
+  blocks, where the honey fills much of the view (40–50k pixels, 10–30° below the horizon),
+  then stands still (forward 0.10) and barely turns.
+  - **Likely cause:** approach clips end with the teacher standing still for 8 ticks after
+    reaching the honey (`approach_linger_ticks`), so "honey large and near" was always paired
+    with "stand still". The fly cannot tell 2.3 blocks from 1.4.
+  - **Candidate fix:** mask the linger frames out of the imitation targets.
+- **Turning on its own states:** the fly's turn agrees with the teacher's on only 47%
+  (visible) and 54% (hidden) of ticks. These states never appear in the teacher's own clips,
+  which is the gap DAgger closes.
+
+Clips worth opening in the visualizer: `s000000-c02` and `s000007-c00` (stopping short), and
+`s000002-c00`, `s000003-c02` and `s000005-c00` (pressing into walls).
