@@ -219,3 +219,13 @@ def test_control_demo_writes_one_log_line_per_step(tmp_path: Path) -> None:
     assert lines[1]["rgb_sha256"] != lines[0]["rgb_sha256"]
     assert lines[0]["command"] is None
     assert lines[1]["command"]["delay_ticks"] == 0
+
+
+def test_a_privileged_reset_can_name_the_labelling_teacher(tmp_path: Path) -> None:
+    fake = FakeServer(privileged=True)
+    with control.ControlClient.connect(fake.connection_file(tmp_path)) as client:
+        client.reset(SCENE, seed=3, capture=CAPTURE, teacher="reactive")
+        client.reset(SCENE, seed=3, capture=CAPTURE)
+    resets = [request for request in fake.requests if request["type"] == "reset"]
+    assert resets[0]["teacher"] == "reactive"
+    assert "teacher" not in resets[1]

@@ -42,6 +42,7 @@ class FakeConnection:
         capture: Any,
         start: Any = None,
         scene_index: int = 0,
+        teacher: str | None = None,
     ) -> Observation:
         self.resets.append({"scene": scene, "seed": seed, "scene_index": scene_index})
         return self._observation(0)
@@ -277,7 +278,13 @@ def test_traces_keep_truth_and_senses_for_analysis() -> None:
 
 class RefusingConnection(FakeConnection):
     def reset(
-        self, scene: Any, seed: int, capture: Any, start: Any = None, scene_index: int = 0
+        self,
+        scene: Any,
+        seed: int,
+        capture: Any,
+        start: Any = None,
+        scene_index: int = 0,
+        teacher: str | None = None,
     ) -> Observation:
         raise ControlError("INVALID_REQUEST", "the scene has no placeable first viewpoint")
 

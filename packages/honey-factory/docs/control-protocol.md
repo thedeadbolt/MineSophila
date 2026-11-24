@@ -76,6 +76,7 @@ An `error` leaves the connection open unless the error was in the framing. A fai
 | `scene_index` | integer | which scene of that seed, default 0; the target is always present |
 | `capture` | object | `mode` (`PERSPECTIVE_90` or `PANORAMA_310`), `width`, `height`, and `cube_face_size` for panoramas |
 | `start` | object, optional | player feet `x`, `y`, `z` in blocks relative to the arena core's minimum corner, `yaw` and `pitch` in degrees; default: the scene's first viewpoint |
+| `teacher` | string, optional | privileged only: the teacher kind that produces `teacher_label`, `realizable` (default) or `reactive` (ADR 0034); match the training data's teacher |
 
 ### `step` (client → server)
 
@@ -128,6 +129,7 @@ A student never receives masks, because a mask shows where the honey is.
 | `pitch` | degrees | head pitch, + down |
 | `down` | unit vector | world down in camera coordinates (right, up, forward) |
 | `on_ground`, `bumped`, `in_water` | boolean | contact this tick |
+| `touch` | object | ADR 0034: booleans `left`, `front` and `right`, whether antenna probes 0.7 blocks from the body's centre (at −90 and −45, 0, and 45 and 90 degrees) end in a wall; a sense, sent to every connection |
 | `last_command` | command | the command executed last step |
 
 **`truth`** is the world as it is:
@@ -141,6 +143,7 @@ A student never receives masks, because a mask shows where the honey is.
 | `target` | the dataset contract's target object (presence, pixel counts, status, box, centroid, distance) |
 | `target_touches_edge` | whether the target's mask reaches the frame edge |
 | `target_center` | the target block's centre, world blocks, or null without a target; the teacher's reach rule is the horizontal distance from `position` to it |
+| `clearance` | ADR 0034: `yaw_offsets_degrees` (−80 to 80 in steps of 20, positive right), `wall_blocks` and `drop_blocks`, the distance from the body's surface to the first wall and the first drop along each ray, at most 6; clip tick labels carry the same rays as `tick_labels.clearance` |
 
 ### `close`
 

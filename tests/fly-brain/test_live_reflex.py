@@ -54,3 +54,15 @@ def test_reflex_keeps_its_side_at_a_dead_end() -> None:
     assert first[0] == 0.0
     assert abs(first[1]) == MAX_TURN
     assert np.sign(second[1]) == np.sign(first[1])
+
+
+def test_reflex_turns_by_the_free_rays_offset_not_more_and_not_reversed() -> None:
+    sharp = [6.0] * 9
+    sharp[8] = 0.3  # 80 degrees right blocked; 60 degrees right free
+    out = reflex().apply(np.array([1.0, 8.0, 0.0], dtype=np.float32), nearness(sharp))
+    assert out[1] == pytest.approx(MAX_TURN * 60 / 80)
+
+    left = [6.0] * 9
+    left[1] = left[2] = left[3] = 0.3  # -60 to -20 blocked; straight ahead free
+    out = reflex().apply(np.array([1.0, -4.0, 0.0], dtype=np.float32), nearness(left))
+    assert out[1] == pytest.approx(0.0)

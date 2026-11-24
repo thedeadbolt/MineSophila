@@ -97,3 +97,38 @@ def test_merging_clip_caches_appends_clips_and_checks_their_inputs(tmp_path: Pat
     other.finish()
     with pytest.raises(ValueError, match="sensory"):
         merge_clip_caches([merged, CachedClipDataset.load(other.save(tmp_path / "c.npz"))])
+
+
+def clearance(ahead: float) -> dict[str, Any]:
+    return {"wall_blocks": [6.0] * 4 + [ahead] + [6.0] * 4, "drop_blocks": [6.0] * 9}
+
+
+def test_the_recorder_keeps_live_clearance_labels(tmp_path: Path) -> None:
+    recorder = DaggerRecorder(sensory_manifest=MANIFEST, source="test")
+    recorder.start("dagger-r1-s7-0", "dagger-s7-0")
+    recorder.add(
+        np.zeros(2, np.float32), [0.0] * 17, {**truth(0.0), "clearance": clearance(2.0)}, label(0.0)
+    )
+    recorder.add(np.zeros(2, np.float32), [0.0] * 17, truth(0.0), label(0.0))
+    recorder.finish()
+
+    cached = CachedClipDataset.load(recorder.save(tmp_path / "dagger.fly-brain.npz"))
+
+    assert cached.clearance_mask.tolist() == [True, False]
+    assert cached.clearance[0, 4] == pytest.approx(2.0)
+
+
+def test_merging_keeps_every_clips_clearance_labels(tmp_path: Path) -> None:
+    caches: list[CachedClipDataset] = []
+    for name, ahead in (("a", 1.0), ("b", None)):
+        recorder = DaggerRecorder(sensory_manifest=MANIFEST, source=name)
+        recorder.start(f"{name}-clip", f"{name}-scene")
+        live = truth(0.0) if ahead is None else {**truth(0.0), "clearance": clearance(ahead)}
+        recorder.add(np.zeros(2, np.float32), [0.0] * 17, live, label(0.0))
+        recorder.finish()
+        caches.append(CachedClipDataset.load(recorder.save(tmp_path / f"{name}.npz")))
+
+    merged = merge_clip_caches(caches)
+
+    assert merged.clearance_mask.tolist() == [True, False]
+    assert merged.clearance[0, 4] == pytest.approx(1.0)

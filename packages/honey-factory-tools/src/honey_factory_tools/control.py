@@ -109,8 +109,16 @@ class ControlClient:
         self.close()
 
     def reset(
-        self, scene: Json, seed: int, capture: Json, start: Json | None = None, scene_index: int = 0
+        self,
+        scene: Json,
+        seed: int,
+        capture: Json,
+        start: Json | None = None,
+        scene_index: int = 0,
+        teacher: str | None = None,
     ) -> Observation:
+        """Start an episode. On a privileged connection, ``teacher`` names the teacher kind that
+        labels it ("realizable", the default, or "reactive"; ADR 0034)."""
         request: Json = {
             "type": "reset",
             "scene": scene,
@@ -120,6 +128,8 @@ class ControlClient:
         }
         if start is not None:
             request["start"] = start
+        if teacher is not None:
+            request["teacher"] = teacher
         return self._observation(request)
 
     def step(

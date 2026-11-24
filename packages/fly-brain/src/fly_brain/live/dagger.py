@@ -23,6 +23,7 @@ from typing import Any, NamedTuple, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.adapters.honey_factory import CLEARANCE_MAX_BLOCKS, CLEARANCE_RAYS
 from fly_brain.datasets.clips import CachedClipDataset
 from fly_vision.projection import to_unit
 
@@ -64,6 +65,17 @@ def _command_row(label: Mapping[str, Any] | None) -> tuple[NDArray[np.float32], 
     return np.array([float(command.get(name, 0.0)) for name in _ACTION_FIELDS], np.float32), True
 
 
+def clearance_row(truth: Mapping[str, Any]) -> tuple[NDArray[np.float32], bool]:
+    """The (18,) wall-then-drop clearance row from live truth (ADR 0034), and whether it has one."""
+    clearance = truth.get("clearance")
+    if not isinstance(clearance, dict):
+        return np.full(2 * CLEARANCE_RAYS, CLEARANCE_MAX_BLOCKS, dtype=np.float32), False
+    record = cast(dict[str, Any], clearance)
+    walls = cast(list[float], record["wall_blocks"])
+    drops = cast(list[float], record["drop_blocks"])
+    return np.array([*walls, *drops], dtype=np.float32), True
+
+
 @dataclass
 class DaggerRecorder:
     sensory_manifest: Mapping[str, Any]
@@ -88,8 +100,17 @@ class DaggerRecorder:
         if current is None:
             raise ValueError("start a DAgger episode first")
         action, labelled = _command_row(current["label"])
+        clearance, cleared = clearance_row(truth)
         current["rows"].append(
-            (np.asarray(ports, np.float32), list(motion), truth_targets(truth), action, labelled)
+            (
+                np.asarray(ports, np.float32),
+                list(motion),
+                truth_targets(truth),
+                action,
+                labelled,
+                clearance,
+                cleared,
+            )
         )
         current["label"] = teacher_label
 
@@ -119,6 +140,8 @@ class DaggerRecorder:
             teacher_actions=np.stack([row[3] for row in rows]),
             teacher_action_mask=np.array([row[4] for row in rows], dtype=np.bool_),
             offsets=offsets,
+            clearance=np.stack([row[5] for row in rows]),
+            clearance_mask=np.array([row[6] for row in rows], dtype=np.bool_),
             clip_ids=tuple(str(clip["clip_id"]) for clip in self._clips),
             scene_ids=tuple(str(clip["scene_id"]) for clip in self._clips),
             splits=tuple("train" for _ in self._clips),
@@ -163,6 +186,8 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
         teacher_actions=np.concatenate([d.teacher_actions for d in datasets]),
         teacher_action_mask=np.concatenate([d.teacher_action_mask for d in datasets]),
         offsets=offsets.astype(np.int64),
+        clearance=np.concatenate([d.clearance for d in datasets]),
+        clearance_mask=np.concatenate([d.clearance_mask for d in datasets]),
         clip_ids=tuple(c for d in datasets for c in d.clip_ids),
         scene_ids=tuple(c for d in datasets for c in d.scene_ids),
         splits=tuple(c for d in datasets for c in d.splits),

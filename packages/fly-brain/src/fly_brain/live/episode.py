@@ -21,7 +21,13 @@ from honey_factory_tools.control import Command, ControlError, Observation
 
 class Connection(Protocol):
     def reset(
-        self, scene: Any, seed: int, capture: Any, start: Any = None, scene_index: int = 0
+        self,
+        scene: Any,
+        seed: int,
+        capture: Any,
+        start: Any = None,
+        scene_index: int = 0,
+        teacher: str | None = None,
     ) -> Observation: ...
 
     def step(
@@ -235,6 +241,7 @@ def run_episode(
     recorder: DaggerRecorder | None = None,
     episode_id: str | None = None,
     reflex: AvoidanceReflex | None = None,
+    teacher: str | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -246,7 +253,9 @@ def run_episode(
     With a ``recorder`` (and a privileged connection), every tick the brain drives is kept for
     DAgger: what the brain saw, the truth and the teacher's label, as episode ``episode_id``.
 
-    A ``reflex`` (ADR 0034) adjusts each command by the brain's predicted clearance.
+    A ``reflex`` (ADR 0034) adjusts each command by the brain's predicted clearance, and
+    ``teacher`` names the kind of teacher labelling a privileged episode ("reactive" to match
+    reactive training data).
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -255,7 +264,9 @@ def run_episode(
     if not abs(turn_before_deg) < 180.0:
         raise ValueError("turn_before_deg must lie within (-180, 180)")
     try:
-        observation = connection.reset(scene, seed, capture, scene_index=scene_index)
+        observation = connection.reset(
+            scene, seed, capture, scene_index=scene_index, teacher=teacher
+        )
     except ControlError as error:
         # Some scenes refuse a reset (for example no placeable first viewpoint): skip them.
         return EpisodeResult(

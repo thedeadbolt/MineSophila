@@ -69,8 +69,6 @@ class AvoidanceReflex:
         offset = float(OFFSETS_DEGREES[best])
         side = 1 if offset - target >= 0 else -1
         self._side = self._side or side
-        direction = 1.0 if offset >= 0 else -1.0
-        out[self.turn_index] = direction * max(
-            abs(turn), self.max_turn_rate * abs(offset) / OFFSETS_DEGREES[-1]
-        )
+        # Turn as hard as the free ray is far off straight ahead, as the reactive teacher aims.
+        out[self.turn_index] = self.max_turn_rate * offset / OFFSETS_DEGREES[-1]
         return out

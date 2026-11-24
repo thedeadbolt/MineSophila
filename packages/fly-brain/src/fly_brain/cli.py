@@ -369,6 +369,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
     live.add_argument(
+        "--teacher-kind",
+        choices=("realizable", "reactive"),
+        default=None,
+        help="the teacher labelling privileged episodes (match the training data's teacher)",
+    )
+    live.add_argument(
         "--avoidance-reflex",
         action="store_true",
         help="adjust commands by the brain's predicted clearance (ADR 0034; needs the readout)",
@@ -3092,6 +3098,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 recorder=recorder,
                 episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
                 reflex=reflex,
+                teacher=args.teacher_kind,
             )
             summary = result.summary()
             results.append(summary)
