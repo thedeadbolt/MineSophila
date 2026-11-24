@@ -307,7 +307,12 @@ public final class ConfigResolver {
 			JsonObject defaults = merged.has(member) && merged.get(member).isJsonObject() ? merged.getAsJsonObject(member) : null;
 			if (defaults != null && !member.equals("codec")) {
 				JsonFields given = clips.object(member);
-				given.rejectUnknown(defaults.keySet());
+				Set<String> allowed = new HashSet<>(defaults.keySet());
+				if (member.equals("teacher")) {
+					allowed.add(ClipSettings.TEACHER_KIND);
+				}
+
+				given.rejectUnknown(allowed);
 				given.raw().entrySet().forEach(entry -> defaults.add(entry.getKey(), entry.getValue()));
 			} else {
 				merged.add(member, clips.raw().get(member));

@@ -47,6 +47,7 @@ import io.github.thedeadbolt.honeyfactory.scene.SightRule;
 import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
 import io.github.thedeadbolt.honeyfactory.scene.ViewpointCandidate;
 import io.github.thedeadbolt.honeyfactory.teacher.Clearance;
+import io.github.thedeadbolt.honeyfactory.teacher.Teachers;
 import io.github.thedeadbolt.honeyfactory.teacher.HoneyMemory;
 import io.github.thedeadbolt.honeyfactory.teacher.Perception;
 import io.github.thedeadbolt.honeyfactory.teacher.RealizableTeacher;
@@ -586,7 +587,7 @@ public final class ClipGenerator implements Generator {
 		private final String clipId;
 		private final int ticks;
 		private final int framesPerTick;
-		private final Teacher teacher = new RealizableTeacher(ClipGenerator.this.clips.teacher().reacquireTicks());
+		private final Teacher teacher = Teachers.of(ClipGenerator.this.clips.teacher());
 		private final SeenMap seen = new SeenMap(ClipGenerator.this.arena.core());
 		private final HoneyMemory memory = new HoneyMemory();
 		private @Nullable TeacherContext context;

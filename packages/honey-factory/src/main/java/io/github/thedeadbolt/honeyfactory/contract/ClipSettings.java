@@ -33,6 +33,8 @@ public record ClipSettings(
 ) {
 	/** The optional settings key that turns on student driving. */
 	public static final String STUDENT = "student";
+	/** The teacher member naming its kind (ADR 0034); written only for a non-default teacher. */
+	public static final String TEACHER_KIND = "kind";
 
 	/** Clip types a target-present scene draws from, in mix order. */
 	public static final List<ClipType> PRESENT_TYPES = List.of(ClipType.APPROACH, ClipType.PASS_BY, ClipType.SCAN, ClipType.OCCLUSION, ClipType.DETOUR, ClipType.SEARCH);
@@ -81,7 +83,25 @@ public record ClipSettings(
 	 * @param reacquireTicks how long the teacher searches around the last sighting once back there (or, with no known way back, after losing the honey) before it searches everywhere
 	 * @param reachDistanceBlocks how close, horizontally from the eye, counts as reaching the honey
 	 */
-	public record Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks) {
+	public record Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks, TeacherKind kind) {
+		/** The realizable (A*) teacher, as before ADR 0034. */
+		public Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks) {
+			this(minVisiblePixels, reacquireTicks, reachDistanceBlocks, TeacherKind.REALIZABLE);
+		}
+	}
+
+	/**
+	 * Which teacher drives and labels a dataset: the realizable teacher, planning over what it
+	 * has seen (the default, written only when not chosen), or the reactive teacher of ADR 0034,
+	 * steering by what the fly can sense now.
+	 */
+	public enum TeacherKind implements JsonEnum {
+		REALIZABLE,
+		REACTIVE;
+
+		public static TeacherKind fromJson(String name) {
+			return JsonEnum.parse(TeacherKind.class, name);
+		}
 	}
 
 	/** The M12-2 defaults for a clip dataset. */
@@ -141,6 +161,10 @@ public record ClipSettings(
 		teacher.addProperty("min_visible_pixels", this.teacher.minVisiblePixels());
 		teacher.addProperty("reacquire_ticks", this.teacher.reacquireTicks());
 		teacher.addProperty("reach_distance_blocks", this.teacher.reachDistanceBlocks());
+		if (this.teacher.kind() != TeacherKind.REALIZABLE) {
+			teacher.addProperty(TEACHER_KIND, this.teacher.kind().jsonName());
+		}
+
 		json.add("teacher", teacher);
 		JsonObject motor = new JsonObject();
 		motor.addProperty("max_turn_rate", this.motor.maxTurnRate());
@@ -206,7 +230,8 @@ public record ClipSettings(
 			mix,
 			new Drift(drift.decimal("rate", 0.0, Math.nextDown(1.0)), drift.decimal("mean_ticks", 1.0, 1.0e6), drift.decimal("max_turn_rate", 0.0, 1.0e6), drift.decimal("max_forward", 0.0, 1.0),
 				drift.decimal("hazard_fraction", 0.0, 1.0)),
-			new Teacher(teacher.integer32("min_visible_pixels", 0, Integer.MAX_VALUE), teacher.integer32("reacquire_ticks", 0, 100_000), teacher.decimal("reach_distance_blocks", tiny, 1.0e6)),
+			new Teacher(teacher.integer32("min_visible_pixels", 0, Integer.MAX_VALUE), teacher.integer32("reacquire_ticks", 0, 100_000), teacher.decimal("reach_distance_blocks", tiny, 1.0e6),
+				teacher.has(TEACHER_KIND) ? teacher.enumValue(TEACHER_KIND, TeacherKind::fromJson) : TeacherKind.REALIZABLE),
 			new MotorLimits(motor.decimal("max_turn_rate", tiny, 1.0e6), motor.decimal("max_turn_accel", tiny, 1.0e6), motor.decimal("max_pitch_rate", tiny, 1.0e6), motor.decimal("max_pitch_accel", tiny, 1.0e6)),
 			codec,
 			clips.bool(STUDENT, false)

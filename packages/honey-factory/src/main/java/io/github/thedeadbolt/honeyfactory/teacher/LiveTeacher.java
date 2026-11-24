@@ -2,6 +2,7 @@ package io.github.thedeadbolt.honeyfactory.teacher;
 
 import io.github.thedeadbolt.honeyfactory.capture.CaptureProjection;
 import io.github.thedeadbolt.honeyfactory.contract.BlockBox;
+import io.github.thedeadbolt.honeyfactory.contract.ClipSettings;
 import io.github.thedeadbolt.honeyfactory.control.BodySenses;
 import io.github.thedeadbolt.honeyfactory.control.MotorLimits;
 import io.github.thedeadbolt.honeyfactory.environment.CameraPose;
@@ -20,7 +21,7 @@ public final class LiveTeacher {
 	public static final int REACQUIRE_TICKS = 60;
 	public static final double REACH_DISTANCE_BLOCKS = 1.5;
 
-	private final Teacher teacher = new RealizableTeacher(REACQUIRE_TICKS);
+	private final Teacher teacher;
 	private final TeacherContext context;
 	private final SeenMap seen;
 	private final HoneyMemory memory = new HoneyMemory();
@@ -28,6 +29,12 @@ public final class LiveTeacher {
 	private int tick;
 
 	public LiveTeacher(SightGrid grid, BlockBox core, int @Nullable [] target, MotorLimits limits, CaptureProjection projection, double eyeHeight) {
+		this(grid, core, target, limits, projection, eyeHeight, ClipSettings.TeacherKind.REALIZABLE);
+	}
+
+	/** A live teacher of {@code kind} (ADR 0034), so DAgger labels match the dataset's teacher. */
+	public LiveTeacher(SightGrid grid, BlockBox core, int @Nullable [] target, MotorLimits limits, CaptureProjection projection, double eyeHeight, ClipSettings.TeacherKind kind) {
+		this.teacher = Teachers.of(new ClipSettings.Teacher(MIN_VISIBLE_PIXELS, REACQUIRE_TICKS, REACH_DISTANCE_BLOCKS, kind));
 		this.context = new TeacherContext(grid, core, limits, MIN_VISIBLE_PIXELS, eyeHeight, projection, REACH_DISTANCE_BLOCKS);
 		this.seen = new SeenMap(core);
 		this.target = target;
