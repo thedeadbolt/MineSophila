@@ -163,3 +163,17 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   the config, a manifest (command, git revision and dirty flag, Python/JAX/devices, input
   hashes, times, exit code, result summary), the report and the checkpoint. `list-runs`
   compares them. v4 is the first run saved this way.
+
+## 2026-11-24: Goal store v4–v6: the store is still unused; train the write path first
+
+- **Results** (batch B, test split; hidden / visible bearing, presence):
+  - v4 (threshold steering outputs, learned thresholds): 57.8° / 42.0°, 0.714.
+  - v5 (v2 under the sign-aware rule, 8220c1f): 53.75° / 43.3°, 0.723. The gate stayed at 0.044.
+  - v6 (v3's goal-phase target at weight 0.3, sign-aware rule): 55.1° / 42.3°, 0.792. The gate
+    opened to 0.13–0.15, barely selective (correlation with visibility 0.20).
+- **Store:** in every run, freeze, erase, gate-shut and rotate change hidden error by under
+  0.05°. The stored pattern sits 154° from the goal in v6. The best hidden result is still v2's
+  release readout (53.7°), and it gets there without the store.
+- **Decision:** stop tuning end-to-end. Next, fit the write path in isolation (the stage-3
+  `fit-goal-memory` write fit) so the store starts in a working state, as the staged fit did for
+  the compass, and only then train end to end.
