@@ -11,6 +11,7 @@ import io.github.thedeadbolt.honeyfactory.contract.SceneSeeds;
 import io.github.thedeadbolt.honeyfactory.contract.SplitGrouping;
 import io.github.thedeadbolt.honeyfactory.contract.ViewpointAim;
 import io.github.thedeadbolt.honeyfactory.contract.VisibilityRule;
+import io.github.thedeadbolt.honeyfactory.scene.IntRange;
 import io.github.thedeadbolt.honeyfactory.scene.SceneBase;
 import io.github.thedeadbolt.honeyfactory.scene.ScenePresets;
 import io.github.thedeadbolt.honeyfactory.scene.SceneSpec;
@@ -34,7 +35,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <pre>
  * dataset        name (required), difficulty (required, 1-5), seed (drawn at random when absent)
- * target         block_id, allowed_block_states, present_fraction
+ * target         block_id, allowed_block_states, present_fraction, height_blocks (how far
+ *                above the floor the honey may sit, default 0), support_block (its column)
  * arena          width, length, height, margin (platform bases only)
  * viewpoints     count, distance_min_blocks, distance_max_blocks, aim (target_jitter or
  *                image_uniform), yaw_jitter_degrees, pitch_jitter_degrees (target_jitter
@@ -151,6 +153,12 @@ public final class ConfigResolver {
 		targetInput.add("block_id", target.raw().get("block_id"));
 		targetInput.add("allowed_block_states", target.raw().get("allowed_block_states"));
 		targetInput.add("present_fraction", target.raw().get("present_fraction"));
+		for (String member : List.of("height_blocks", "support_block")) {
+			if (target.has(member)) {
+				targetInput.add(member, target.raw().get(member));
+			}
+		}
+
 		input.add("target", targetInput);
 
 		JsonObject scene = generator.object("scene").raw().deepCopy();
@@ -206,8 +214,11 @@ public final class ConfigResolver {
 		return resolve(input);
 	}
 
+	/** The highest a target may sit above the floor, in blocks: well under the arena height. */
+	static final int MAX_TARGET_HEIGHT = 6;
+
 	private static ResolvedConfig.Target target(JsonFields target) {
-		target.rejectUnknown(Set.of("block_id", "allowed_block_states", "present_fraction"));
+		target.rejectUnknown(Set.of("block_id", "allowed_block_states", "present_fraction", "height_blocks", "support_block"));
 		String blockId = target.string("block_id", "minecraft:honey_block");
 		if (!Ids.NAMESPACED_ID.matcher(blockId).matches()) {
 			throw target.error("block_id", "must be a namespaced block ID such as minecraft:honey_block");
@@ -224,7 +235,13 @@ public final class ConfigResolver {
 			}
 		}
 
-		return new ResolvedConfig.Target(blockId, List.copyOf(states), target.decimal("present_fraction", 0.0, 1.0, 0.8));
+		IntRange height = IntRange.read(target, "height_blocks", 0, MAX_TARGET_HEIGHT, ResolvedConfig.Target.FLOOR);
+		String support = target.string("support_block", ResolvedConfig.Target.DEFAULT_SUPPORT);
+		if (!Ids.NAMESPACED_ID.matcher(support).matches()) {
+			throw target.error("support_block", "must be a namespaced block ID such as minecraft:oak_planks");
+		}
+
+		return new ResolvedConfig.Target(blockId, List.copyOf(states), target.decimal("present_fraction", 0.0, 1.0, 0.8), height, support);
 	}
 
 	private static ResolvedConfig.Arena arena(JsonFields arena) {

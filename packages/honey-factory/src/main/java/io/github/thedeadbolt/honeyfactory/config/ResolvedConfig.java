@@ -1,5 +1,6 @@
 package io.github.thedeadbolt.honeyfactory.config;
 
+import io.github.thedeadbolt.honeyfactory.scene.IntRange;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -55,7 +56,22 @@ public record ResolvedConfig(
 		return this.clips == null ? DatasetKind.STILLS : DatasetKind.CLIPS;
 	}
 
-	public record Target(String blockId, List<String> allowedBlockStates, double presentFraction) {
+	/**
+	 * The target block. {@code heightBlocks} is how far above the floor the honey may sit, on a
+	 * column of {@code supportBlock}; {@code [0, 0]}, the default, keeps it on the floor.
+	 */
+	public record Target(String blockId, List<String> allowedBlockStates, double presentFraction, IntRange heightBlocks, String supportBlock) {
+		public static final IntRange FLOOR = IntRange.of(0);
+		public static final String DEFAULT_SUPPORT = "minecraft:oak_planks";
+
+		public Target(String blockId, List<String> allowedBlockStates, double presentFraction) {
+			this(blockId, allowedBlockStates, presentFraction, FLOOR, DEFAULT_SUPPORT);
+		}
+
+		/** Whether the honey may sit above the floor. */
+		public boolean raised() {
+			return this.heightBlocks.max() > 0;
+		}
 	}
 
 	public record Arena(int width, int length, int height, int margin) {
@@ -150,6 +166,11 @@ public record ResolvedConfig(
 		this.target.allowedBlockStates().forEach(states::add);
 		target.add("allowed_block_states", states);
 		target.addProperty("present_fraction", this.target.presentFraction());
+		if (this.target.raised()) {
+			target.add("height_blocks", this.target.heightBlocks().toJson());
+			target.addProperty("support_block", this.target.supportBlock());
+		}
+
 		target.addProperty("target_present_scenes", this.quotas.targetPresentScenes());
 		target.addProperty("target_absent_scenes", this.quotas.targetAbsentScenes());
 		return target;

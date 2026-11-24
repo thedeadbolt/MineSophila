@@ -27,7 +27,9 @@
         "allowed_block_states": {"type": "array", "minItems": 1, "items": {"$ref": "common.schema.json#/$defs/blockState"}},
         "present_fraction": {"type": "number", "minimum": 0, "maximum": 1},
         "target_present_scenes": {"$ref": "common.schema.json#/$defs/nonNegativeInteger"},
-        "target_absent_scenes": {"$ref": "common.schema.json#/$defs/nonNegativeInteger"}
+        "target_absent_scenes": {"$ref": "common.schema.json#/$defs/nonNegativeInteger"},
+        "height_blocks": {"description": "How far above the floor the target may sit, on a support column; absent when it always sits on the floor.", "oneOf": [{"type": "integer", "minimum": 1, "maximum": 6}, {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 6}}]},
+        "support_block": {"description": "The block of a raised target's support column; present with height_blocks.", "$ref": "common.schema.json#/$defs/namespacedId"}
       }
     },
     "generator": {

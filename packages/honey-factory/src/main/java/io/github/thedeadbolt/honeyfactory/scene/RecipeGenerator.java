@@ -54,19 +54,26 @@ public final class RecipeGenerator implements SceneGenerator {
 	private final ResolvedConfig.Viewpoints viewpoints;
 	private final CaptureProjection projection;
 	private final Template template;
+	private final ResolvedConfig.Target target;
 
 	public RecipeGenerator(ResolvedConfig config) {
-		this(config.scene(), config.arena(), config.target().allowedBlockStates(), config.viewpoints(), config.projection());
+		this(config.scene(), config.arena(), config.target(), config.viewpoints(), config.projection());
 	}
 
+	/** A generator whose honey sits on the floor, for previews. */
 	public RecipeGenerator(SceneSpec spec, ResolvedConfig.Arena arena, List<String> targetStates, ResolvedConfig.Viewpoints viewpoints, CaptureProjection projection) {
+		this(spec, arena, new ResolvedConfig.Target(targetStates.getFirst(), targetStates, 1.0), viewpoints, projection);
+	}
+
+	public RecipeGenerator(SceneSpec spec, ResolvedConfig.Arena arena, ResolvedConfig.Target target, ResolvedConfig.Viewpoints viewpoints, CaptureProjection projection) {
 		if (!(spec.base() instanceof SceneBase.Platform platform)) {
 			throw new IllegalArgumentException("A platform generator needs a platform base, got " + spec.base());
 		}
 
 		this.spec = spec;
 		this.arena = arena;
-		this.targetStates = List.copyOf(targetStates);
+		this.targetStates = List.copyOf(target.allowedBlockStates());
+		this.target = target;
 		this.viewpoints = viewpoints;
 		this.projection = projection;
 		this.template = Template.platform(TEMPLATE_ID, TEMPLATE_VERSION, arena.width(), arena.length(), arena.height(), platform.floor());
@@ -91,7 +98,9 @@ public final class RecipeGenerator implements SceneGenerator {
 		int x = random.nextInt(this.arena.width());
 		int z = random.nextInt(this.arena.length());
 		String state = this.targetStates.get(random.nextInt(this.targetStates.size()));
-		int[] aim = {x, GROUND_Y, z};
+		// Drawn from its own stream, so floor-only datasets keep their exact draws.
+		int height = this.target.heightBlocks().draw(random("target-height/" + seeds.target()));
+		int[] aim = {x, GROUND_Y + height, z};
 		LayoutBuilder layout = new LayoutBuilder(this.arena.width(), this.arena.length(), this.arena.height(), aim);
 		JsonArray drawnParts = new JsonArray();
 		for (int i = 0; i < this.spec.parts().size(); i++) {
@@ -107,9 +116,17 @@ public final class RecipeGenerator implements SceneGenerator {
 		parameters.addProperty("preset", this.spec.preset());
 		parameters.add("parts", drawnParts);
 		parameters.addProperty("blocks", delta.size());
+		if (this.target.raised()) {
+			parameters.addProperty("target_height_blocks", height);
+		}
+
 		Placement target = null;
 		if (targetPresent) {
-			target = new Placement(x, GROUND_Y, z, state);
+			for (int y = GROUND_Y; y < GROUND_Y + height; y++) {
+				delta.add(new Placement(x, y, z, this.target.supportBlock()));
+			}
+
+			target = new Placement(x, GROUND_Y + height, z, state);
 			delta.add(target);
 		}
 

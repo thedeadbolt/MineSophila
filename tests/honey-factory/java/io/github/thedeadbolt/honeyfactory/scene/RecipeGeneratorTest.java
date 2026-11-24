@@ -2,6 +2,7 @@ package io.github.thedeadbolt.honeyfactory.scene;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -393,5 +394,47 @@ class RecipeGeneratorTest {
 		}
 
 		return state;
+	}
+
+	private static RecipeGenerator generator(String target) {
+		return (RecipeGenerator) SceneGenerators.forConfig(ConfigResolver.resolve("""
+			{"dataset": {"name": "height-test", "seed": 42, "difficulty": 3}, "target": %s, "output": {"root": "/tmp/honey"}}
+			""".formatted(target)));
+	}
+
+	@Test
+	void honeyCanSitAboveTheFloorOnASupportColumn() {
+		RecipeGenerator generator = generator("{\"height_blocks\": [2, 3], \"support_block\": \"minecraft:stone_bricks\"}");
+		java.util.Set<Integer> heights = new java.util.HashSet<>();
+		for (int index = 0; index < 40; index++) {
+			GeneratedScene scene = generator.scene(SceneSeeds.derive(42, index, 0), true);
+			Placement target = scene.plan().target();
+			int height = target.y() - LayoutBuilder.GROUND_Y;
+			assertTrue(height == 2 || height == 3, "height " + height);
+			heights.add(height);
+			for (int y = LayoutBuilder.GROUND_Y; y < target.y(); y++) {
+				assertTrue(scene.plan().delta().contains(new Placement(target.x(), y, target.z(), "minecraft:stone_bricks")), "support at y " + y);
+			}
+
+			assertEquals(target.y(), scene.aimBlock()[1], "viewpoints aim at the raised honey");
+			assertEquals(height, scene.layoutParameters().get("target_height_blocks").getAsInt());
+		}
+
+		assertEquals(java.util.Set.of(2, 3), heights);
+	}
+
+	@Test
+	void floorHoneyIsUnchangedByTheHeightOption() {
+		RecipeGenerator plain = generator("{}");
+		RecipeGenerator floor = generator("{\"height_blocks\": 0}");
+		for (int index = 0; index < 20; index++) {
+			SceneSeeds seeds = SceneSeeds.derive(42, index, 0);
+			assertEquals(plain.scene(seeds, true).plan(), floor.scene(seeds, true).plan(), "scene " + index);
+		}
+
+		JsonObject recorded = ConfigResolver.resolve("""
+			{"dataset": {"name": "height-test", "seed": 42, "difficulty": 3}, "target": {"height_blocks": 0}, "output": {"root": "/tmp/honey"}}
+			""").toJson().getAsJsonObject("target");
+		assertFalse(recorded.has("height_blocks"), "a floor-only dataset records no height option");
 	}
 }
