@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from fly_brain.live.actions import ActionMapper
 from fly_brain.live.agent import AgentStep
+from fly_brain.live.dagger import DaggerRecorder
 from honey_factory_tools.control import Command, ControlError, Observation
 
 
@@ -32,6 +33,14 @@ class Connection(Protocol):
 
 class Encoder(Protocol):
     def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]: ...
+
+
+class PartsEncoder(Encoder, Protocol):
+    def encode_parts(
+        self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]
+    ) -> tuple[NDArray[np.float32], list[float]]: ...
+
+    def compose(self, ports: NDArray[np.float32], motion: list[float]) -> NDArray[np.float32]: ...
 
 
 class Agent(Protocol):
@@ -183,6 +192,8 @@ def run_episode(
     max_steps: int = 200,
     reach_distance: float = 1.5,
     turn_before_deg: float = 0.0,
+    recorder: DaggerRecorder | None = None,
+    episode_id: str | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -190,7 +201,12 @@ def run_episode(
     ``turn_before_deg`` first turns the body by that many degrees (positive right) at the
     server's turn-rate limit, so the brain starts facing away from the scene's viewpoint;
     the brain then starts fresh. Those ticks are not counted as steps.
+
+    With a ``recorder`` (and a privileged connection), every tick the brain drives is kept for
+    DAgger: what the brain saw, the truth and the teacher's label, as episode ``episode_id``.
     """
+    if recorder is not None and episode_id is None:
+        raise ValueError("recording needs an episode_id")
     if max_steps < 1 or reach_distance <= 0:
         raise ValueError("an episode needs positive max_steps and reach_distance")
     if not abs(turn_before_deg) < 180.0:
@@ -200,6 +216,8 @@ def run_episode(
     if turn_before_deg != 0.0:
         observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
     agent.reset()
+    if recorder is not None:
+        recorder.start(cast(str, episode_id), cast(str, episode_id).rsplit("-", 1)[0])
     distances: list[float] = []
     trace: list[dict[str, float | None]] = []
     reach_step: int | None = None
@@ -215,7 +233,13 @@ def run_episode(
         if steps >= max_steps:
             break
         started = time.perf_counter()
-        values = encoder.encode(_rgb(observation), observation.senses)
+        if recorder is None:
+            values = encoder.encode(_rgb(observation), observation.senses)
+        else:
+            parts = cast(PartsEncoder, encoder)
+            ports, motion = parts.encode_parts(_rgb(observation), observation.senses)
+            values = parts.compose(ports, motion)
+            recorder.add(ports, motion, observation.truth or {}, observation.teacher_label)
         encoded = time.perf_counter()
         output = agent.step(values)
         pitch = observation.senses.get("pitch")
@@ -243,6 +267,8 @@ def run_episode(
             failure = error.code
             break
         distance = _distance(observation)
+    if recorder is not None:
+        recorder.finish()
     return EpisodeResult(
         scene,
         seed,

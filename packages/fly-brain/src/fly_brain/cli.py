@@ -122,6 +122,7 @@ from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.live.agent import ConstantAgent
+from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.models import (
     ActionHead,
@@ -341,6 +342,12 @@ def _parser() -> argparse.ArgumentParser:
         "--port-cache", type=Path, help="training clips, for --control-policy mean-command"
     )
     live.add_argument(
+        "--record-dagger",
+        type=Path,
+        help="write the brain's inputs and the teacher's labels as a clip cache (privileged)",
+    )
+    live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
+    live.add_argument(
         "--pitch-limits",
         default=None,
         help="neck limit LOW,HIGH in degrees (positive down), e.g. 0,45; default: none",
@@ -363,6 +370,11 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument("--cube-face-size", type=int, default=1024)
     live.add_argument("--out-dir", required=True, type=Path, help="episodes and summary go here")
     _add_live_arguments(live)
+    merge = commands.add_parser(
+        "merge-clip-caches", help="concatenate clip caches built for the same brain inputs"
+    )
+    merge.add_argument("caches", type=Path, nargs="+")
+    merge.add_argument("--out", required=True, type=Path)
     trace = commands.add_parser(
         "trace-clip",
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
@@ -2688,6 +2700,14 @@ def _mean_or_none(values: list[float | None]) -> float | None:
     return float(np.mean(present)) if present else None
 
 
+def _merge_clip_caches(args: argparse.Namespace) -> int:
+    merged = merge_clip_caches([CachedClipDataset.load(path) for path in args.caches])
+    merged.save(args.out)
+    splits = {name: merged.splits.count(name) for name in sorted(set(merged.splits))}
+    print(json.dumps({"out": str(args.out), "clips": len(merged.clip_ids), "splits": splits}))
+    return 0
+
+
 def _turn_sign(seed: int, scene_index: int) -> float:
     """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
@@ -2715,6 +2735,15 @@ def _run_live(args: argparse.Namespace) -> int:
         print(f"control policy: mean teacher command {agent.actions.tolist()}", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = args.out_dir / "episodes.jsonl"
+    recorder: DaggerRecorder | None = None
+    if args.record_dagger is not None:
+        if args.port_cache is None:
+            raise ValueError("--record-dagger needs --port-cache (its sensory manifest)")
+        manifest = CachedClipDataset.load(args.port_cache).metadata["sensory_features"]
+        recorder = DaggerRecorder(
+            sensory_manifest=cast(dict[str, Any], manifest),
+            source=f"{args.run_dir.name}-r{args.dagger_round}-s{args.seed}",
+        )
     results: list[dict[str, Any]] = []
     with ExitStack() as stack:
         if args.launch:
@@ -2735,6 +2764,7 @@ def _run_live(args: argparse.Namespace) -> int:
         else:
             raise ValueError("give --connection-file, or --launch to start the game")
         connection = stack.enter_context(ControlClient.connect(connection_file))
+        connection_privileged = connection.privileged
         if not connection.privileged:
             print("student connection: episodes cannot be scored for success", flush=True)
         mapper = ActionMapper(
@@ -2755,12 +2785,19 @@ def _run_live(args: argparse.Namespace) -> int:
                 max_steps=args.max_steps,
                 reach_distance=args.reach_distance,
                 turn_before_deg=_turn_sign(args.seed, scene_index) * args.turn_before_deg,
+                recorder=recorder,
+                episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
             )
             summary = result.summary()
             results.append(summary)
             with episodes_path.open("a") as stream:
                 stream.write(json.dumps({**summary, "trace": result.trace}) + "\n")
             print(json.dumps(summary), flush=True)
+    if recorder is not None:
+        if not connection_privileged:
+            raise ValueError("DAgger needs a privileged connection for the teacher's labels")
+        recorder.save(cast(Path, args.record_dagger))
+        print(f"DAgger: {recorder.frames} frames -> {args.record_dagger}", flush=True)
     scored = [r for r in results if r["min_distance"] is not None]
     report = {
         "format": "fly-brain-live-report-v1",
@@ -3925,6 +3962,8 @@ def main(argv: list[str] | None = None) -> int:
             return _replay_clip(args)
         if args.command == "run-live":
             return _run_live(args)
+        if args.command == "merge-clip-caches":
+            return _merge_clip_caches(args)
         if args.command == "list-runs":
             return _list_runs(args)
         if args.command == "probe-goal-store":

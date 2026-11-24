@@ -208,3 +208,57 @@ class PitchingAgent(FakeAgent):
 
     def step(self, port_values: NDArray[np.float32]) -> AgentStep:
         return AgentStep(0.5, np.zeros(3, np.float32), np.array([0.0, 0.0, 6.0], np.float32))
+
+
+class PartsEncoder(FakeEncoder):
+    def encode_parts(
+        self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]
+    ) -> tuple[NDArray[np.float32], list[float]]:
+        self.frames.append(rgb.shape)
+        return np.array([7.0], np.float32), [0.0] * 14
+
+    def compose(self, ports: NDArray[np.float32], motion: list[float]) -> NDArray[np.float32]:
+        return ports
+
+
+class LabellingConnection(FakeConnection):
+    def _observation(self, index: int) -> Observation:
+        observation = super()._observation(index)
+        label = {"command": {"forward": 1.0, "turn_rate": float(index)}, "mode": "track"}
+        return Observation(
+            observation.index,
+            observation.width,
+            observation.height,
+            observation.senses,
+            observation.rgb,
+            truth=observation.truth,
+            teacher_label=label,
+        )
+
+
+def test_an_episode_can_record_dagger_data_for_the_ticks_the_brain_drives() -> None:
+    from fly_brain.live.dagger import DaggerRecorder
+
+    recorder = DaggerRecorder(sensory_manifest={"kind": "x"}, source="test")
+    encoder = PartsEncoder()
+    result = run_episode(
+        LabellingConnection(10.0),
+        encoder,
+        FakeAgent(1.0),
+        ActionMapper((0, 2, 3), MOTOR),
+        scene={"preset": "level1"},
+        seed=7,
+        scene_index=2,
+        capture={},
+        max_steps=3,
+        recorder=recorder,
+        episode_id="dagger-r1-s7-2",
+    )
+
+    data = recorder.dataset()
+    assert result.steps == 3
+    assert len(encoder.frames) == 3  # each frame is sampled once
+    assert data.clip_ids == ("dagger-r1-s7-2",)
+    assert data.teacher_action_mask.tolist() == [False, True, True]
+    np.testing.assert_allclose(data.teacher_actions[1:, 2], [0.0, 1.0])
+    np.testing.assert_allclose(data.sensory_features[:, 0], 7.0)

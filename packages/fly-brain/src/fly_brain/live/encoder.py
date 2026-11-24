@@ -54,6 +54,20 @@ class FrameEncoder:
 
     def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
         """Port values (input_width,) for one RGB panorama (H, W, 3) and the body's senses."""
+        return self.compose(*self.encode_parts(rgb, senses))
+
+    def compose(self, ports: NDArray[np.float32], motion: list[float]) -> NDArray[np.float32]:
+        """The brain's input from the parts: frontend ports, then the PEN self-motion ports."""
+        if self.self_motion_signs is None:
+            return ports
+        yaw = motion[YAW_CONTEXT_INDEX]
+        extra = yaw * self.self_motion_scale * np.asarray(self.self_motion_signs)
+        return np.concatenate([ports, extra.astype(np.float32)]).astype(np.float32)
+
+    def encode_parts(
+        self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]
+    ) -> tuple[NDArray[np.float32], list[float]]:
+        """The frontend port values and the motion-context row, as a clip cache stores them."""
         image = np.asarray(rgb)
         if image.ndim != 3 or image.shape[2] != 3:
             raise ValueError(f"rgb must have shape (H, W, 3), got {image.shape}")
@@ -68,8 +82,4 @@ class FrameEncoder:
             np.asarray(self.directions, dtype=np.float32),
         )
         ports = np.asarray(self.transform(batch), dtype=np.float32)[0]
-        if self.self_motion_signs is None:
-            return ports
-        yaw = motion_context(senses)[YAW_CONTEXT_INDEX]
-        motion = yaw * self.self_motion_scale * np.asarray(self.self_motion_signs)
-        return np.concatenate([ports, motion.astype(np.float32)]).astype(np.float32)
+        return ports, motion_context(senses)
