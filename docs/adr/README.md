@@ -38,3 +38,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0031](0031-whole-connectome-weights-and-two-ended-headings.md) | Whole-connectome input fractions and two-ended heading angles | Proposed |
 | [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Proposed |
 | [0033](0033-student-driven-clips.md) | Student-driven clips from the dataset generator | Proposed |
+| [0034](0034-pathfinding-collision-pathway-and-reactive-teacher.md) | Pathfinding through the collision pathway and a reactive teacher | Proposed |

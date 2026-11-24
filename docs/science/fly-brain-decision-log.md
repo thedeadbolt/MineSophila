@@ -269,3 +269,25 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
 - **Decision (proposed):** before more DAgger rounds, mask the linger frames, and rebalance
   stand-still frames so stops are only imitated with their turns. Measure on the same
   level-3 scenes. Details: `fly-brain-slice10-live-results.md`.
+
+## 2026-11-24: Pathfinding through the collision pathway and a reactive teacher (ADR 0034, Proposed)
+
+- **Problem:**
+  - the fly finds the honey but fails around obstacles on level 3 (2/10; walker 5/10);
+  - its turns agree with the teacher's only at chance on its own states;
+  - the teacher's A* detours depend on a remembered map the fly cannot have.
+- **Evidence:**
+  - in MaleCNS, LPLC1 projects to DNp03 (20% of DNp03's input) and DNp06;
+  - PFL3 projects to the LAL and to DNa02;
+  - the ascending neurons AN06B012, AN06B075 and AN08B026 feed MDN;
+  - the literature: Tanaka & Clark (LPLC1 slowing), Rayshubskiy et al. (DNa02 steering), MDN
+    touch reversal;
+  - camera-only systems constrain the command with explicit free-space predictions (Tesla,
+    DroNet, TransFuser, ChauffeurNet).
+- **Decision:**
+  - the mod records clearance rays (privileged) and an antenna touch sense;
+  - collision, descending and touch components are chosen from connectivity;
+  - a clearance auxiliary target, with the action head reading the descending neurons;
+  - a reactive (VFH and bug-style) teacher;
+  - an optional reflex arm.
+- **Plan:** `docs/superpowers/plans/2026-11-24-fly-brain-slice10b-pathfinding.md`.
