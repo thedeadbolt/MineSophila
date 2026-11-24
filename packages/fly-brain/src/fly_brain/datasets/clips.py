@@ -14,6 +14,7 @@ from fly_brain.adapters import EgocentricMotionContextAdapter, TeacherActionTarg
 from fly_brain.contracts import BrainTargets
 from fly_brain.contracts._arrays import readonly
 from fly_brain.models import (
+    ActionTargets,
     ActionTemporalBatch,
     LocalizationBatch,
     SpatialBatch,
@@ -218,16 +219,16 @@ class CachedClipDataset:
         *,
         include_context: bool = True,
         feature_group: str | None = None,
+        include_hidden: bool = False,
     ) -> ActionTemporalBatch:
-        """Batch clips with visible, teacher-labelled action targets."""
+        """Batch clips with teacher-labelled action targets: visible frames only, or also
+        frames where the honey is hidden (the teacher still acts on its true position)."""
         candidates = [index for index, value in enumerate(self.splits) if value == split]
+        labelled = self._action_mask(include_hidden)
         selected = [
             index
             for index in candidates
-            if np.any(
-                self.teacher_action_mask[self.offsets[index] : self.offsets[index + 1]]
-                & self.visible[self.offsets[index] : self.offsets[index + 1]]
-            )
+            if np.any(labelled[self.offsets[index] : self.offsets[index + 1]])
         ]
         if not selected:
             raise ValueError(f"cached clip dataset has no supervised {split!r} actions")
@@ -256,11 +257,31 @@ class CachedClipDataset:
                 else sensory
             )
             sequence_mask[row, :length] = True
-            action_mask[row, :length] = (
-                self.teacher_action_mask[start:stop] & self.visible[start:stop]
-            )
+            action_mask[row, :length] = labelled[start:stop]
             actions[row, :length] = self.teacher_actions[start:stop]
         return ActionTemporalBatch(features, sequence_mask, action_mask, actions)
+
+    def _action_mask(self, include_hidden: bool) -> NDArray[np.bool_]:
+        mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
+        return mask if include_hidden else mask & np.asarray(self.visible, dtype=np.bool_)
+
+    def action_targets(self, split: str, *, include_hidden: bool = True) -> ActionTargets:
+        """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``."""
+        selected = [index for index, value in enumerate(self.splits) if value == split]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
+        lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
+        maximum = max(lengths)
+        labelled = self._action_mask(include_hidden)
+        actions = np.zeros(
+            (len(selected), maximum, self.teacher_actions.shape[1]), dtype=np.float32
+        )
+        mask = np.zeros((len(selected), maximum), dtype=np.bool_)
+        for row, (clip_index, length) in enumerate(zip(selected, lengths, strict=True)):
+            start, stop = self.offsets[clip_index : clip_index + 2]
+            actions[row, :length] = self.teacher_actions[start:stop]
+            mask[row, :length] = labelled[start:stop]
+        return ActionTargets(actions, mask)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

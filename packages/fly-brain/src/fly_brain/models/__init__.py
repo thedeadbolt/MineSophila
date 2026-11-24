@@ -21,6 +21,8 @@ from fly_brain.models.connectome import (
     train_connectome,
 )
 from fly_brain.models.connectome_clips import (
+    ActionHead,
+    ActionTargets,
     ConnectomeClipModel,
     ConnectomeClipTrainingConfig,
     ConnectomeClipTrainingResult,
@@ -64,7 +66,9 @@ from fly_brain.models.temporal import (
 )
 
 __all__ = [
+    "ActionHead",
     "ActionPrediction",
+    "ActionTargets",
     "ActionTemporalBatch",
     "CNNLocalizationModel",
     "CNNParameters",

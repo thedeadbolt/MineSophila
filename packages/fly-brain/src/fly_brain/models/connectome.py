@@ -81,8 +81,30 @@ class ConnectomeModelConfig:
     goal_operating_point: Literal["none", "fitted"] = "none"
     goal_gains: dict[str, float] = field(default_factory=dict[str, float])
     goal_type_bias: dict[str, float] = field(default_factory=dict[str, float])
+    # Action head (Slice 9): teacher-command imitation read from the release of these
+    # components' neurons. Empty: no action head. Columns index the teacher action schema
+    # (forward, strafe, turn_rate, pitch_rate, jump, delay_ticks).
+    action_components: tuple[str, ...] = ()
+    action_columns: tuple[int, ...] = (0, 2, 3)
+    action_scales: tuple[float, ...] = (1.0, 9.0, 6.0)
+    action_weight: float = 1.0
+    action_include_hidden: bool = True
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "action_components", tuple(self.action_components))
+        object.__setattr__(self, "action_columns", tuple(int(c) for c in self.action_columns))
+        object.__setattr__(self, "action_scales", tuple(float(c) for c in self.action_scales))
+        for component in self.action_components:
+            if component not in self.components:
+                raise ValueError(f"action component {component!r}: not a selected component")
+        if len(self.action_columns) != len(self.action_scales) or not self.action_columns:
+            raise ValueError("action_columns and action_scales must be non-empty and match")
+        if any(not 0 <= column < 6 for column in self.action_columns):
+            raise ValueError("action_columns must index the six teacher actions")
+        if any(not (np.isfinite(scale) and scale > 0) for scale in self.action_scales):
+            raise ValueError("action_scales must be positive")
+        if not np.isfinite(self.action_weight) or self.action_weight < 0:
+            raise ValueError("action_weight must be non-negative")
         for component, kind in self.neuron_models.items():
             if kind not in {"graded", "threshold", "spiking"}:
                 raise ValueError(f"unsupported neuron model {kind!r} for {component!r}")

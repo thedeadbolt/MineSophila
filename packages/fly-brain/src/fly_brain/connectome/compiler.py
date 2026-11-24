@@ -105,6 +105,10 @@ class BrainParameters(NamedTuple):
     gate_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
     # Learned release thresholds, one per gated cell type (empty when thresholds are fixed).
     release_threshold: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    # Action head (Slice 9): a linear map from the release of action neurons to teacher
+    # commands, (action neurons, commands); empty without an action head.
+    action_weights: jax.Array = jnp.zeros((0, 0), dtype=jnp.float32)
+    action_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
 
 
 class BrainState(NamedTuple):

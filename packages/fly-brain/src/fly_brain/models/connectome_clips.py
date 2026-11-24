@@ -78,6 +78,28 @@ class ClipProbe(NamedTuple):
     fast: NDArray[np.float32]  # (B, T, plastic edges)
 
 
+class ActionHead(NamedTuple):
+    """Teacher-command imitation read from the release of action neurons (Slice 9).
+
+    ``indexes`` are compiled neuron indexes (steering outputs and descending neurons);
+    ``columns`` pick teacher-action columns (forward, strafe, turn_rate, pitch_rate, jump,
+    delay_ticks); each is predicted in units of its ``scale``. A linear map from descending
+    release to commands stands in for the ventral nerve cord's motor circuits.
+    """
+
+    indexes: NDArray[np.integer]
+    columns: tuple[int, ...]
+    scales: tuple[float, ...]
+    weight: float
+
+
+class ActionTargets(NamedTuple):
+    """Teacher commands (B, T, all action columns) and the frames that carry one (B, T)."""
+
+    actions: NDArray[np.float32]
+    mask: NDArray[np.bool_]
+
+
 @dataclass(frozen=True)
 class ConnectomeClipModel:
     """Run a compiled brain over clips and read localisation from its readout neurons."""
@@ -90,8 +112,24 @@ class ConnectomeClipModel:
     # neurons do, instead of the readout neurons' linear state (ADR 0032).
     readout_signal: Literal["state", "release"] = "state"
     goal_auxiliary: GoalAuxiliary | None = None
+    action_head: ActionHead | None = None
 
     def __post_init__(self) -> None:
+        if self.action_head is not None:
+            head = self.action_head
+            indexes = np.asarray(head.indexes)
+            if (
+                indexes.ndim != 1
+                or indexes.size == 0
+                or np.any((indexes < 0) | (indexes >= self.brain.neuron_ids.size))
+            ):
+                raise ValueError("action head indexes must name compiled neurons")
+            if not head.columns or len(head.columns) != len(head.scales):
+                raise ValueError("action head needs one scale per action column")
+            if not all(np.isfinite(scale) and scale > 0 for scale in head.scales):
+                raise ValueError("action scales must be positive")
+            if not np.isfinite(head.weight) or head.weight < 0:
+                raise ValueError("action loss weight must be non-negative")
         if self.readout_signal not in {"state", "release"}:
             raise ValueError(f"unsupported readout_signal {self.readout_signal!r}")
         if self.brain.output_width != 4:
@@ -110,7 +148,36 @@ class ConnectomeClipModel:
             object.__setattr__(self, "readout_scale", readonly(scale))
 
     def initialize(self, seed: int = 0) -> BrainParameters:
-        return self.brain.initialize_parameters(seed)
+        return self.with_action_parameters(self.brain.initialize_parameters(seed), seed)
+
+    def with_action_parameters(self, parameters: BrainParameters, seed: int = 0) -> BrainParameters:
+        """Add fresh action-head weights unless ``parameters`` already has matching ones."""
+        head = self.action_head
+        if head is None:
+            return parameters
+        shape = (np.asarray(head.indexes).size, len(head.columns))
+        if tuple(parameters.action_weights.shape) == shape:
+            return parameters
+        key = jax.random.PRNGKey(seed + 7919)
+        weights = jax.random.normal(key, shape, dtype=jnp.float32) * 0.1 / np.sqrt(shape[0])
+        return parameters._replace(
+            action_weights=weights, action_bias=jnp.zeros(shape[1], dtype=jnp.float32)
+        )
+
+    def predict_actions(
+        self,
+        parameters: BrainParameters,
+        port_values: NDArray[np.float32],
+        time_mask: NDArray[np.bool_],
+    ) -> NDArray[np.float32]:
+        """Predicted teacher commands (B, T, action columns), in teacher units."""
+        if self.action_head is None:
+            raise ValueError("this model has no action head")
+        values, mask = self._check(port_values, time_mask)
+        apply = jax.jit(partial(_apply_outputs, model=self, truncation_steps=values.shape[1]))
+        _, _, actions = apply(parameters, jnp.asarray(values), jnp.asarray(mask))
+        scales = np.asarray(self.action_head.scales, dtype=np.float32)
+        return (np.asarray(jax.device_get(actions)) * scales).astype(np.float32)
 
     def run(
         self,
@@ -247,14 +314,24 @@ def train_connectome_clips(
     *,
     progress: Callable[[int, float], None] | None = None,
     progress_interval: int = 50,
+    actions: ActionTargets | None = None,
 ) -> ConnectomeClipTrainingResult:
     """Train with truncated backpropagation through time on randomly drawn clips.
 
     ``progress`` receives the step and the mean loss of the last ``progress_interval`` steps.
+    ``actions`` (rows matching ``batch``) adds the action head's imitation loss.
     """
     if batch.input_width != model.brain.input_width:
         raise ValueError("clip batch width does not match the compiled brain")
+    if actions is not None:
+        if model.action_head is None:
+            raise ValueError("action targets need a model with an action head")
+        if actions.mask.shape != batch.time_mask.shape or actions.actions.shape[:2] != (
+            batch.time_mask.shape
+        ):
+            raise ValueError("action targets must match the clip batch (B, T)")
     parameters = initial if initial is not None else model.initialize(config.seed)
+    parameters = model.with_action_parameters(parameters, config.seed)
     first_moment = jax.tree.map(jnp.zeros_like, parameters)
     second_moment = jax.tree.map(jnp.zeros_like, parameters)
     rng = np.random.default_rng(config.seed)
@@ -272,12 +349,21 @@ def train_connectome_clips(
             batch.time_steps,
             int(np.ceil(longest / config.truncation_steps)) * config.truncation_steps,
         )
+        extra = (
+            {}
+            if actions is None
+            else {
+                "actions": jnp.asarray(actions.actions[rows, :width]),
+                "action_mask": jnp.asarray(actions.mask[rows, :width]),
+            }
+        )
         loss, gradients = loss_and_grad(
             parameters,
             jnp.asarray(batch.features[rows, :width]),
             jnp.asarray(batch.time_mask[rows, :width]),
             jnp.asarray(batch.presence[rows, :width]),
             jnp.asarray(batch.direction[rows, :width]),
+            **extra,
         )
         first_moment = jax.tree.map(
             lambda moment, gradient: 0.9 * moment + 0.1 * gradient, first_moment, gradients
@@ -501,16 +587,37 @@ def _loss(
     *,
     model: ConnectomeClipModel,
     truncation_steps: int,
+    actions: jax.Array | None = None,
+    action_mask: jax.Array | None = None,
 ) -> jax.Array:
     auxiliary = model.goal_auxiliary
-    if auxiliary is None or auxiliary.weight == 0.0:
+    head = model.action_head
+    use_goal = auxiliary is not None and auxiliary.weight != 0.0
+    use_actions = head is not None and head.weight != 0.0 and actions is not None
+    if not use_goal and not use_actions:
         raw = _apply_truncated(
             parameters, values, mask, model=model, truncation_steps=truncation_steps
         )
         return temporal_localisation_loss(raw, mask, presence, direction)
-    raw, vectors = _apply_truncated_goal(
+    raw, vectors, predicted = _apply_outputs(
         parameters, values, mask, model=model, truncation_steps=truncation_steps
     )
+    total = temporal_localisation_loss(raw, mask, presence, direction)
+    if use_actions:
+        assert head is not None
+        assert actions is not None
+        assert predicted is not None
+        labelled = mask & (jnp.ones_like(mask) if action_mask is None else action_mask)
+        target = actions[..., jnp.asarray(head.columns)] / jnp.asarray(head.scales)
+        weight = labelled.astype(jnp.float32)[..., None]
+        squared = jnp.square(predicted - target) * weight
+        total = total + head.weight * squared.sum() / jnp.maximum(
+            weight.sum() * len(head.columns), 1.0
+        )
+    if not use_goal:
+        return total
+    assert auxiliary is not None
+    assert vectors is not None
     heading = jax.lax.stop_gradient(jnp.arctan2(vectors[..., 1], vectors[..., 0]))
     bearing = jnp.arctan2(direction[..., 1], direction[..., 0])
     target = heading + auxiliary.bump_gain * bearing
@@ -520,7 +627,7 @@ def _loss(
     )
     present = mask.astype(jnp.float32) * presence
     goal_loss = ((1.0 - agreement) * present).sum() / jnp.maximum(present.sum(), 1.0)
-    return temporal_localisation_loss(raw, mask, presence, direction) + auxiliary.weight * goal_loss
+    return total + auxiliary.weight * goal_loss
 
 
 def _population_vector(
@@ -533,20 +640,22 @@ def _population_vector(
     return jnp.stack([release @ jnp.cos(theta), release @ jnp.sin(theta)], axis=1)
 
 
-def _apply_truncated_goal(
+def _apply_outputs(
     parameters: BrainParameters,
     values: jax.Array,
     mask: jax.Array,
     *,
     model: ConnectomeClipModel,
     truncation_steps: int,
-) -> tuple[jax.Array, jax.Array]:
-    """Like ``_apply_truncated``, also returning (B, T, 4) heading and goal vectors."""
+) -> tuple[jax.Array, jax.Array | None, jax.Array | None]:
+    """Like ``_apply_truncated``, also returning the (B, T, 4) heading and goal vectors when
+    the model has a goal auxiliary, and the (B, T, columns) scaled actions when it has an
+    action head."""
     auxiliary = model.goal_auxiliary
-    if auxiliary is None:
-        raise ValueError("goal vectors need a goal auxiliary")
+    head = model.action_head
     effective = _effective_parameters(parameters, model)
     readout = jnp.asarray(model.brain.readout_indexes)
+    action_neurons = None if head is None else jnp.asarray(head.indexes)
 
     def frame(current: BrainState, item: tuple[jax.Array, jax.Array]):
         frame_values, active = item
@@ -559,39 +668,44 @@ def _apply_truncated_goal(
             jnp.where(active[:, None], updated.activity, current.activity),
             jnp.where(active[:, None], updated.fast, current.fast),
         )
-        signal = (
-            model.brain.release(next_state.activity, effective)
-            if model.readout_signal == "release"
-            else next_state.activity
-        )
-        vectors = jnp.concatenate(
-            [
-                _population_vector(
-                    next_state.activity, auxiliary.heading_indexes, auxiliary.heading_angles
-                ),
-                _population_vector(
-                    next_state.activity, auxiliary.goal_indexes, auxiliary.goal_angles
-                ),
-            ],
-            axis=1,
-        )
-        return next_state, (signal[:, readout], vectors)
+        release = model.brain.release(next_state.activity, effective)
+        signal = release if model.readout_signal == "release" else next_state.activity
+        outputs: dict[str, jax.Array] = {"readout": signal[:, readout]}
+        if auxiliary is not None:
+            outputs["vectors"] = jnp.concatenate(
+                [
+                    _population_vector(
+                        next_state.activity, auxiliary.heading_indexes, auxiliary.heading_angles
+                    ),
+                    _population_vector(
+                        next_state.activity, auxiliary.goal_indexes, auxiliary.goal_angles
+                    ),
+                ],
+                axis=1,
+            )
+        if action_neurons is not None:
+            outputs["actions"] = (
+                release[:, action_neurons] @ effective.action_weights + effective.action_bias
+            )
+        return next_state, outputs
 
     state = model.brain.initialize_state(values.shape[0])
-    raws: list[jax.Array] = []
-    goals: list[jax.Array] = []
+    parts: dict[str, list[jax.Array]] = {}
     for start in range(0, values.shape[1], truncation_steps):
         stop = min(start + truncation_steps, values.shape[1])
-        state, (activity, vectors) = jax.lax.scan(
+        state, outputs = jax.lax.scan(
             jax.checkpoint(frame),
             state,
             (jnp.swapaxes(values[:, start:stop], 0, 1), jnp.swapaxes(mask[:, start:stop], 0, 1)),
         )
-        activity = jnp.swapaxes(activity, 0, 1)
-        raws.append(activity @ effective.readout_weights + effective.readout_bias)
-        goals.append(jnp.swapaxes(vectors, 0, 1))
+        for name, value in outputs.items():
+            value = jnp.swapaxes(value, 0, 1)
+            if name == "readout":
+                value = value @ effective.readout_weights + effective.readout_bias
+            parts.setdefault(name, []).append(value)
         state = jax.tree.map(jax.lax.stop_gradient, state)
-    return jnp.concatenate(raws, axis=1), jnp.concatenate(goals, axis=1)
+    joined = {name: jnp.concatenate(value, axis=1) for name, value in parts.items()}
+    return joined["readout"], joined.get("vectors"), joined.get("actions")
 
 
 def _prediction(raw: NDArray[np.float32], mask: NDArray[np.bool_]) -> TemporalPrediction:
@@ -601,3 +715,43 @@ def _prediction(raw: NDArray[np.float32], mask: NDArray[np.bool_]) -> TemporalPr
     return TemporalPrediction(
         presence.astype(np.float32), direction.astype(np.float32), mask.copy()
     )
+
+
+_TURN_COLUMN = 2
+
+
+def action_metrics(
+    predicted: NDArray[np.floating],
+    actions: NDArray[np.floating],
+    mask: NDArray[np.bool_],
+    *,
+    columns: tuple[int, ...],
+    names: tuple[str, ...],
+    turn_threshold: float = 1.0,
+) -> dict[str, object]:
+    """Imitation scores on ``mask`` frames: mean absolute error per command, how often the
+    predicted turn has the teacher's direction (where the teacher turns faster than
+    ``turn_threshold`` degrees per tick), and the error of always predicting the mean."""
+    chosen = np.asarray(mask, dtype=np.bool_)
+    guess = np.asarray(predicted, dtype=np.float64)[chosen]
+    truth = np.asarray(actions, dtype=np.float64)[chosen][:, list(columns)]
+    frames = int(guess.shape[0])
+    metrics: dict[str, object] = {"frames": frames}
+    if frames == 0:
+        return metrics
+    metrics["mean_absolute_error"] = {
+        name: float(np.mean(np.abs(guess[:, i] - truth[:, i]))) for i, name in enumerate(names)
+    }
+    metrics["constant_baseline_mean_absolute_error"] = {
+        name: float(np.mean(np.abs(truth[:, i] - truth[:, i].mean())))
+        for i, name in enumerate(names)
+    }
+    if _TURN_COLUMN in columns:
+        turn = columns.index(_TURN_COLUMN)
+        turning = np.abs(truth[:, turn]) > turn_threshold
+        metrics["turn_direction_agreement"] = (
+            float(np.mean(np.sign(guess[turning, turn]) == np.sign(truth[turning, turn])))
+            if turning.any()
+            else None
+        )
+    return metrics

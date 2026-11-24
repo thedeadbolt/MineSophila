@@ -67,6 +67,27 @@ def test_clip_cache_action_batch_requires_visible_teacher_labels() -> None:
     assert batch.action_mask.tolist() == [[False, True, False]]
 
 
+def test_clip_cache_action_batch_can_supervise_hidden_frames() -> None:
+    cached = dataset()
+
+    batch = cached.action_batch("test", include_hidden=True)
+
+    assert batch.action_mask.tolist() == [[True, True, False]]
+
+
+def test_clip_cache_action_targets_align_with_the_clip_batch() -> None:
+    cached = replace(dataset(), teacher_actions=np.arange(30, dtype=np.float32).reshape(5, 6))
+
+    every = cached.action_targets("test", include_hidden=True)
+    visible = cached.action_targets("test", include_hidden=False)
+
+    assert every.actions.shape == (1, 3, 6)
+    np.testing.assert_array_equal(every.actions[0], cached.teacher_actions[2:5])
+    assert every.mask.tolist() == [[True, True, False]]
+    assert visible.mask.tolist() == [[False, True, False]]
+    assert cached.batch("test").time_mask.shape == every.mask.shape
+
+
 def test_clip_cache_round_trips_without_pickle(tmp_path: Path) -> None:
     original = dataset()
     path = tmp_path / "clips.npz"

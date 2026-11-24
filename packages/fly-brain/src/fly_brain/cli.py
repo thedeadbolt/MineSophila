@@ -120,6 +120,7 @@ from fly_brain.datasets import (
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.models import (
+    ActionHead,
     ActionPrediction,
     ActionTemporalBatch,
     CNNLocalizationModel,
@@ -160,7 +161,7 @@ from fly_brain.models import (
     train_recurrent_actions,
     train_spatial,
 )
-from fly_brain.models.connectome_clips import GoalAuxiliary
+from fly_brain.models.connectome_clips import GoalAuxiliary, action_metrics
 from fly_brain.tasks import HoneyLocalizationPrediction, evaluate_localization
 from fly_vision.lattice import default_lattice
 from fly_vision.projection import to_unit
@@ -743,12 +744,69 @@ def _list_runs(args: argparse.Namespace) -> int:
     return 0
 
 
+_ACTION_NAMES = ("forward", "strafe", "turn_rate", "pitch_rate", "jump", "delay_ticks")
+
+
+def _clip_action_head(
+    brain: CompiledBrain, components: dict[str, NetworkComponent], config: ConnectomeModelConfig
+) -> ActionHead:
+    """The action head reads the release of every neuron in ``config.action_components``."""
+    ids = np.unique(
+        np.concatenate(
+            [np.asarray(components[name].neuron_ids) for name in config.action_components]
+        )
+    )
+    indexes = np.searchsorted(brain.neuron_ids, ids)
+    if np.any(indexes >= brain.neuron_ids.size) or not np.array_equal(
+        brain.neuron_ids[indexes], ids
+    ):
+        raise ValueError("action components name neurons outside the compiled brain")
+    return ActionHead(
+        indexes.astype(np.int32),
+        config.action_columns,
+        config.action_scales,
+        config.action_weight,
+    )
+
+
+def _clip_action_report(
+    model: ConnectomeClipModel,
+    parameters: BrainParameters,
+    dataset: CachedClipDataset,
+    test: TemporalBatch,
+    config: ConnectomeModelConfig,
+) -> dict[str, object] | None:
+    """Teacher-imitation scores on test: every labelled frame, visible and hidden ones."""
+    head = model.action_head
+    if head is None:
+        return None
+    predicted = model.predict_actions(parameters, test.features, test.time_mask)
+    targets = dataset.action_targets("test", include_hidden=True)
+    visible = dataset.interval_mask("test", "visible")
+    names = tuple(_ACTION_NAMES[column] for column in head.columns)
+    labelled = targets.mask & test.time_mask
+
+    def score(mask: NDArray[np.bool_]) -> dict[str, object]:
+        return action_metrics(predicted, targets.actions, mask, columns=head.columns, names=names)
+
+    return {
+        "components": list(config.action_components),
+        "neurons": int(np.asarray(head.indexes).size),
+        "columns": list(names),
+        "scales": list(head.scales),
+        "trained_on_hidden_frames": config.action_include_hidden,
+        "all": score(labelled),
+        "visible": score(labelled & visible),
+        "hidden": score(labelled & ~visible),
+    }
+
+
 def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model_config, transitions, training_config = _load_connectome_clip_config(args.config)
     layout_dataset = CachedStillDataset.load(args.layout_cache)
     layout = _cached_sensor_layout([layout_dataset])
-    graph, network, _, input_map, compiler = _build_connectome(
+    graph, network, components, input_map, compiler = _build_connectome(
         layout, args.connectome_root, model_config
     )
     dataset = CachedClipDataset.load(args.cache)
@@ -766,6 +824,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             model,
             goal_auxiliary=_goal_auxiliary(model.brain, graph, args.connectome_root, model_config),
         )
+    if model_config.action_components:
+        model = replace(model, action_head=_clip_action_head(model.brain, components, model_config))
     initial: BrainParameters | None = None
     initial_manifest: dict[str, object] | None = None
     if args.initial_checkpoint is not None:
@@ -858,7 +918,14 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             flush=True,
         )
 
-    result = train_connectome_clips(model, train, training_config, initial, progress=progress)
+    train_actions = (
+        None
+        if model.action_head is None
+        else dataset.action_targets("train", include_hidden=model_config.action_include_hidden)
+    )
+    result = train_connectome_clips(
+        model, train, training_config, initial, progress=progress, actions=train_actions
+    )
     parameters = model.fold_readout_normalization(result.parameters)
     model = replace(model, readout_mean=None, readout_scale=None)
     validation_prediction = model.run(parameters, validation.features, validation.time_mask)
@@ -929,6 +996,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             for clip_type in test_clip_types
         },
         "temporal_diagnostics": _temporal_diagnostics(test_prediction, test, visible),
+        "test_actions": _clip_action_report(model, parameters, dataset, test, model_config),
         "runtime": {
             "backend": jax.default_backend(),
             "wall_seconds": time.perf_counter() - started,

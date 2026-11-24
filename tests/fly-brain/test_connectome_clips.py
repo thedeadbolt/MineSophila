@@ -311,3 +311,157 @@ def test_goal_auxiliary_adds_a_weighted_goal_phase_term() -> None:
     assert unweighted == pytest.approx(base, rel=1e-6)
     assert weighted > base
     assert weighted - base <= 2.0 * 2.0 + 1e-6  # the phase term lies in [0, 2]
+
+
+def _action_head(weight: float = 1.0):
+    from fly_brain.models.connectome_clips import ActionHead
+
+    # Teacher columns 0 (forward) and 2 (turn rate, in degrees per tick, scaled by 9).
+    return ActionHead(indexes=np.array([2, 3]), columns=(0, 2), scales=(1.0, 9.0), weight=weight)
+
+
+def _action_targets(batch: TemporalBatch, turn: float = 4.5):
+    from fly_brain.models.connectome_clips import ActionTargets
+
+    actions = np.zeros((*batch.time_mask.shape, 6), dtype=np.float32)
+    actions[..., 0] = 1.0
+    actions[..., 2] = turn
+    return ActionTargets(actions, batch.time_mask.copy())
+
+
+def test_action_head_reads_release_of_its_neurons_in_teacher_units() -> None:
+    brain = compiled_brain()
+    head = _action_head()
+    model = ConnectomeClipModel(brain, 2, action_head=head)
+    batch = clips()
+    parameters = model.initialize(0)
+
+    assert parameters.action_weights.shape == (2, 2)
+    assert parameters.action_bias.shape == (2,)
+    states = model.activity(parameters, batch.features[:2], batch.time_mask[:2], head.indexes)
+    actions = model.predict_actions(parameters, batch.features[:2], batch.time_mask[:2])
+
+    expected = (0.5 * np.tanh(2.0 * states)) @ np.asarray(parameters.action_weights)
+    expected = (expected + np.asarray(parameters.action_bias)) * np.array([1.0, 9.0])
+    np.testing.assert_allclose(actions, expected, atol=1e-5)
+    with pytest.raises(ValueError, match="action"):
+        ConnectomeClipModel(brain, 2).predict_actions(
+            parameters, batch.features[:2], batch.time_mask[:2]
+        )
+
+
+def test_action_head_validates_columns_scales_and_indexes() -> None:
+    from fly_brain.models.connectome_clips import ActionHead
+
+    brain = compiled_brain()
+    for head in (
+        ActionHead(np.array([2]), (0, 2), (1.0,), 1.0),
+        ActionHead(np.array([2]), (0,), (0.0,), 1.0),
+        ActionHead(np.array([99]), (0,), (1.0,), 1.0),
+        ActionHead(np.array([2]), (0,), (1.0,), -1.0),
+    ):
+        with pytest.raises(ValueError, match="action"):
+            ConnectomeClipModel(brain, 2, action_head=head)
+
+
+def test_action_loss_is_weighted_and_ignores_unlabelled_frames() -> None:
+    import jax.numpy as jnp
+
+    from fly_brain.models.connectome_clips import _loss  # pyright: ignore[reportPrivateUsage]
+
+    brain = compiled_brain()
+    batch = clips()
+    targets = _action_targets(batch)
+    plain = ConnectomeClipModel(brain, 2)
+    weighted = ConnectomeClipModel(brain, 2, action_head=_action_head(2.0))
+    zero = ConnectomeClipModel(brain, 2, action_head=_action_head(0.0))
+    parameters = weighted.initialize(0)
+    args = tuple(
+        jnp.asarray(x) for x in (batch.features, batch.time_mask, batch.presence, batch.direction)
+    )
+
+    def loss(model: ConnectomeClipModel, actions: np.ndarray, mask: np.ndarray) -> float:
+        return float(
+            _loss(
+                parameters,
+                *args,
+                model=model,
+                truncation_steps=4,
+                actions=jnp.asarray(actions),
+                action_mask=jnp.asarray(mask),
+            )
+        )
+
+    base = float(_loss(plain.initialize(0), *args, model=plain, truncation_steps=4))
+    assert loss(zero, targets.actions, targets.mask) == pytest.approx(base, rel=1e-6)
+    with_actions = loss(weighted, targets.actions, targets.mask)
+    assert with_actions > base
+    changed = targets.actions.copy()
+    unlabelled = targets.mask.copy()
+    unlabelled[:, -1] = False
+    changed[:, -1, 2] = -9.0
+    assert loss(weighted, changed, unlabelled) == pytest.approx(
+        loss(weighted, targets.actions, unlabelled), rel=1e-6
+    )
+
+
+def test_training_with_an_action_head_learns_the_teacher_command() -> None:
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, 2, action_head=_action_head(1.0))
+    batch = clips()
+    targets = _action_targets(batch, turn=4.5)
+    config = ConnectomeClipTrainingConfig(
+        steps=150, batch_size=4, learning_rate=0.05, weight_decay=0.0, truncation_steps=4, seed=0
+    )
+    before = model.predict_actions(model.initialize(0), batch.features, batch.time_mask)
+
+    result = train_connectome_clips(model, batch, config, actions=targets)
+    after = model.predict_actions(result.parameters, batch.features, batch.time_mask)
+
+    mask = batch.time_mask
+    assert (
+        np.abs(after[..., 1][mask] - 4.5).mean() < 0.5 * np.abs(before[..., 1][mask] - 4.5).mean()
+    )
+    with pytest.raises(ValueError, match="action"):
+        train_connectome_clips(ConnectomeClipModel(brain, 2), batch, config, actions=targets)
+
+
+def test_action_settings_are_validated() -> None:
+    selected = ("photoreceptors", "lamina_relays", "medulla_relays", "visual_projection")
+    config = ConnectomeModelConfig(
+        components=selected,
+        action_components=["visual_projection"],  # pyright: ignore[reportArgumentType]
+    )
+    assert config.action_components == ("visual_projection",)
+    assert config.action_columns == (0, 2, 3)
+    for bad in (
+        {"action_components": ("steering_outputs",)},
+        {"action_columns": (0, 2), "action_scales": (1.0,)},
+        {"action_columns": (7,), "action_scales": (1.0,)},
+        {"action_scales": (1.0, 0.0, 6.0)},
+        {"action_weight": -1.0},
+    ):
+        with pytest.raises(ValueError, match="action"):
+            ConnectomeModelConfig(components=selected, **bad)  # pyright: ignore[reportArgumentType]
+
+
+def test_action_metrics_score_error_turn_direction_and_a_constant_baseline() -> None:
+    from fly_brain.models.connectome_clips import action_metrics
+
+    actions = np.zeros((1, 4, 6), dtype=np.float32)
+    actions[0, :, 2] = [6.0, -6.0, 0.5, 6.0]  # turn rate
+    actions[0, :, 0] = 1.0
+    predicted = np.zeros((1, 4, 2), dtype=np.float32)
+    predicted[0, :, 0] = 1.0
+    predicted[0, :, 1] = [3.0, 3.0, 0.0, 6.0]
+    mask = np.array([[True, True, True, False]])
+
+    metrics = action_metrics(predicted, actions, mask, columns=(0, 2), names=("forward", "turn"))
+
+    assert metrics["frames"] == 3
+    assert metrics["mean_absolute_error"] == {"forward": 0.0, "turn": pytest.approx(12.5 / 3)}
+    # Frames with |turn| > 1: one of two predicted in the right direction.
+    assert metrics["turn_direction_agreement"] == pytest.approx(0.5)
+    baseline = metrics["constant_baseline_mean_absolute_error"]
+    assert isinstance(baseline, dict)
+    assert baseline["turn"] > 0
