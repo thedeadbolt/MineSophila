@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 from fly_brain.live.actions import ActionMapper
 from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
+from fly_brain.live.reflex import AvoidanceReflex
 from honey_factory_tools.control import Command, ControlError, Observation
 
 
@@ -75,6 +76,12 @@ class EpisodeResult:
         return float(np.mean(hits)) if hits else None
 
     def summary(self) -> dict[str, Any]:
+        touches = [row.get("touch") for row in self.trace if row.get("touch") is not None]
+        walls = [
+            cast(float, row["wall_ahead_blocks"])
+            for row in self.trace
+            if row.get("wall_ahead_blocks") is not None
+        ]
         encode = [row["encode_ms"] for row in self.trace if row["encode_ms"] is not None]
         agent = [row["agent_ms"] for row in self.trace if row["agent_ms"] is not None]
         return {
@@ -89,6 +96,8 @@ class EpisodeResult:
             "min_distance": self.min_distance,
             "final_distance": self.final_distance,
             "turn_toward_fraction": self.turn_toward_fraction(),
+            "touch_ticks": int(sum(cast(float, t) > 0 for t in touches)) if touches else None,
+            "min_wall_ahead_blocks": min(walls) if walls else None,
             "encode_ms_median": float(np.median(encode)) if encode else None,
             "agent_ms_median": float(np.median(agent)) if agent else None,
         }
@@ -181,9 +190,23 @@ def _scoring_fields(observation: Observation) -> dict[str, float | None]:
     feet = cast(list[float], position) if isinstance(position, list) else [None, None, None]
     pixels = target.get("visible_pixels")
     bumped = observation.senses.get("bumped")
+    touch = observation.senses.get("touch")
+    touching = (
+        float(any(bool(value) for value in cast(dict[str, Any], touch).values()))
+        if isinstance(touch, dict)
+        else None
+    )
+    clearance = truth.get("clearance")
+    walls = (
+        cast(dict[str, Any], clearance).get("wall_blocks") if isinstance(clearance, dict) else None
+    )
+    rays = cast(list[float], walls) if isinstance(walls, list) else []
+    ahead = float(rays[4]) if len(rays) == 9 else None
     return {
         "visible_pixels": float(pixels) if isinstance(pixels, int | float) else None,
         "bumped": float(bool(bumped)) if bumped is not None else None,
+        "touch": touching,
+        "wall_ahead_blocks": ahead,
         "x": feet[0],
         "z": feet[2],
         "yaw": float(truth["yaw"]) if isinstance(truth.get("yaw"), int | float) else None,
@@ -211,6 +234,7 @@ def run_episode(
     turn_before_deg: float = 0.0,
     recorder: DaggerRecorder | None = None,
     episode_id: str | None = None,
+    reflex: AvoidanceReflex | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -221,6 +245,8 @@ def run_episode(
 
     With a ``recorder`` (and a privileged connection), every tick the brain drives is kept for
     DAgger: what the brain saw, the truth and the teacher's label, as episode ``episode_id``.
+
+    A ``reflex`` (ADR 0034) adjusts each command by the brain's predicted clearance.
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -239,6 +265,8 @@ def run_episode(
     if turn_before_deg != 0.0:
         observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
     agent.reset()
+    if reflex is not None:
+        reflex.reset()
     if recorder is not None:
         recorder.start(cast(str, episode_id), cast(str, episode_id).rsplit("-", 1)[0])
     distances: list[float] = []
@@ -265,9 +293,14 @@ def run_episode(
             recorder.add(ports, motion, observation.truth or {}, observation.teacher_label)
         encoded = time.perf_counter()
         output = agent.step(values)
+        actions = output.actions
+        if reflex is not None:
+            if output.clearance is None:
+                raise ValueError("the avoidance reflex needs a model with a clearance readout")
+            actions = reflex.apply(actions, output.clearance)
         pitch = observation.senses.get("pitch")
         command = mapper.command(
-            output.actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
+            actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
         )
         stepped = time.perf_counter()
         trace.append(

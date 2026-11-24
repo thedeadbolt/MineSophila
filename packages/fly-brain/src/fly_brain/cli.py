@@ -136,6 +136,7 @@ from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, ru
 from fly_brain.live.agent import ConstantAgent
 from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
 from fly_brain.live.launch import GameSession, live_control_command
+from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.live.student import answer_student
 from fly_brain.models import (
     ActionHead,
@@ -367,6 +368,11 @@ def _parser() -> argparse.ArgumentParser:
         help="write the brain's inputs and the teacher's labels as a clip cache (privileged)",
     )
     live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
+    live.add_argument(
+        "--avoidance-reflex",
+        action="store_true",
+        help="adjust commands by the brain's predicted clearance (ADR 0034; needs the readout)",
+    )
     live.add_argument(
         "--pitch-limits",
         default=None,
@@ -3057,6 +3063,15 @@ def _run_live(args: argparse.Namespace) -> int:
             cast(dict[str, float], connection.settings["motor"]),
             pitch_limits=_pitch_limits(args.pitch_limits),
         )
+        reflex = None
+        if args.avoidance_reflex:
+            if 0 not in head.columns or 2 not in head.columns:
+                raise ValueError("the avoidance reflex needs forward and turn-rate action columns")
+            reflex = AvoidanceReflex(
+                mapper.max_turn_rate,
+                forward_index=head.columns.index(0),
+                turn_index=head.columns.index(2),
+            )
         for scene_index in _scene_indexes(args.scene_indexes):
             if recorder is not None and recorder.frames:
                 # Keep what is recorded so far, beside the final file, in case the run fails.
@@ -3076,6 +3091,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 turn_before_deg=_turn_sign(args.seed, scene_index) * args.turn_before_deg,
                 recorder=recorder,
                 episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
+                reflex=reflex,
             )
             summary = result.summary()
             results.append(summary)

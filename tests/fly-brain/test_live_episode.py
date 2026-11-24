@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from fly_brain.live import ActionMapper, AgentStep
@@ -287,3 +288,30 @@ def test_a_refused_reset_skips_the_episode_instead_of_ending_the_run() -> None:
     assert result.failure == "RESET:INVALID_REQUEST"
     assert result.steps == 0
     assert not result.reached
+
+
+class TouchingConnection(FakeConnection):
+    """Touches a wall in front on every other tick and reports clearance ahead in truth."""
+
+    def _observation(self, index: int) -> Observation:
+        observation = super()._observation(index)
+        senses = {
+            **observation.senses,
+            "touch": {"left": False, "front": index % 2 == 1, "right": False},
+        }
+        truth = {
+            **(observation.truth or {}),
+            "clearance": {
+                "wall_blocks": [6.0] * 4 + [3.0 - 0.5 * index] + [6.0] * 4,
+                "drop_blocks": [6.0] * 9,
+            },
+        }
+        return Observation(index, 2, 1, senses, observation.rgb, truth=truth)
+
+
+def test_episode_counts_touch_ticks() -> None:
+    result = episode(TouchingConnection(10.0), FakeAgent(0.0), max_steps=4)
+
+    summary = result.summary()
+    assert summary["touch_ticks"] == 2
+    assert summary["min_wall_ahead_blocks"] == pytest.approx(1.5)
