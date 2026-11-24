@@ -927,7 +927,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         model, train, training_config, initial, progress=progress, actions=train_actions
     )
     parameters = model.fold_readout_normalization(result.parameters)
-    model = replace(model, readout_mean=None, readout_scale=None)
+    model = model.without_normalization()
     validation_prediction = model.run(parameters, validation.features, validation.time_mask)
     threshold = _select_temporal_threshold(validation_prediction, validation)
     test_prediction = model.run(parameters, test.features, test.time_mask)

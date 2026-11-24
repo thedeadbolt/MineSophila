@@ -113,6 +113,10 @@ class ConnectomeClipModel:
     readout_signal: Literal["state", "release"] = "state"
     goal_auxiliary: GoalAuxiliary | None = None
     action_head: ActionHead | None = None
+    # z-scoring of the action neurons' release, measured like the readout's; folded into the
+    # action weights after training. Descending release varies by only about 1e-4.
+    action_mean: NDArray[np.float32] | None = None
+    action_scale: NDArray[np.float32] | None = None
 
     def __post_init__(self) -> None:
         if self.action_head is not None:
@@ -150,18 +154,35 @@ class ConnectomeClipModel:
     def initialize(self, seed: int = 0) -> BrainParameters:
         return self.with_action_parameters(self.brain.initialize_parameters(seed), seed)
 
-    def with_action_parameters(self, parameters: BrainParameters, seed: int = 0) -> BrainParameters:
-        """Add fresh action-head weights unless ``parameters`` already has matching ones."""
+    def with_action_parameters(
+        self, parameters: BrainParameters, seed: int = 0, targets: ActionTargets | None = None
+    ) -> BrainParameters:
+        """Add fresh action-head weights unless ``parameters`` already has matching ones.
+
+        With ``targets``, a fresh (all-zero) bias starts at the mean labelled command, in scaled
+        units.
+        """
         head = self.action_head
         if head is None:
             return parameters
         shape = (np.asarray(head.indexes).size, len(head.columns))
-        if tuple(parameters.action_weights.shape) == shape:
-            return parameters
-        key = jax.random.PRNGKey(seed + 7919)
-        weights = jax.random.normal(key, shape, dtype=jnp.float32) * 0.1 / np.sqrt(shape[0])
-        return parameters._replace(
-            action_weights=weights, action_bias=jnp.zeros(shape[1], dtype=jnp.float32)
+        if tuple(parameters.action_weights.shape) != shape:
+            key = jax.random.PRNGKey(seed + 7919)
+            weights = jax.random.normal(key, shape, dtype=jnp.float32) * 0.1 / np.sqrt(shape[0])
+            parameters = parameters._replace(
+                action_weights=weights, action_bias=jnp.zeros(shape[1], dtype=jnp.float32)
+            )
+        fresh = not np.any(np.asarray(parameters.action_bias))
+        if targets is not None and fresh and np.asarray(targets.mask).any():
+            labelled = np.asarray(targets.actions)[np.asarray(targets.mask)][:, list(head.columns)]
+            bias = (labelled.mean(axis=0) / np.asarray(head.scales)).astype(np.float32)
+            parameters = parameters._replace(action_bias=jnp.asarray(bias))
+        return parameters
+
+    def without_normalization(self) -> "ConnectomeClipModel":
+        """The plain model to use with ``fold_readout_normalization``'s parameters."""
+        return replace(
+            self, readout_mean=None, readout_scale=None, action_mean=None, action_scale=None
         )
 
     def predict_actions(
@@ -280,15 +301,33 @@ class ConnectomeClipModel:
     ) -> "ConnectomeClipModel":
         """Measure readout activity over clips under ``parameters`` and z-score it from now on."""
         values, mask = self._check(port_values, time_mask)
-        plain = replace(self, readout_mean=None, readout_scale=None)
+        plain = self.without_normalization()
         collect = jax.jit(partial(_readout_activity, model=plain))
         activity = np.asarray(
             jax.device_get(collect(parameters, jnp.asarray(values), jnp.asarray(mask)))
         )[mask].astype(np.float64)
+        action_mean = action_scale = None
+        if self.action_head is not None:
+            apply = jax.jit(
+                partial(
+                    _apply_outputs,
+                    model=plain,
+                    truncation_steps=values.shape[1],
+                    raw_actions=True,
+                )
+            )
+            _, _, release = apply(
+                plain.with_action_parameters(parameters), jnp.asarray(values), jnp.asarray(mask)
+            )
+            release = np.asarray(jax.device_get(release))[mask].astype(np.float64)
+            action_mean = release.mean(axis=0).astype(np.float32)
+            action_scale = readout_scale(release.std(axis=0))
         return replace(
             self,
             readout_mean=activity.mean(axis=0).astype(np.float32),
             readout_scale=readout_scale(activity.std(axis=0)),
+            action_mean=action_mean,
+            action_scale=action_scale,
         )
 
     def fold_readout_normalization(self, parameters: BrainParameters) -> BrainParameters:
@@ -331,7 +370,7 @@ def train_connectome_clips(
         ):
             raise ValueError("action targets must match the clip batch (B, T)")
     parameters = initial if initial is not None else model.initialize(config.seed)
-    parameters = model.with_action_parameters(parameters, config.seed)
+    parameters = model.with_action_parameters(parameters, config.seed, actions)
     first_moment = jax.tree.map(jnp.zeros_like, parameters)
     second_moment = jax.tree.map(jnp.zeros_like, parameters)
     rng = np.random.default_rng(config.seed)
@@ -414,12 +453,17 @@ def self_motion_port_values(
 def _effective_parameters(
     parameters: BrainParameters, model: ConnectomeClipModel
 ) -> BrainParameters:
-    if model.readout_mean is None or model.readout_scale is None:
-        return parameters
-    scale = jnp.asarray(model.readout_scale)[:, None]
-    weights = parameters.readout_weights / scale
-    bias = parameters.readout_bias - jnp.asarray(model.readout_mean) @ weights
-    return parameters._replace(readout_weights=weights, readout_bias=bias)
+    if model.readout_mean is not None and model.readout_scale is not None:
+        scale = jnp.asarray(model.readout_scale)[:, None]
+        weights = parameters.readout_weights / scale
+        bias = parameters.readout_bias - jnp.asarray(model.readout_mean) @ weights
+        parameters = parameters._replace(readout_weights=weights, readout_bias=bias)
+    if model.action_mean is not None and model.action_scale is not None:
+        scale = jnp.asarray(model.action_scale)[:, None]
+        weights = parameters.action_weights / scale
+        bias = parameters.action_bias - jnp.asarray(model.action_mean) @ weights
+        parameters = parameters._replace(action_weights=weights, action_bias=bias)
+    return parameters
 
 
 def _frames(
@@ -647,10 +691,11 @@ def _apply_outputs(
     *,
     model: ConnectomeClipModel,
     truncation_steps: int,
+    raw_actions: bool = False,
 ) -> tuple[jax.Array, jax.Array | None, jax.Array | None]:
     """Like ``_apply_truncated``, also returning the (B, T, 4) heading and goal vectors when
     the model has a goal auxiliary, and the (B, T, columns) scaled actions when it has an
-    action head."""
+    action head (or, with ``raw_actions``, the action neurons' release itself)."""
     auxiliary = model.goal_auxiliary
     head = model.action_head
     effective = _effective_parameters(parameters, model)
@@ -685,7 +730,9 @@ def _apply_outputs(
             )
         if action_neurons is not None:
             outputs["actions"] = (
-                release[:, action_neurons] @ effective.action_weights + effective.action_bias
+                release[:, action_neurons]
+                if raw_actions
+                else release[:, action_neurons] @ effective.action_weights + effective.action_bias
             )
         return next_state, outputs
 

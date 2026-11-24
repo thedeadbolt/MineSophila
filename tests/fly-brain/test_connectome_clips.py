@@ -465,3 +465,34 @@ def test_action_metrics_score_error_turn_direction_and_a_constant_baseline() -> 
     baseline = metrics["constant_baseline_mean_absolute_error"]
     assert isinstance(baseline, dict)
     assert baseline["turn"] > 0
+
+
+def test_action_inputs_are_z_scored_and_fold_into_plain_parameters() -> None:
+    from dataclasses import replace
+
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, 2, action_head=_action_head())
+    batch = clips()
+    parameters = model.initialize(3)
+
+    normalized = model.with_readout_normalization(parameters, batch.features, batch.time_mask)
+
+    assert normalized.action_mean is not None
+    assert normalized.action_scale is not None
+    assert normalized.action_mean.shape == (2,)
+    expected = normalized.predict_actions(parameters, batch.features, batch.time_mask)
+    plain = replace(normalized, readout_mean=None, readout_scale=None).without_normalization()
+    folded = normalized.fold_readout_normalization(parameters)
+    actual = plain.predict_actions(folded, batch.features, batch.time_mask)
+    np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
+
+
+def test_fresh_action_bias_starts_at_the_mean_teacher_command() -> None:
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, 2, action_head=_action_head())
+    batch = clips()
+    targets = _action_targets(batch, turn=4.5)
+
+    parameters = model.with_action_parameters(brain.initialize_parameters(0), 0, targets)
+
+    np.testing.assert_allclose(np.asarray(parameters.action_bias), [1.0, 0.5], rtol=1e-6)
