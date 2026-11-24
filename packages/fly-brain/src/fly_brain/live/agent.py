@@ -82,3 +82,19 @@ class BrainAgent:
             direction.astype(np.float32),
             (np.asarray(actions, dtype=np.float32) * self._scales).astype(np.float32),
         )
+
+
+@dataclass
+class ConstantAgent:
+    """A control policy: the same command every tick, blind to the frame (for example the
+    teacher's mean command, so a live score can be compared with walking straight on)."""
+
+    actions: NDArray[np.float32]
+
+    def reset(self) -> None:
+        return None
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep:
+        return AgentStep(
+            0.0, np.zeros(3, dtype=np.float32), np.asarray(self.actions, dtype=np.float32)
+        )

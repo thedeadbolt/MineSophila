@@ -133,3 +133,15 @@ def test_scene_indexes_accept_lists_and_ranges() -> None:
     assert _scene_indexes("0") == [0]
     assert _scene_indexes("1,3") == [1, 3]
     assert _scene_indexes("2-4") == [2, 3, 4]
+
+
+def test_a_constant_agent_repeats_one_command_and_ignores_the_frame() -> None:
+    from fly_brain.live.agent import ConstantAgent
+
+    agent = ConstantAgent(np.array([0.66, 0.0, 0.0], dtype=np.float32))
+    agent.reset()
+
+    step = agent.step(np.zeros(5, dtype=np.float32))
+
+    np.testing.assert_allclose(step.actions, [0.66, 0.0, 0.0])
+    assert step.presence_probability == 0.0

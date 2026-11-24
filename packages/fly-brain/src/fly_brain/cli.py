@@ -121,6 +121,7 @@ from fly_brain.datasets import (
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
+from fly_brain.live.agent import ConstantAgent
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.models import (
     ActionHead,
@@ -330,6 +331,15 @@ def _parser() -> argparse.ArgumentParser:
         help="start the game (LiveControl game test) and stop it afterwards",
     )
     live.add_argument("--student", action="store_true", help="launch a student server")
+    live.add_argument(
+        "--control-policy",
+        choices=("brain", "mean-command"),
+        default="brain",
+        help="mean-command: a blind control that sends the teacher's mean command every tick",
+    )
+    live.add_argument(
+        "--port-cache", type=Path, help="training clips, for --control-policy mean-command"
+    )
     live.add_argument("--mod-dir", type=Path, default=Path("packages/honey-factory"))
     live.add_argument(
         "--game-run-dir", type=Path, default=Path("packages/honey-factory/build/run/liveControl")
@@ -2665,7 +2675,14 @@ def _run_live(args: argparse.Namespace) -> int:
     }
     head = session.model.action_head
     assert head is not None
-    agent = BrainAgent(session.model, session.parameters)
+    agent: BrainAgent | ConstantAgent = BrainAgent(session.model, session.parameters)
+    if args.control_policy == "mean-command":
+        if args.port_cache is None:
+            raise ValueError("--control-policy mean-command needs --port-cache")
+        targets = CachedClipDataset.load(args.port_cache).action_targets("train")
+        labelled = targets.actions[targets.mask][:, list(head.columns)]
+        agent = ConstantAgent(labelled.mean(axis=0).astype(np.float32))
+        print(f"control policy: mean teacher command {agent.actions.tolist()}", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = args.out_dir / "episodes.jsonl"
     results: list[dict[str, Any]] = []
@@ -2714,6 +2731,7 @@ def _run_live(args: argparse.Namespace) -> int:
         "format": "fly-brain-live-report-v1",
         "git_revision": _git_revision(),
         "run_dir": str(args.run_dir),
+        "policy": args.control_policy,
         "scene": scene,
         "seed": args.seed,
         "episodes": len(results),
