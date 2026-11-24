@@ -173,6 +173,23 @@ def _turn_body(
     return observation, turned
 
 
+def _scoring_fields(observation: Observation) -> dict[str, float | None]:
+    """Truth and senses kept per tick for analysis only (never given to the brain)."""
+    truth = observation.truth or {}
+    target = cast(dict[str, Any], truth.get("target") or {})
+    position = truth.get("position")
+    feet = cast(list[float], position) if isinstance(position, list) else [None, None, None]
+    pixels = target.get("visible_pixels")
+    bumped = observation.senses.get("bumped")
+    return {
+        "visible_pixels": float(pixels) if isinstance(pixels, int | float) else None,
+        "bumped": float(bool(bumped)) if bumped is not None else None,
+        "x": feet[0],
+        "z": feet[2],
+        "yaw": float(truth["yaw"]) if isinstance(truth.get("yaw"), int | float) else None,
+    }
+
+
 def _rgb(observation: Observation) -> NDArray[np.uint8]:
     return np.frombuffer(observation.rgb, dtype=np.uint8).reshape(
         observation.height, observation.width, 3
@@ -252,6 +269,7 @@ def run_episode(
                 "step": float(steps),
                 "distance": distance,
                 "yaw_error_deg": _yaw_error(observation),
+                **_scoring_fields(observation),
                 "presence": output.presence_probability,
                 "forward": command.forward,
                 "turn_rate": command.turn_rate,

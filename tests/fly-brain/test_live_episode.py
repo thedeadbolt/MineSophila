@@ -262,3 +262,13 @@ def test_an_episode_can_record_dagger_data_for_the_ticks_the_brain_drives() -> N
     assert data.teacher_action_mask.tolist() == [False, True, True]
     np.testing.assert_allclose(data.teacher_actions[1:, 2], [0.0, 1.0])
     np.testing.assert_allclose(data.sensory_features[:, 0], 7.0)
+
+
+def test_traces_keep_truth_and_senses_for_analysis() -> None:
+    result = episode(FakeConnection(10.0), FakeAgent(0.0), max_steps=1)
+
+    row = result.trace[0]
+    assert row["x"] == 0.0
+    assert row["yaw"] == 0.0
+    assert "visible_pixels" in row
+    assert "bumped" in row
