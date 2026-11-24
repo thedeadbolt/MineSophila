@@ -1,0 +1,13 @@
+{
+  "dataset": {"name": "fly-brain-reactive-l3", "seed": 2026112434, "difficulty": 3},
+  "capture": {"mode": "PANORAMA_310", "width": 2480, "height": 1280, "cube_face_size": 1024},
+  "quotas": {"accepted_scenes": 100, "scene_attempts_per_accepted_scene": 4},
+  "target": {"present_fraction": 0.85},
+  "splits": {"train": 0.7, "validation": 0.1, "test": 0.2},
+  "clips": {
+    "clips_per_scene": 4,
+    "mix": {"approach": 0.25, "pass_by": 0.0, "scan": 0.05, "occlusion": 0.2, "detour": 0.35, "search": 0.15},
+    "teacher": {"kind": "reactive"}
+  },
+  "output": {"root": "/mnt/fastvault/minesophila/pilot/fly-brain-reactive"}
+}

@@ -155,3 +155,37 @@ fixed) were added to the 232 original training clips, and the model was retraine
   2. weight or rebalance stand-still frames, so a stop is only imitated together with its
      turn;
   3. run a larger DAgger round from student datasets.
+
+## Anti-inertia weighting and collision inputs (level 3, seed 778)
+
+Both variants are fine-tuned on the occ-b level-3 cache:
+
+- **Anti-inertia:** still frames weighted 0.25, and the stand-still run at the end of each
+  clip (the linger at the honey) masked out.
+- **+ collision:** the same, with LPLC1, LPLC2 and LC4 added to the action head's inputs
+  (481 neurons instead of 36).
+
+| Agent | Reached | Wall | Stopped | Mean forward | Bump ticks per episode | Closest to honey (blocks) |
+|---|---|---|---|---|---|---|
+| Baseline | 2 | 4 | 4 | 0.47 | n/a | n/a |
+| DAgger round 1 | 1 | 0 | 9 | 0.25 | n/a | n/a |
+| Anti-inertia | **3** | 5 | 2 | 0.87 | 0–162 (median about 100) | 1.5–9.4 |
+| + collision | 0 | 0 | 10 | 0.14 | **0–3** | 1.7–8.5 |
+| Blind walker | 5 | 0 | 1 | 0.66 | n/a | n/a |
+
+### Why the collision variant froze
+
+On the recorded test clips it was the best variant: forward error 0.33 against 0.37–0.38,
+and turn sign agreeing with the teacher's 74% of the time. Live, it walks normally for the
+first ticks (forward 0.6–0.9 in 6 of 10 episodes), then stops for good, 3–9 blocks from the
+honey, usually with the honey in view, and turns in place (mean |turn| 4–8 degrees per tick).
+It bumped a wall on only 3 ticks in all 10 episodes. The anti-inertia variant without
+collision inputs bumped walls on 45–162 ticks in 7 of 10 episodes, and three of its failures
+stalled 1.8 blocks from the honey, pressed against the obstacle in front of it.
+
+So the collision inputs did the job LPLC1 does in a real fly: slow down for what looms close.
+What the model could not learn is what to do instead. The teacher's detours come from A* over
+a remembered map, and the fly cannot see that map. This result supports ADR 0034's reactive
+teacher and clearance target rather than ruling out collision inputs. Both action-head
+variants, with and without the direct collision inputs, are arms of the next experiment, and
+each arm is scored on 20 episodes (seeds 778 and 779).
