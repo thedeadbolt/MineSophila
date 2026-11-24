@@ -179,7 +179,13 @@ from fly_brain.models import (
     train_recurrent_actions,
     train_spatial,
 )
-from fly_brain.models.connectome_clips import GoalAuxiliary, action_metrics
+from fly_brain.models.connectome_clips import (
+    ClearanceHead,
+    ClearanceTargets,
+    GoalAuxiliary,
+    action_metrics,
+    clearance_metrics,
+)
 from fly_brain.tasks import HoneyLocalizationPrediction, evaluate_localization
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
@@ -902,6 +908,55 @@ def _clip_action_head(
     )
 
 
+def _clip_clearance_head(
+    brain: CompiledBrain,
+    components: dict[str, NetworkComponent],
+    config: ConnectomeModelConfig,
+) -> ClearanceHead | None:
+    """The clearance readout (ADR 0034) over ``config.clearance_components``, or None."""
+    if not config.clearance_components:
+        return None
+    ids = np.unique(
+        np.concatenate([np.asarray(components[n].neuron_ids) for n in config.clearance_components])
+    )
+    indexes = np.searchsorted(brain.neuron_ids, ids)
+    if np.any(indexes >= brain.neuron_ids.size) or not np.array_equal(
+        brain.neuron_ids[indexes], ids
+    ):
+        raise ValueError("clearance components name neurons outside the compiled brain")
+    return ClearanceHead(indexes.astype(np.int32), config.clearance_weight)
+
+
+def _clearance_targets(dataset: CachedClipDataset, split: str) -> ClearanceTargets:
+    nearness, mask = dataset.clearance_targets(split)
+    if not mask.any():
+        raise ValueError(
+            "this cache has no clearance labels; rebuild it from clips recorded with them"
+        )
+    return ClearanceTargets(nearness, mask)
+
+
+def _clip_clearance_report(
+    model: ConnectomeClipModel,
+    parameters: BrainParameters,
+    dataset: CachedClipDataset,
+    test: TemporalBatch,
+    config: ConnectomeModelConfig,
+) -> dict[str, object] | None:
+    """Clearance readout scores on test, where the cache has clearance labels."""
+    head = model.clearance_head
+    if head is None:
+        return None
+    nearness, mask = dataset.clearance_targets("test")
+    predicted = model.predict_clearance(parameters, test.features, test.time_mask)
+    return {
+        "components": list(config.clearance_components),
+        "neurons": int(np.asarray(head.indexes).size),
+        "weight": head.weight,
+        **clearance_metrics(predicted, nearness, mask & test.time_mask),
+    }
+
+
 def _clip_action_report(
     model: ConnectomeClipModel,
     parameters: BrainParameters,
@@ -961,6 +1016,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         model = replace(
             model, action_head=_clip_action_head(model.brain, components, model_config, graph)
         )
+    model = replace(
+        model, clearance_head=_clip_clearance_head(model.brain, components, model_config)
+    )
     initial: BrainParameters | None = None
     initial_manifest: dict[str, object] | None = None
     if args.initial_checkpoint is not None:
@@ -1063,8 +1121,19 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             mask_final_linger=model_config.action_mask_final_linger,
         )
     )
+    train_clearance = (
+        _clearance_targets(dataset, "train")
+        if model.clearance_head is not None and model.clearance_head.weight > 0
+        else None
+    )
     result = train_connectome_clips(
-        model, train, training_config, initial, progress=progress, actions=train_actions
+        model,
+        train,
+        training_config,
+        initial,
+        progress=progress,
+        actions=train_actions,
+        clearance=train_clearance,
     )
     parameters = model.fold_readout_normalization(result.parameters)
     model = model.without_normalization()
@@ -1149,6 +1218,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         },
         "temporal_diagnostics": _temporal_diagnostics(test_prediction, test, visible),
         "test_actions": _clip_action_report(model, parameters, dataset, test, model_config),
+        "test_clearance": _clip_clearance_report(model, parameters, dataset, test, model_config),
         "runtime": {
             "backend": jax.default_backend(),
             "wall_seconds": time.perf_counter() - started,
@@ -2658,6 +2728,7 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
         transitions,
         readout_signal=model_config.readout_signal,
         action_head=_clip_action_head(brain, components, model_config, graph),
+        clearance_head=_clip_clearance_head(brain, components, model_config),
     )
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     frontend, _ = _connectome_frontend(
@@ -3080,6 +3151,7 @@ def _knockout_actions(args: argparse.Namespace) -> int:
         model = replace(
             model, action_head=_clip_action_head(brain, components, model_config, graph)
         )
+    model = replace(model, clearance_head=_clip_clearance_head(brain, components, model_config))
     checkpoint = args.run_dir / "checkpoint.npz"
     values, _ = load_checkpoint(checkpoint)
     parameters = BrainParameters(**cast(Any, values))
@@ -3099,6 +3171,9 @@ def _knockout_actions(args: argparse.Namespace) -> int:
             "test_visible": _evaluate_temporal(prediction, test, threshold, visible),
             "test_occluded": _evaluate_temporal(prediction, test, threshold, occluded),
             "test_actions": _clip_action_report(candidate, parameters, dataset, test, model_config),
+            "test_clearance": _clip_clearance_report(
+                candidate, parameters, dataset, test, model_config
+            ),
         }
 
     results: dict[str, object] = {"intact": score(model)}

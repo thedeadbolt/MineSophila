@@ -29,6 +29,8 @@ class AgentStep(NamedTuple):
     presence_probability: float
     direction: NDArray[np.float32]  # (3,) unit vector: forward, right, up
     actions: NDArray[np.float32]  # (action columns,) in teacher units
+    # (18,) predicted ray nearness (ADR 0034), or None without a clearance readout
+    clearance: NDArray[np.float32] | None = None
 
 
 def _agent_frame(
@@ -37,11 +39,12 @@ def _agent_frame(
     values: jax.Array,
     *,
     model: ConnectomeClipModel,
-) -> tuple[BrainState, jax.Array, jax.Array]:
+) -> tuple[BrainState, jax.Array, jax.Array, jax.Array]:
     active = jnp.ones((1,), dtype=jnp.bool_)
     next_state, outputs = frame_outputs(effective, state, values, active, model=model)
     raw = outputs["readout"] @ effective.readout_weights + effective.readout_bias
-    return next_state, raw[0], outputs["actions"][0]
+    clearance = outputs["clearance"][0] if "clearance" in outputs else jnp.zeros((0,))
+    return next_state, raw[0], outputs["actions"][0], clearance
 
 
 @dataclass
@@ -71,7 +74,7 @@ class BrainAgent:
             raise ValueError(
                 f"port values must have shape ({self.model.brain.input_width},), got {values.shape}"
             )
-        self._state, raw, actions = self._frame(
+        self._state, raw, actions, clearance = self._frame(
             self._effective, self._state, jnp.asarray(values)[None]
         )
         raw_values = np.asarray(raw, dtype=np.float64)
@@ -81,6 +84,7 @@ class BrainAgent:
             float(1.0 / (1.0 + np.exp(-raw_values[0]))),
             direction.astype(np.float32),
             (np.asarray(actions, dtype=np.float32) * self._scales).astype(np.float32),
+            None if self.model.clearance_head is None else np.asarray(clearance, dtype=np.float32),
         )
 
 

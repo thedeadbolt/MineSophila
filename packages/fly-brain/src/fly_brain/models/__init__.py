@@ -23,6 +23,8 @@ from fly_brain.models.connectome import (
 from fly_brain.models.connectome_clips import (
     ActionHead,
     ActionTargets,
+    ClearanceHead,
+    ClearanceTargets,
     ConnectomeClipModel,
     ConnectomeClipTrainingConfig,
     ConnectomeClipTrainingResult,
@@ -73,6 +75,8 @@ __all__ = [
     "CNNLocalizationModel",
     "CNNParameters",
     "CNNTrainingResult",
+    "ClearanceHead",
+    "ClearanceTargets",
     "ConnectomeActivityEncoder",
     "ConnectomeBatch",
     "ConnectomeClipActivityTransform",

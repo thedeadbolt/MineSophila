@@ -582,3 +582,122 @@ def test_zero_weighted_action_frames_do_not_change_the_loss() -> None:
         )
 
     assert loss(changed) == pytest.approx(loss(targets.actions), rel=1e-6)
+
+
+def _clearance_head(weight: float = 1.0):
+    from fly_brain.models.connectome_clips import ClearanceHead
+
+    return ClearanceHead(indexes=np.array([2, 3]), weight=weight)
+
+
+def _clearance_targets(batch: TemporalBatch, nearness: float = 0.5):
+    from fly_brain.models.connectome_clips import ClearanceTargets
+
+    values = np.full((*batch.time_mask.shape, 18), nearness, dtype=np.float32)
+    return ClearanceTargets(values, batch.time_mask.copy())
+
+
+def test_clearance_loss_ignores_unlabelled_frames() -> None:
+    import jax.numpy as jnp
+
+    from fly_brain.models.connectome_clips import _loss  # pyright: ignore[reportPrivateUsage]
+
+    brain = compiled_brain()
+    batch = clips()
+    targets = _clearance_targets(batch)
+    model = ConnectomeClipModel(brain, 2, clearance_head=_clearance_head(1.0))
+    zero = ConnectomeClipModel(brain, 2, clearance_head=_clearance_head(0.0))
+    plain = ConnectomeClipModel(brain, 2)
+    parameters = model.initialize(0)
+    args = tuple(
+        jnp.asarray(x) for x in (batch.features, batch.time_mask, batch.presence, batch.direction)
+    )
+
+    def loss(m: ConnectomeClipModel, values: np.ndarray, mask: np.ndarray) -> float:
+        return float(
+            _loss(
+                parameters,
+                *args,
+                model=m,
+                truncation_steps=4,
+                clearance=jnp.asarray(values),
+                clearance_mask=jnp.asarray(mask),
+            )
+        )
+
+    base = float(_loss(plain.initialize(0), *args, model=plain, truncation_steps=4))
+    assert loss(zero, targets.nearness, targets.mask) == pytest.approx(base, rel=1e-6)
+    assert loss(model, targets.nearness, targets.mask) > base
+    unlabelled = targets.mask.copy()
+    unlabelled[:, -1] = False
+    changed = targets.nearness.copy()
+    changed[:, -1] = 1.0
+    assert loss(model, changed, unlabelled) == pytest.approx(
+        loss(model, targets.nearness, unlabelled), rel=1e-6
+    )
+
+
+def test_clearance_head_learns_a_linear_signal() -> None:
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, 2, clearance_head=_clearance_head(1.0))
+    batch = clips()
+    targets = _clearance_targets(batch, nearness=0.7)
+    config = ConnectomeClipTrainingConfig(
+        steps=200, batch_size=4, learning_rate=0.05, weight_decay=0.0, truncation_steps=4, seed=0
+    )
+
+    result = train_connectome_clips(model, batch, config, clearance=targets)
+    predicted = model.predict_clearance(result.parameters, batch.features, batch.time_mask)
+
+    mask = batch.time_mask
+    assert predicted.shape == (*mask.shape, 18)
+    assert float(np.mean((predicted[mask] - 0.7) ** 2)) < 0.01
+
+
+def test_old_checkpoint_loads_without_clearance_parameters() -> None:
+    from fly_brain.connectome import BrainParameters
+
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, 2, clearance_head=_clearance_head(1.0))
+    old = brain.initialize_parameters(0)
+    assert old.clearance_weights.shape == (0, 0)
+
+    fresh = model.with_clearance_parameters(old, 0)
+
+    assert isinstance(fresh, BrainParameters)
+    assert fresh.clearance_weights.shape == (2, 18)
+    assert fresh.clearance_bias.shape == (18,)
+
+
+def test_config_rejects_weight_without_components() -> None:
+    selected = ("photoreceptors", "lamina_relays", "medulla_relays", "visual_projection")
+    with pytest.raises(ValueError, match="clearance"):
+        ConnectomeModelConfig(components=selected, clearance_weight=1.0)
+    with pytest.raises(ValueError, match="clearance"):
+        ConnectomeModelConfig(
+            components=selected,
+            clearance_components=("steering_outputs",),  # pyright: ignore[reportArgumentType]
+            clearance_weight=1.0,
+        )
+    config = ConnectomeModelConfig(
+        components=selected,
+        clearance_components=["visual_projection"],  # pyright: ignore[reportArgumentType]
+        clearance_weight=1.0,
+    )
+    assert config.clearance_components == ("visual_projection",)
+
+
+def test_clearance_metrics_report_block_errors_and_blocked_ahead_detection() -> None:
+    from fly_brain.models.connectome_clips import clearance_metrics
+
+    target = np.zeros((1, 2, 18), dtype=np.float32)
+    target[0, 0, 4] = 1.0  # wall touching ahead in frame 0, open in frame 1
+    predicted = target.copy()
+    predicted[0, 1, 4] = 0.5  # predicts a wall 3 blocks ahead where there is none
+    mask = np.array([[True, True]])
+
+    metrics = clearance_metrics(predicted, target, mask)
+
+    assert metrics["frames"] == 2
+    assert metrics["wall_ahead_mae_blocks"] == pytest.approx(1.5)
+    assert metrics["blocked_ahead_balanced_accuracy"] == pytest.approx(1.0)

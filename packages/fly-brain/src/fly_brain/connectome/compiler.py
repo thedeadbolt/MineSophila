@@ -109,6 +109,10 @@ class BrainParameters(NamedTuple):
     # commands, (action neurons, commands); empty without an action head.
     action_weights: jax.Array = jnp.zeros((0, 0), dtype=jnp.float32)
     action_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    # Clearance readout (ADR 0034): a linear map from the release of collision and descending
+    # neurons to ray nearness, (clearance neurons, rays); empty without a clearance readout.
+    clearance_weights: jax.Array = jnp.zeros((0, 0), dtype=jnp.float32)
+    clearance_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
 
 
 class BrainState(NamedTuple):

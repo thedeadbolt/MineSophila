@@ -102,6 +102,27 @@ class ActionTargets(NamedTuple):
     weights: NDArray[np.float32] | None = None
 
 
+CLEARANCE_OUTPUTS = 18  # 9 wall then 9 drop rays (ADR 0034)
+
+
+class ClearanceHead(NamedTuple):
+    """Clearance nearness read from the release of collision and descending neurons (ADR 0034).
+
+    An auxiliary target: predicting how near walls and drops are along nine rays shapes the
+    collision pathway to carry obstacles, as free-space targets do in camera-only driving.
+    """
+
+    indexes: NDArray[np.integer]
+    weight: float
+
+
+class ClearanceTargets(NamedTuple):
+    """Ray nearness (B, T, 18), 1 at a wall or drop and 0 at 6 blocks, and its mask (B, T)."""
+
+    nearness: NDArray[np.float32]
+    mask: NDArray[np.bool_]
+
+
 @dataclass(frozen=True)
 class ConnectomeClipModel:
     """Run a compiled brain over clips and read localisation from its readout neurons."""
@@ -119,8 +140,21 @@ class ConnectomeClipModel:
     # action weights after training. Descending release varies by only about 1e-4.
     action_mean: NDArray[np.float32] | None = None
     action_scale: NDArray[np.float32] | None = None
+    clearance_head: ClearanceHead | None = None
+    clearance_mean: NDArray[np.float32] | None = None
+    clearance_scale: NDArray[np.float32] | None = None
 
     def __post_init__(self) -> None:
+        if self.clearance_head is not None:
+            indexes = np.asarray(self.clearance_head.indexes)
+            if (
+                indexes.ndim != 1
+                or indexes.size == 0
+                or np.any((indexes < 0) | (indexes >= self.brain.neuron_ids.size))
+            ):
+                raise ValueError("clearance head indexes must name compiled neurons")
+            if not np.isfinite(self.clearance_head.weight) or self.clearance_head.weight < 0:
+                raise ValueError("clearance loss weight must be non-negative")
         if self.action_head is not None:
             head = self.action_head
             indexes = np.asarray(head.indexes)
@@ -154,7 +188,48 @@ class ConnectomeClipModel:
             object.__setattr__(self, "readout_scale", readonly(scale))
 
     def initialize(self, seed: int = 0) -> BrainParameters:
-        return self.with_action_parameters(self.brain.initialize_parameters(seed), seed)
+        parameters = self.with_action_parameters(self.brain.initialize_parameters(seed), seed)
+        return self.with_clearance_parameters(parameters, seed)
+
+    def with_clearance_parameters(
+        self,
+        parameters: BrainParameters,
+        seed: int = 0,
+        targets: ClearanceTargets | None = None,
+    ) -> BrainParameters:
+        """Add fresh clearance weights unless ``parameters`` already has matching ones; with
+        ``targets``, a fresh (all-zero) bias starts at the mean labelled nearness."""
+        head = self.clearance_head
+        if head is None:
+            return parameters
+        shape = (np.asarray(head.indexes).size, CLEARANCE_OUTPUTS)
+        if tuple(parameters.clearance_weights.shape) != shape:
+            key = jax.random.PRNGKey(seed + 104729)
+            weights = jax.random.normal(key, shape, dtype=jnp.float32) * 0.1 / np.sqrt(shape[0])
+            parameters = parameters._replace(
+                clearance_weights=weights,
+                clearance_bias=jnp.zeros(CLEARANCE_OUTPUTS, dtype=jnp.float32),
+            )
+        fresh = not np.any(np.asarray(parameters.clearance_bias))
+        if targets is not None and fresh and np.asarray(targets.mask).any():
+            labelled = np.asarray(targets.nearness)[np.asarray(targets.mask)]
+            bias = labelled.mean(axis=0).astype(np.float32)
+            parameters = parameters._replace(clearance_bias=jnp.asarray(bias))
+        return parameters
+
+    def predict_clearance(
+        self,
+        parameters: BrainParameters,
+        port_values: NDArray[np.float32],
+        time_mask: NDArray[np.bool_],
+    ) -> NDArray[np.float32]:
+        """Predicted ray nearness (B, T, 18)."""
+        if self.clearance_head is None:
+            raise ValueError("this model has no clearance head")
+        values, mask = self._check(port_values, time_mask)
+        apply = jax.jit(partial(_apply_all, model=self, truncation_steps=values.shape[1]))
+        outputs = apply(parameters, jnp.asarray(values), jnp.asarray(mask))
+        return np.asarray(jax.device_get(outputs["clearance"]), dtype=np.float32)
 
     def with_action_parameters(
         self, parameters: BrainParameters, seed: int = 0, targets: ActionTargets | None = None
@@ -184,7 +259,13 @@ class ConnectomeClipModel:
     def without_normalization(self) -> "ConnectomeClipModel":
         """The plain model to use with ``fold_readout_normalization``'s parameters."""
         return replace(
-            self, readout_mean=None, readout_scale=None, action_mean=None, action_scale=None
+            self,
+            readout_mean=None,
+            readout_scale=None,
+            action_mean=None,
+            action_scale=None,
+            clearance_mean=None,
+            clearance_scale=None,
         )
 
     def predict_actions(
@@ -308,28 +389,38 @@ class ConnectomeClipModel:
         activity = np.asarray(
             jax.device_get(collect(parameters, jnp.asarray(values), jnp.asarray(mask)))
         )[mask].astype(np.float64)
-        action_mean = action_scale = None
-        if self.action_head is not None:
+        action_mean = action_scale = clearance_mean = clearance_scale = None
+        if self.action_head is not None or self.clearance_head is not None:
             apply = jax.jit(
                 partial(
-                    _apply_outputs,
+                    _apply_all,
                     model=plain,
                     truncation_steps=values.shape[1],
                     raw_actions=True,
                 )
             )
-            _, _, release = apply(
-                plain.with_action_parameters(parameters), jnp.asarray(values), jnp.asarray(mask)
+            outputs = apply(
+                plain.with_clearance_parameters(plain.with_action_parameters(parameters)),
+                jnp.asarray(values),
+                jnp.asarray(mask),
             )
-            release = np.asarray(jax.device_get(release))[mask].astype(np.float64)
-            action_mean = release.mean(axis=0).astype(np.float32)
-            action_scale = readout_scale(release.std(axis=0))
+            if self.action_head is not None:
+                release = np.asarray(jax.device_get(outputs["actions"]))[mask].astype(np.float64)
+                action_mean = release.mean(axis=0).astype(np.float32)
+                action_scale = readout_scale(release.std(axis=0))
+            if self.clearance_head is not None:
+                release = np.asarray(jax.device_get(outputs["clearance"]))[mask]
+                release = release.astype(np.float64)
+                clearance_mean = release.mean(axis=0).astype(np.float32)
+                clearance_scale = readout_scale(release.std(axis=0))
         return replace(
             self,
             readout_mean=activity.mean(axis=0).astype(np.float32),
             readout_scale=readout_scale(activity.std(axis=0)),
             action_mean=action_mean,
             action_scale=action_scale,
+            clearance_mean=clearance_mean,
+            clearance_scale=clearance_scale,
         )
 
     def fold_readout_normalization(self, parameters: BrainParameters) -> BrainParameters:
@@ -356,6 +447,7 @@ def train_connectome_clips(
     progress: Callable[[int, float], None] | None = None,
     progress_interval: int = 50,
     actions: ActionTargets | None = None,
+    clearance: ClearanceTargets | None = None,
 ) -> ConnectomeClipTrainingResult:
     """Train with truncated backpropagation through time on randomly drawn clips.
 
@@ -372,7 +464,13 @@ def train_connectome_clips(
         ):
             raise ValueError("action targets must match the clip batch (B, T)")
     parameters = initial if initial is not None else model.initialize(config.seed)
+    if clearance is not None:
+        if model.clearance_head is None:
+            raise ValueError("clearance targets need a model with a clearance head")
+        if clearance.mask.shape != batch.time_mask.shape:
+            raise ValueError("clearance targets must match the clip batch (B, T)")
     parameters = model.with_action_parameters(parameters, config.seed, actions)
+    parameters = model.with_clearance_parameters(parameters, config.seed, clearance)
     first_moment = jax.tree.map(jnp.zeros_like, parameters)
     second_moment = jax.tree.map(jnp.zeros_like, parameters)
     rng = np.random.default_rng(config.seed)
@@ -403,6 +501,9 @@ def train_connectome_clips(
                 ),
             }
         )
+        if clearance is not None:
+            extra["clearance"] = jnp.asarray(clearance.nearness[rows, :width])
+            extra["clearance_mask"] = jnp.asarray(clearance.mask[rows, :width])
         loss, gradients = loss_and_grad(
             parameters,
             jnp.asarray(batch.features[rows, :width]),
@@ -435,6 +536,40 @@ def train_connectome_clips(
         if progress is not None and (step % progress_interval == 0 or step == config.steps):
             progress(step, float(np.mean(losses[-progress_interval:])))
     return ConnectomeClipTrainingResult(parameters, tuple(losses))
+
+
+CLEARANCE_MAX_BLOCKS = 6.0
+BLOCKED_AHEAD_BLOCKS = 1.5
+_AHEAD_RAY = 4
+
+
+def clearance_metrics(
+    predicted: NDArray[np.float32], target: NDArray[np.float32], mask: NDArray[np.bool_]
+) -> dict[str, object]:
+    """Clearance readout scores in blocks over masked frames: mean absolute error of the wall
+    and drop rays, of the wall straight ahead, and how well "a wall within 1.5 blocks ahead"
+    is detected (balanced accuracy; None when a class is absent)."""
+    chosen = np.asarray(mask, dtype=np.bool_)
+    frames = int(chosen.sum())
+    if frames == 0:
+        return {"frames": 0}
+    p = np.asarray(predicted, dtype=np.float64)[chosen] * CLEARANCE_MAX_BLOCKS
+    t = np.asarray(target, dtype=np.float64)[chosen] * CLEARANCE_MAX_BLOCKS
+    error = np.abs(p - t)
+    near = CLEARANCE_MAX_BLOCKS - BLOCKED_AHEAD_BLOCKS
+    truth = t[:, _AHEAD_RAY] > near
+    guess = p[:, _AHEAD_RAY] > near
+    balanced: float | None = None
+    if truth.any() and (~truth).any():
+        balanced = float(0.5 * (guess[truth].mean() + (~guess[~truth]).mean()))
+    return {
+        "frames": frames,
+        "wall_mae_blocks": float(error[:, :9].mean()),
+        "drop_mae_blocks": float(error[:, 9:].mean()),
+        "wall_ahead_mae_blocks": float(error[:, _AHEAD_RAY].mean()),
+        "blocked_ahead_fraction": float(truth.mean()),
+        "blocked_ahead_balanced_accuracy": balanced,
+    }
 
 
 def self_motion_port_values(
@@ -470,6 +605,11 @@ def _effective_parameters(
         weights = parameters.action_weights / scale
         bias = parameters.action_bias - jnp.asarray(model.action_mean) @ weights
         parameters = parameters._replace(action_weights=weights, action_bias=bias)
+    if model.clearance_mean is not None and model.clearance_scale is not None:
+        scale = jnp.asarray(model.clearance_scale)[:, None]
+        weights = parameters.clearance_weights / scale
+        bias = parameters.clearance_bias - jnp.asarray(model.clearance_mean) @ weights
+        parameters = parameters._replace(clearance_weights=weights, clearance_bias=bias)
     return parameters
 
 
@@ -641,20 +781,32 @@ def _loss(
     actions: jax.Array | None = None,
     action_mask: jax.Array | None = None,
     action_weights: jax.Array | None = None,
+    clearance: jax.Array | None = None,
+    clearance_mask: jax.Array | None = None,
 ) -> jax.Array:
     auxiliary = model.goal_auxiliary
     head = model.action_head
+    clear = model.clearance_head
     use_goal = auxiliary is not None and auxiliary.weight != 0.0
     use_actions = head is not None and head.weight != 0.0 and actions is not None
-    if not use_goal and not use_actions:
+    use_clearance = clear is not None and clear.weight != 0.0 and clearance is not None
+    if not use_goal and not use_actions and not use_clearance:
         raw = _apply_truncated(
             parameters, values, mask, model=model, truncation_steps=truncation_steps
         )
         return temporal_localisation_loss(raw, mask, presence, direction)
-    raw, vectors, predicted = _apply_outputs(
-        parameters, values, mask, model=model, truncation_steps=truncation_steps
-    )
+    outputs = _apply_all(parameters, values, mask, model=model, truncation_steps=truncation_steps)
+    raw, vectors, predicted = outputs["readout"], outputs.get("vectors"), outputs.get("actions")
     total = temporal_localisation_loss(raw, mask, presence, direction)
+    if use_clearance:
+        assert clear is not None
+        assert clearance is not None
+        labelled = mask & (jnp.ones_like(mask) if clearance_mask is None else clearance_mask)
+        weight = labelled.astype(jnp.float32)[..., None]
+        squared = jnp.square(outputs["clearance"] - clearance) * weight
+        total = total + clear.weight * squared.sum() / jnp.maximum(
+            weight.sum() * CLEARANCE_OUTPUTS, 1.0
+        )
     if use_actions:
         assert head is not None
         assert actions is not None
@@ -742,6 +894,13 @@ def frame_outputs(
         outputs["actions"] = (
             neurons if raw_actions else neurons @ effective.action_weights + effective.action_bias
         )
+    if model.clearance_head is not None:
+        neurons = release[:, jnp.asarray(model.clearance_head.indexes)]
+        outputs["clearance"] = (
+            neurons
+            if raw_actions
+            else neurons @ effective.clearance_weights + effective.clearance_bias
+        )
     return next_state, outputs
 
 
@@ -757,6 +916,29 @@ def _apply_outputs(
     """Like ``_apply_truncated``, also returning the (B, T, 4) heading and goal vectors when
     the model has a goal auxiliary, and the (B, T, columns) scaled actions when it has an
     action head (or, with ``raw_actions``, the action neurons' release itself)."""
+    outputs = _apply_all(
+        parameters,
+        values,
+        mask,
+        model=model,
+        truncation_steps=truncation_steps,
+        raw_actions=raw_actions,
+    )
+    return outputs["readout"], outputs.get("vectors"), outputs.get("actions")
+
+
+def _apply_all(
+    parameters: BrainParameters,
+    values: jax.Array,
+    mask: jax.Array,
+    *,
+    model: ConnectomeClipModel,
+    truncation_steps: int,
+    raw_actions: bool = False,
+) -> dict[str, jax.Array]:
+    """Every per-frame output over clips: ``readout`` (after the readout weights) and, when
+    the model has them, ``vectors``, ``actions`` and ``clearance`` (the heads' neurons' raw
+    release with ``raw_actions``)."""
     effective = _effective_parameters(parameters, model)
 
     def frame(current: BrainState, item: tuple[jax.Array, jax.Array]):
@@ -779,8 +961,7 @@ def _apply_outputs(
                 value = value @ effective.readout_weights + effective.readout_bias
             parts.setdefault(name, []).append(value)
         state = jax.tree.map(jax.lax.stop_gradient, state)
-    joined = {name: jnp.concatenate(value, axis=1) for name, value in parts.items()}
-    return joined["readout"], joined.get("vectors"), joined.get("actions")
+    return {name: jnp.concatenate(value, axis=1) for name, value in parts.items()}
 
 
 def _prediction(raw: NDArray[np.float32], mask: NDArray[np.bool_]) -> TemporalPrediction:

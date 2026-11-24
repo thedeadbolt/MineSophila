@@ -98,8 +98,20 @@ class ConnectomeModelConfig:
     # count this much (None: 1), and the stand-still run ending a clip can be dropped.
     action_still_weight: float | None = None
     action_mask_final_linger: bool = False
+    # Clearance readout (ADR 0034): ray nearness read from these components' release, as an
+    # auxiliary target weighted by clearance_weight. Empty: no clearance readout.
+    clearance_components: tuple[str, ...] = ()
+    clearance_weight: float = 0.0
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "clearance_components", tuple(self.clearance_components))
+        for component in self.clearance_components:
+            if component not in self.components:
+                raise ValueError(f"clearance component {component!r}: not a selected component")
+        if not np.isfinite(self.clearance_weight) or self.clearance_weight < 0:
+            raise ValueError("clearance_weight must be non-negative")
+        if self.clearance_weight > 0 and not self.clearance_components:
+            raise ValueError("a clearance_weight needs clearance_components")
         object.__setattr__(self, "action_components", tuple(self.action_components))
         object.__setattr__(self, "action_cell_types", tuple(self.action_cell_types))
         if self.action_cell_types and not self.action_components:
