@@ -1,6 +1,7 @@
 # pyright: reportUnknownMemberType=false
 from collections.abc import Callable
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -507,7 +508,7 @@ def test_silenced_neurons_release_nothing_to_synapses_readout_or_actions() -> No
     relay = np.array([2])  # neuron 3, the only route from receptors to the ring and output
     knocked = ConnectomeClipModel(brain.with_silenced(relay), 2, action_head=head)
 
-    activity = np.asarray(brain.with_silenced(relay).release(np.ones((1, 5), np.float32)))
+    activity = np.asarray(brain.with_silenced(relay).release(jnp.ones((1, 5), jnp.float32)))
     assert activity[0, 2] == 0.0
     assert activity[0, 3] != 0.0
     driven = intact.run(parameters, batch.features, batch.time_mask)
@@ -518,19 +519,6 @@ def test_silenced_neurons_release_nothing_to_synapses_readout_or_actions() -> No
     assert not np.allclose(driven.direction, silent.direction)
     with pytest.raises(ValueError, match="silenced"):
         brain.with_silenced(np.array([99]))
-
-
-def test_knockout_groups_parse_named_cell_type_sets() -> None:
-    from fly_brain.cli import _knockout_groups  # pyright: ignore[reportPrivateUsage]
-
-    assert _knockout_groups(None)["PFL3"] == ("PFL3",)
-    assert _knockout_groups(["both=PFL3, DNa02", "fc2=FC2A"]) == {
-        "both": ("PFL3", "DNa02"),
-        "fc2": ("FC2A",),
-    }
-    for bad in ("PFL3", "=PFL3", "x="):
-        with pytest.raises(ValueError, match="knockout"):
-            _knockout_groups([bad])
 
 
 def test_knockout_groups_parse_named_cell_type_sets() -> None:
