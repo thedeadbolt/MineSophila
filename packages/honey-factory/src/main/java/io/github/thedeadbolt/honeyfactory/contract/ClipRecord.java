@@ -68,7 +68,9 @@ public record ClipRecord(
 		/** No way the body can walk leads from the start to the honey. */
 		UNREACHABLE,
 		/** A way existed and the body did not make progress along it: a teacher failure. */
-		TEACHER_FAILURE;
+		TEACHER_FAILURE,
+		/** A way existed and a student driver (ADR 0033) did not reach the honey along it. */
+		STUDENT_FAILURE;
 
 		public static MissReason fromJson(String name) {
 			return JsonEnum.parse(MissReason.class, name);
@@ -147,7 +149,11 @@ public record ClipRecord(
 		summary.add("ticks_by_mode", modes);
 		JsonObject drivers = new JsonObject();
 		for (Driver driver : Driver.values()) {
-			drivers.addProperty(driver.jsonName(), this.summary.ticksByDriver().getOrDefault(driver, 0));
+			int count = this.summary.ticksByDriver().getOrDefault(driver, 0);
+			// The student count is optional in the contract (ADR 0033): written only when used.
+			if (driver != Driver.STUDENT || count > 0) {
+				drivers.addProperty(driver.jsonName(), count);
+			}
 		}
 
 		summary.add("ticks_by_driver", drivers);
@@ -291,7 +297,7 @@ public record ClipRecord(
 		Map<Driver, Integer> ticksByDriver = new EnumMap<>(Driver.class);
 		int driven = 0;
 		for (Driver driver : Driver.values()) {
-			int count = drivers.integer32(driver.jsonName(), 0, ticks);
+			int count = driver == Driver.STUDENT && !drivers.has(driver.jsonName()) ? 0 : drivers.integer32(driver.jsonName(), 0, ticks);
 			ticksByDriver.put(driver, count);
 			driven += count;
 		}

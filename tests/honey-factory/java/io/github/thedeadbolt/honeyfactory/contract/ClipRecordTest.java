@@ -22,6 +22,23 @@ class ClipRecordTest {
 		assertEquals(7, clip.frameCount());
 	}
 
+	@Test
+	void studentDrivenClipsRoundTripAndOlderRecordsCountNoStudentTicks() {
+		JsonObject json = Fixtures.json(Fixtures.contract().resolve("valid/clip-approach.json"));
+		assertEquals(0, ClipRecord.fromJson(json).summary().ticksByDriver().get(Driver.STUDENT));
+		JsonObject summary = json.getAsJsonObject("summary");
+		JsonObject drivers = summary.getAsJsonObject("ticks_by_driver");
+		drivers.addProperty("teacher", 0);
+		drivers.addProperty("student", 2);
+		summary.addProperty("miss_reason", "student_failure");
+
+		ClipRecord clip = ClipRecord.fromJson(json);
+
+		assertEquals(json, clip.toJson());
+		assertEquals(2, clip.summary().ticksByDriver().get(Driver.STUDENT));
+		assertEquals(ClipRecord.MissReason.STUDENT_FAILURE, clip.summary().missReason());
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = {"frame-reset", "frame-interpolated", "frame-tick", "frame-no-honey"})
 	void framesRoundTrip(String name) {

@@ -27,6 +27,9 @@ from honey_factory_tools import clips as videos
 from honey_factory_tools import ids
 from honey_factory_tools.schemas import Schemas
 
+# Who may drive a tick; the student is optional (ADR 0033).
+DRIVERS = ("teacher", "teacher_drift", "script", "student")
+
 type Record = dict[str, Any]
 
 MANIFEST = "dataset.json"
@@ -213,9 +216,9 @@ def frame_errors(
             label + f"summary.guarded_ticks is {summary['guarded_ticks']} but {guarded} ticks "
             "were guarded"
         )
-    if dict(summary["ticks_by_driver"]) != {
-        driver: drivers[driver] for driver in ("teacher", "teacher_drift", "script")
-    }:
+    # ADR 0033: the student count is optional in the summary and absent when no student drove.
+    recorded = {"student": 0} | dict(summary["ticks_by_driver"])
+    if recorded != {driver: drivers[driver] for driver in DRIVERS}:
         errors.append(
             label + f"summary.ticks_by_driver differs from the ticks' drivers {dict(drivers)}"
         )

@@ -8,7 +8,9 @@ package io.github.thedeadbolt.honeyfactory.contract;
 public enum Driver implements JsonEnum {
 	TEACHER,
 	TEACHER_DRIFT,
-	SCRIPT;
+	SCRIPT,
+	/** An external program drove the tick (ADR 0033); the teacher's command is still recorded. */
+	STUDENT;
 
 	public static Driver fromJson(String name) {
 		return JsonEnum.parse(Driver.class, name);

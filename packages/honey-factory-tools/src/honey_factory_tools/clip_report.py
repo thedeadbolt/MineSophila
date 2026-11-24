@@ -170,7 +170,9 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
         "statuses": dict(statuses),
         "ticks_by_mode": {mode: modes[mode] for mode in ("track", "reacquire", "search")},
         "ticks_by_driver": {
-            driver: drivers[driver] for driver in ("teacher", "teacher_drift", "script")
+            driver: drivers[driver]
+            for driver in ("teacher", "teacher_drift", "script", "student")
+            if driver != "student" or drivers[driver]
         },
         "seconds": seconds,
         "seconds_per_clip": seconds / len(clips) if clips and seconds else None,

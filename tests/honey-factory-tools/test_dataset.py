@@ -270,3 +270,34 @@ def test_quick_validation_skips_pixels_but_not_records(schemas: Schemas, clip_co
     _write_lines(clip_copy / "clips.jsonl", lines)
     errors = dataset.validate(clip_copy, schemas, quick=True).errors
     assert any("drift_ticks" in error for error in errors), errors
+
+
+def test_student_driven_clips_validate(schemas: Schemas, clip_copy: Path) -> None:
+    """ADR 0033: an external student may drive the teacher's ticks; the teacher still labels."""
+    clips = _lines(clip_copy / "clips.jsonl")
+    clip = clips[0]
+    summary = clip["summary"]
+    summary["ticks_by_driver"] = {"teacher": 0, "teacher_drift": 0, "script": 0, "student": 4}
+    summary["miss_reason"] = "student_failure"
+    frames_path = clip_copy / clip["files"]["frames"]["path"]
+    frames = _lines(frames_path)
+    for frame in frames:
+        if frame.get("tick_labels") and frame["tick_labels"]["driver"] == "teacher":
+            frame["tick_labels"]["driver"] = "student"
+    _write_lines(frames_path, frames)
+    _rehash(clip["files"]["frames"], frames_path)
+    _write_lines(clip_copy / "clips.jsonl", clips)
+    manifest = json.loads((clip_copy / "dataset.json").read_text())
+    _rehash(manifest["integrity"]["indexes"]["clips"], clip_copy / "clips.jsonl")
+    (clip_copy / "dataset.json").write_text(json.dumps(manifest))
+
+    report = dataset.validate(clip_copy, schemas)
+
+    assert report.errors == []
+
+
+def _rehash(entry: dict[str, Any], path: Path) -> None:
+    """Record ``path``'s new size and SHA-256 after a test edited it."""
+    data = path.read_bytes()
+    entry["bytes"] = len(data)
+    entry["sha256"] = hashlib.sha256(data).hexdigest()
