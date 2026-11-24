@@ -222,3 +222,20 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - silencing FC2 lowers it to 71% and 59%;
   - silencing PFL3 alone or DNa02 has little effect.
   - So steering runs through the compass and the PFL comparison, as in the fly.
+
+## 2026-11-24: fb-threshold is the Slice 9 model, and Slice 9 closes on level 3
+
+- **Decision:**
+  - the live model is `fb-threshold`: threshold neurons in the fan-shaped-body goal circuit and
+    the steering outputs, with learned thresholds (`runs/actions-v2-fb-threshold/`);
+  - levels 1 and 2 are trained with it.
+- **Evidence:**
+  - best connectome bearing (51.9° hidden, 38.4° visible);
+  - hidden-frame turn direction 69%, equal to the vision-only GRU, against 61% for graded;
+  - knockouts: silencing EPG or PFL drops hidden turning to chance (51%).
+  - Details: `fly-brain-slice9-actions-results.md`.
+- **Rejected:**
+  - graded (worse on hidden frames);
+  - threshold steering outputs alone (worse bearing);
+  - spiking (tonic firing at the −0.1 threshold);
+  - the visual-projection shortcut (64% visible).

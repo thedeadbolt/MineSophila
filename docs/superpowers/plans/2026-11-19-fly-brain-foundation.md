@@ -847,6 +847,26 @@ lowest-scoring segments. Compare against unweighted imitation. Localisation targ
 truth and do not depend on the teacher, so this matters only for the action head. The same score
 becomes the reward for Slice 10 fine-tuning.
 
+#### Slice 9 status, 2026-11-24: exit met on level 3
+
+- **Memory:**
+  - fitted compass integrator (ADR 0028);
+  - fan-shaped-body goal circuit (ADRs 0030–0032);
+  - the goal store is a documented negative result.
+- **Action imitation:** an action head on steering-output release, trained with localisation.
+  The best model is `fb-threshold` (threshold neurons in the goal circuit and steering outputs):
+  - turn direction right 73% (visible) and 69% (hidden), against 80% and 69% for the
+    vision-only GRU;
+  - bearing 51.9° hidden and 38.4° visible.
+- **Ablations:**
+  - evaluation-time knockouts show steering runs through EPG and PFL; silencing either drops
+    hidden turning to chance;
+  - also a visual-projection shortcut, and graded, threshold and spiking neurons.
+- **Evidence:**
+  - `docs/science/fly-brain-slice9-actions-results.md`;
+  - the decision log, 2026-11-24.
+- Levels 1 and 2 are running and will be added to the results doc.
+
 ### Slice 10 — Close the live loop
 
 **Goal:** Drive Honey Factory through the existing lock-step protocol.
