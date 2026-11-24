@@ -223,15 +223,8 @@ class CachedClipDataset:
     ) -> ActionTemporalBatch:
         """Batch clips with teacher-labelled action targets: visible frames only, or also
         frames where the honey is hidden (the teacher still acts on its true position)."""
-        candidates = [index for index, value in enumerate(self.splits) if value == split]
         labelled = self._action_mask(include_hidden)
-        selected = [
-            index
-            for index in candidates
-            if np.any(labelled[self.offsets[index] : self.offsets[index + 1]])
-        ]
-        if not selected:
-            raise ValueError(f"cached clip dataset has no supervised {split!r} actions")
+        selected = self._action_rows(split, include_hidden)
         lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
         maximum = max(lengths)
         feature_indexes = (
@@ -260,6 +253,27 @@ class CachedClipDataset:
             action_mask[row, :length] = labelled[start:stop]
             actions[row, :length] = self.teacher_actions[start:stop]
         return ActionTemporalBatch(features, sequence_mask, action_mask, actions)
+
+    def _action_rows(self, split: str, include_hidden: bool) -> list[int]:
+        labelled = self._action_mask(include_hidden)
+        selected = [
+            index
+            for index, value in enumerate(self.splits)
+            if value == split and np.any(labelled[self.offsets[index] : self.offsets[index + 1]])
+        ]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no supervised {split!r} actions")
+        return selected
+
+    def action_visible(self, split: str, *, include_hidden: bool = False) -> NDArray[np.bool_]:
+        """Honey visibility (B, T), row-aligned with ``action_batch(split, include_hidden=...)``."""
+        selected = self._action_rows(split, include_hidden)
+        lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
+        visible = np.zeros((len(selected), max(lengths)), dtype=np.bool_)
+        for row, (clip_index, length) in enumerate(zip(selected, lengths, strict=True)):
+            start = self.offsets[clip_index]
+            visible[row, :length] = self.visible[start : start + length]
+        return visible
 
     def _action_mask(self, include_hidden: bool) -> NDArray[np.bool_]:
         mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)

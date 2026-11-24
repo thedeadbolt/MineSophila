@@ -73,6 +73,7 @@ def test_clip_cache_action_batch_can_supervise_hidden_frames() -> None:
     batch = cached.action_batch("test", include_hidden=True)
 
     assert batch.action_mask.tolist() == [[True, True, False]]
+    assert cached.action_visible("test", include_hidden=True).tolist() == [[False, True, True]]
 
 
 def test_clip_cache_action_targets_align_with_the_clip_batch() -> None:

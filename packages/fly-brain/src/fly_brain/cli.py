@@ -1175,11 +1175,14 @@ def _load_recurrent_config(
 
 def _train_recurrent_actions(args: argparse.Namespace) -> int:
     started = time.perf_counter()
-    include_context, hidden_width, action_scales, training_config = _load_action_config(args.config)
+    include_context, hidden_width, action_scales, training_config, include_hidden = (
+        _load_action_config(args.config)
+    )
     dataset = CachedClipDataset.load(args.cache)
-    train = dataset.action_batch("train", include_context=include_context)
-    validation = dataset.action_batch("validation", include_context=include_context)
-    test = dataset.action_batch("test", include_context=include_context)
+    train, validation, test = (
+        dataset.action_batch(split, include_context=include_context, include_hidden=include_hidden)
+        for split in ("train", "validation", "test")
+    )
     model = RecurrentActionModel(train.input_width, action_scales, hidden_width)
     result = train_recurrent_actions(model, train, training_config)
     validation_prediction, _ = model.run(
@@ -1207,6 +1210,7 @@ def _train_recurrent_actions(args: argparse.Namespace) -> int:
         },
         "validation": _evaluate_actions(validation_prediction, validation),
         "test": _evaluate_actions(test_prediction, test),
+        "test_actions": _recurrent_action_report(dataset, test, test_prediction, include_hidden),
         "runtime": {
             "backend": jax.default_backend(),
             "wall_seconds": time.perf_counter() - started,
@@ -1222,9 +1226,37 @@ def _train_recurrent_actions(args: argparse.Namespace) -> int:
     return 0
 
 
+_COMPARED_ACTION_COLUMNS = (0, 2, 3)
+
+
+def _recurrent_action_report(
+    dataset: CachedClipDataset,
+    test: ActionTemporalBatch,
+    prediction: ActionPrediction,
+    include_hidden: bool,
+) -> dict[str, object]:
+    """The same imitation scores as the connectome action head, for comparison."""
+    visible = dataset.action_visible("test", include_hidden=include_hidden)
+    predicted = prediction.values[..., list(_COMPARED_ACTION_COLUMNS)]
+    names = tuple(_ACTION_NAMES[column] for column in _COMPARED_ACTION_COLUMNS)
+    labelled = test.action_mask & test.sequence_mask
+
+    def score(mask: NDArray[np.bool_]) -> dict[str, object]:
+        return action_metrics(
+            predicted, test.actions, mask, columns=_COMPARED_ACTION_COLUMNS, names=names
+        )
+
+    return {
+        "trained_on_hidden_frames": include_hidden,
+        "all": score(labelled),
+        "visible": score(labelled & visible),
+        "hidden": score(labelled & ~visible),
+    }
+
+
 def _load_action_config(
     path: Path,
-) -> tuple[bool, int, tuple[float, ...], RecurrentTrainingConfig]:
+) -> tuple[bool, int, tuple[float, ...], RecurrentTrainingConfig, bool]:
     raw_values: Any = json.loads(path.read_text())
     if not isinstance(raw_values, dict):
         raise ValueError("recurrent action config must be a JSON object")
@@ -1240,12 +1272,13 @@ def _load_action_config(
         include_context = bool(model_config["include_context"])
         hidden_width = int(model_config["hidden_width"])
         action_scales = tuple(float(value) for value in model_config["action_scales"])
+        include_hidden = bool(model_config.get("include_hidden", False))
         training = RecurrentTrainingConfig(**cast(dict[str, Any], training_values))
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"invalid recurrent action setting: {error}") from error
     if hidden_width < 1 or len(action_scales) != 6:
         raise ValueError("action model requires positive hidden width and six action scales")
-    return include_context, hidden_width, action_scales, training
+    return include_context, hidden_width, action_scales, training, include_hidden
 
 
 def _evaluate_actions(
