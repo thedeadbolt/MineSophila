@@ -108,6 +108,7 @@ Walking follows Minecraft's own acceleration and friction.
 | `senses` | object | below |
 | `commands` | object | privileged only: `student`, `teacher`, `executed`, and `achieved` (`yaw_rate`, `pitch_rate`) |
 | `truth` | object | privileged only: below |
+| `teacher_label` | object | privileged only: the clip generator's teacher's decision for the next tick from this observation, whoever drives: `command` (a command object) and `mode` (`track`, `reacquire`, `search`, …). A program driving its own student gets expert labels for the states it reaches (DAgger) |
 
 **Blobs.** A student connection receives `[rgb]`. A privileged connection receives
 `[rgb, visible_mask, unoccluded_mask]`.

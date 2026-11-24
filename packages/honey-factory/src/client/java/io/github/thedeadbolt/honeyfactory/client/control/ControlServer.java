@@ -21,7 +21,10 @@ import io.github.thedeadbolt.honeyfactory.environment.EnvironmentSettings;
 import io.github.thedeadbolt.honeyfactory.scene.SceneBase;
 import io.github.thedeadbolt.honeyfactory.scene.ScenePreview;
 import io.github.thedeadbolt.honeyfactory.scene.SceneSpec;
+import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
 import io.github.thedeadbolt.honeyfactory.scene.ViewpointPlan;
+import io.github.thedeadbolt.honeyfactory.teacher.LiveTeacher;
+import io.github.thedeadbolt.honeyfactory.teacher.Teacher;
 import io.github.thedeadbolt.honeyfactory.world.WorldGuard;
 import java.io.IOException;
 import java.io.InputStream;
@@ -258,6 +261,8 @@ public final class ControlServer {
 		private boolean greeted;
 		/** The runtime's control session this connection started, or -1. */
 		private long controlled = -1;
+		/** On a privileged connection, the clip generator's teacher labelling this episode's states (DAgger). */
+		private @Nullable LiveTeacher teacher;
 	}
 
 	private Reply handle(Session session, ControlProtocol.Message request) {
@@ -270,11 +275,11 @@ public final class ControlServer {
 			return switch (type) {
 				case "hello" -> hello(session, JsonFields.of(request.header()));
 				case "reset" -> {
-					EnvironmentRuntime.ControlResult result = reset(JsonFields.of(request.header()));
+					EnvironmentRuntime.ControlResult result = reset(session, JsonFields.of(request.header()));
 					session.controlled = result.session();
-					yield observation(result);
+					yield observation(session, result);
 				}
-				case "step" -> observation(step(JsonFields.of(request.header())));
+				case "step" -> observation(session, step(JsonFields.of(request.header())));
 				case "close" -> {
 					JsonObject header = new JsonObject();
 					header.addProperty("type", "close");
@@ -331,7 +336,7 @@ public final class ControlServer {
 	}
 
 	/** Builds a platform recipe's scene as a dataset with this seed would, and starts controlling it. */
-	private EnvironmentRuntime.ControlResult reset(JsonFields request) {
+	private EnvironmentRuntime.ControlResult reset(Session session, JsonFields request) {
 		SceneSpec spec = SceneSpec.read(request.objectOrEmpty("scene"), DEFAULT_PRESET);
 		if (!(spec.base() instanceof SceneBase.Platform)) {
 			throw new EnvironmentException(EnvironmentException.Reason.UNSUPPORTED, "control scenes must use a platform base");
@@ -356,7 +361,14 @@ public final class ControlServer {
 		}
 
 		CameraPose first = start;
-		return onClient(() -> EnvironmentRuntime.get().controlReset(preview.arena(), preview.scene().plan(), first, projection, seed));
+		session.teacher = null;
+		EnvironmentRuntime.ControlResult result = onClient(() -> EnvironmentRuntime.get().controlReset(preview.arena(), preview.scene().plan(), first, projection, seed));
+		if (this.privileged) {
+			session.teacher = new LiveTeacher(SolidGrid.of(preview.scene().plan()), preview.arena().core(), preview.scene().plan().targetPosition(preview.arena()),
+				EnvironmentRuntime.get().settings().motor(), projection, ConfigResolver.EYE_HEIGHT_BLOCKS);
+		}
+
+		return result;
 	}
 
 	private EnvironmentRuntime.ControlResult step(JsonFields request) {
@@ -379,7 +391,7 @@ public final class ControlServer {
 		return request.has(name) && !request.raw().get(name).isJsonNull() ? ControlProtocol.command(request.object(name).raw()) : null;
 	}
 
-	private Reply observation(EnvironmentRuntime.ControlResult result) {
+	private Reply observation(Session session, EnvironmentRuntime.ControlResult result) {
 		ControlStep step = result.step();
 		CapturedImages images = result.capture().images();
 		JsonObject header = new JsonObject();
@@ -394,6 +406,15 @@ public final class ControlServer {
 
 		header.add("commands", step.commandsJson());
 		header.add("truth", step.truthJson());
+		LiveTeacher teacher = session.teacher;
+		if (teacher != null) {
+			Teacher.Decision decision = teacher.next(step.truth().pose(), step.senses(), step.truth().target().visiblePixels());
+			JsonObject label = new JsonObject();
+			label.add("command", decision.command().toJson());
+			label.addProperty("mode", decision.mode().jsonName());
+			header.add("teacher_label", label);
+		}
+
 		return new Reply(new ControlProtocol.Message(header, List.of(images.rgb(), images.visibleMask(), images.unoccludedMask())), false);
 	}
 
