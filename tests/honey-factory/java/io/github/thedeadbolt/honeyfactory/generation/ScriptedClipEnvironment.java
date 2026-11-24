@@ -181,7 +181,8 @@ public final class ScriptedClipEnvironment implements ClipEnvironment {
 		SampleRecord.Target target = SampleRecord.Target.of(box != null, box != null && this.projection.intersects(camera, box),
 			MaskStatistics.of(images.visibleMask(), images.width(), images.height()), images.unoccludedPixels(), box == null ? null : camera.distanceTo(box.center()));
 		BodySenses senses = BodySenses.of(this.pose, velocity, achieved, this.onGround, false, false, this.last);
-		TrueState truth = new TrueState(this.pose, velocity, this.layout, this.seed, this.serverTick, target, box != null && images.unoccludedTouchesEdge());
+		TrueState truth = new TrueState(this.pose, velocity, this.layout, this.seed, this.serverTick, target, box != null && images.unoccludedTouchesEdge(),
+			box == null ? null : box.center());
 		return new ControlStep(index, student, teacher, ControlStep.Executed.STUDENT, achieved, senses, truth);
 	}
 

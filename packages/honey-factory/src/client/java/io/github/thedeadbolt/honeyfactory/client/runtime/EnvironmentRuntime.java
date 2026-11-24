@@ -526,7 +526,8 @@ public final class EnvironmentRuntime {
 		SampleRecord.Target target = SampleRecord.Target.of(box != null, box != null && session.projection.intersects(camera, box),
 			MaskStatistics.of(images.visibleMask(), images.width(), images.height()), images.unoccludedPixels(), box == null ? null : camera.distanceTo(box.center()));
 		BodySenses senses = BodySenses.of(pose, velocity, achieved, player.onGround(), index > 0 && player.horizontalCollision, player.isInWater(), session.lastExecuted);
-		TrueState truth = new TrueState(pose, velocity, this.layoutSha256, session.seed, serverTick, target, box != null && images.unoccludedTouchesEdge());
+		TrueState truth = new TrueState(pose, velocity, this.layoutSha256, session.seed, serverTick, target, box != null && images.unoccludedTouchesEdge(),
+			box == null ? null : box.center());
 		ControlStep step = new ControlStep(index, student, teacher, executed, achieved, senses, truth);
 		session.lastExecuted = step.executedCommand();
 		return new Captured(step, observation.capture());

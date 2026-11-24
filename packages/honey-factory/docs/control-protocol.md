@@ -139,6 +139,7 @@ A student never receives masks, because a mask shows where the honey is.
 | `layout_sha256`, `seed`, `server_tick` | the scene and the time |
 | `target` | the dataset contract's target object (presence, pixel counts, status, box, centroid, distance) |
 | `target_touches_edge` | whether the target's mask reaches the frame edge |
+| `target_center` | the target block's centre, world blocks, or null without a target; the teacher's reach rule is the horizontal distance from `position` to it |
 
 ### `close`
 

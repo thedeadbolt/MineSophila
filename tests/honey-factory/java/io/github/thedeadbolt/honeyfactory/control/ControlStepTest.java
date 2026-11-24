@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.thedeadbolt.honeyfactory.contract.MaskStatistics;
 import io.github.thedeadbolt.honeyfactory.contract.SampleRecord;
 import io.github.thedeadbolt.honeyfactory.contract.TargetStatus;
 import io.github.thedeadbolt.honeyfactory.environment.CameraPose;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class ControlStepTest {
@@ -29,10 +31,14 @@ class ControlStepTest {
 	}
 
 	private static ControlStep step(SampleRecord.Target target, boolean touchesEdge) {
+		return step(target, touchesEdge, new double[] {12.5, 64.5, -1.5});
+	}
+
+	private static ControlStep step(SampleRecord.Target target, boolean touchesEdge, double @Nullable [] targetCenter) {
 		CameraPose pose = new CameraPose(10.5, 65.0, -3.25, 90.0F, 15.0F);
 		MotorCommand student = new MotorCommand(1.0, 0.0, 2.0, 0.0, false, 0);
 		BodySenses senses = BodySenses.of(pose, new double[] {0.1, 0.0, 0.0}, new MotorState(1.8, 0.0), true, false, false, MotorCommand.IDLE);
-		TrueState truth = new TrueState(pose, new double[] {0.1, 0.0, 0.0}, "ab".repeat(32), 11L, 120L, target, touchesEdge);
+		TrueState truth = new TrueState(pose, new double[] {0.1, 0.0, 0.0}, "ab".repeat(32), 11L, 120L, target, touchesEdge, targetCenter);
 		return new ControlStep(3, student, null, ControlStep.Executed.STUDENT, new MotorState(1.8, 0.0), senses, truth);
 	}
 
@@ -46,6 +52,16 @@ class ControlStepTest {
 		for (String key : List.of("forward_speed", "strafe_speed", "vertical_speed", "yaw_rate", "pitch_rate", "pitch", "down", "on_ground", "bumped", "in_water", "last_command")) {
 			assertTrue(senses.has(key), key + " is missing from the senses: " + senses);
 		}
+	}
+
+	@Test
+	void truthCarriesTheTargetCentreSoAProgramCanScoreReachingIt() {
+		JsonObject truth = step(target(6, 6), false).truthJson();
+		JsonArray centre = truth.getAsJsonArray("target_center");
+		assertEquals(12.5, centre.get(0).getAsDouble());
+		assertEquals(64.5, centre.get(1).getAsDouble());
+		assertEquals(-1.5, centre.get(2).getAsDouble());
+		assertTrue(step(target(6, 6), false, null).truthJson().get("target_center").isJsonNull());
 	}
 
 	@Test
