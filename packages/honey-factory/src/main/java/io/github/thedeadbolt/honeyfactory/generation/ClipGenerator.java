@@ -46,6 +46,7 @@ import io.github.thedeadbolt.honeyfactory.scene.SightGrid;
 import io.github.thedeadbolt.honeyfactory.scene.SightRule;
 import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
 import io.github.thedeadbolt.honeyfactory.scene.ViewpointCandidate;
+import io.github.thedeadbolt.honeyfactory.teacher.Clearance;
 import io.github.thedeadbolt.honeyfactory.teacher.HoneyMemory;
 import io.github.thedeadbolt.honeyfactory.teacher.Perception;
 import io.github.thedeadbolt.honeyfactory.teacher.RealizableTeacher;
@@ -759,7 +760,8 @@ public final class ClipGenerator implements Generator {
 		private FrameRecord.TickLabels labels(ControlStep step, @Nullable MotorCommand executed, Teacher.@Nullable Decision decision, boolean drifting, @Nullable Driver driver,
 			boolean guarded) {
 			return new FrameRecord.TickLabels(step.truth().serverTick(), step.truth().velocity(), step.senses(), executed, decision == null ? null : decision.command(),
-				decision == null ? null : decision.mode(), decision == null ? null : decision.belief(), drifting, driver, guarded, this.coverage);
+				decision == null ? null : decision.mode(), decision == null ? null : decision.belief(), drifting, driver, guarded, this.coverage,
+				Clearance.cast(this.scene.grid, ClipGenerator.this.arena.core(), step.truth().pose()));
 		}
 
 		private void record(int tick, int subFrame, ClipEnvironment.Frame captured, FrameRecord.@Nullable TickLabels labels) {

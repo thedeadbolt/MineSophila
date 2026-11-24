@@ -115,6 +115,10 @@ class StudentClipGeneratorTest {
 			for (String frameLine : Files.readAllLines(result.directory().resolve(clip.frames().path()), StandardCharsets.UTF_8)) {
 				FrameRecord frame = FrameRecord.fromJson(JsonFields.parseObject(frameLine));
 				FrameRecord.TickLabels labels = frame.tickLabels();
+				if (labels != null) {
+					assertNotNull(labels.clearance(), "every tick label carries the clearance rays (ADR 0034)");
+				}
+
 				if (labels != null && labels.driver() == Driver.STUDENT) {
 					assertNotNull(labels.teacher(), "the teacher labels a student tick");
 					if (!labels.guarded()) {

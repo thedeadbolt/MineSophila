@@ -69,6 +69,11 @@
         "pitch_rate": 0.0,
         "jump": false,
         "delay_ticks": 0
+      },
+      "touch": {
+        "left": false,
+        "front": true,
+        "right": false
       }
     },
     "executed": {
@@ -100,6 +105,41 @@
     "drifting": false,
     "driver": "teacher",
     "guarded": false,
-    "coverage": 0.31
+    "coverage": 0.31,
+    "clearance": {
+      "yaw_offsets_degrees": [
+        -80.0,
+        -60.0,
+        -40.0,
+        -20.0,
+        0.0,
+        20.0,
+        40.0,
+        60.0,
+        80.0
+      ],
+      "wall_blocks": [
+        6.0,
+        6.0,
+        3.5,
+        1.2,
+        0.4,
+        0.9,
+        6.0,
+        6.0,
+        6.0
+      ],
+      "drop_blocks": [
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        4.25,
+        2.0
+      ]
+    }
   }
 }

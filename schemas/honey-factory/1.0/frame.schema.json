@@ -44,7 +44,13 @@
             "on_ground": {"type": "boolean"},
             "bumped": {"type": "boolean"},
             "in_water": {"type": "boolean"},
-            "last_command": {"$ref": "clip.schema.json#/$defs/motorCommand"}
+            "last_command": {"$ref": "clip.schema.json#/$defs/motorCommand"},
+            "touch": {
+              "description": "Which antennae touch a wall (ADR 0034); absent in records made before touch existed.",
+              "type": "object",
+              "required": ["left", "front", "right"],
+              "properties": {"left": {"type": "boolean"}, "front": {"type": "boolean"}, "right": {"type": "boolean"}}
+            }
           }
         },
         "executed": {"oneOf": [{"type": "null"}, {"$ref": "clip.schema.json#/$defs/motorCommand"}]},
@@ -67,7 +73,17 @@
         "drifting": {"type": "boolean"},
         "driver": {"oneOf": [{"type": "null"}, {"$ref": "clip.schema.json#/$defs/driver"}]},
         "guarded": {"description": "Whether the edge guard stopped the executed command's walk short of a ledge; the teacher's command is unchanged.", "type": "boolean"},
-        "coverage": {"type": "number", "minimum": 0, "maximum": 1}
+        "coverage": {"type": "number", "minimum": 0, "maximum": 1},
+        "clearance": {
+          "description": "Privileged truth (ADR 0034): distances in blocks from the body's surface to the first wall and the first drop along nine rays off the body's yaw, at most 6; labels and scoring only.",
+          "type": "object",
+          "required": ["yaw_offsets_degrees", "wall_blocks", "drop_blocks"],
+          "properties": {
+            "yaw_offsets_degrees": {"const": [-80, -60, -40, -20, 0, 20, 40, 60, 80]},
+            "wall_blocks": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"type": "number", "minimum": 0, "maximum": 6}},
+            "drop_blocks": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"type": "number", "minimum": 0, "maximum": 6}}
+          }
+        }
       }
     }
   }

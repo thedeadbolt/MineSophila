@@ -69,6 +69,11 @@
         "pitch_rate": 0.0,
         "jump": false,
         "delay_ticks": 0
+      },
+      "touch": {
+        "left": false,
+        "front": false,
+        "right": false
       }
     },
     "executed": null,

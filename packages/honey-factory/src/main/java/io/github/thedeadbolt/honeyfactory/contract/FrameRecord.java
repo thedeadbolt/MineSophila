@@ -3,6 +3,7 @@ package io.github.thedeadbolt.honeyfactory.contract;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import io.github.thedeadbolt.honeyfactory.control.BodySenses;
+import io.github.thedeadbolt.honeyfactory.control.Touch;
 import io.github.thedeadbolt.honeyfactory.control.MotorCommand;
 import io.github.thedeadbolt.honeyfactory.environment.CameraPose;
 import java.util.Locale;
@@ -70,8 +71,14 @@ public record FrameRecord(
 		boolean drifting,
 		@Nullable Driver driver,
 		boolean guarded,
-		double coverage
+		double coverage,
+		@Nullable ClearanceRays clearance
 	) {
+		/** Tick labels without clearance rays, as recorded before ADR 0034. */
+		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
+			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage) {
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, null);
+		}
 	}
 
 	/** The partial tick of sub-frame {@code subFrame}; the reset frame's is 1. */
@@ -124,6 +131,10 @@ public record FrameRecord(
 			tick.add("driver", JsonWrite.nullable(labels.driver() == null ? null : labels.driver().jsonName()));
 			tick.addProperty("guarded", labels.guarded());
 			tick.addProperty("coverage", labels.coverage());
+			if (labels.clearance() != null) {
+				tick.add("clearance", labels.clearance().toJson());
+			}
+
 			json.add("tick_labels", tick);
 		}
 
@@ -223,7 +234,7 @@ public record FrameRecord(
 		}
 
 		return new TickLabels(labels.integer("server_tick", 0, Long.MAX_VALUE), labels.decimals("velocity", 3), senses(labels.object("senses")), executed, teacher, mode, belief,
-			drifting, driver, guarded, labels.decimal("coverage", 0.0, 1.0));
+			drifting, driver, guarded, labels.decimal("coverage", 0.0, 1.0), labels.has("clearance") ? ClearanceRays.fromJson(labels.object("clearance")) : null);
 	}
 
 	private static BodySenses senses(JsonFields senses) {
@@ -239,7 +250,8 @@ public record FrameRecord(
 			senses.bool("on_ground"),
 			senses.bool("bumped"),
 			senses.bool("in_water"),
-			ClipRecord.command(senses.object("last_command"))
+			ClipRecord.command(senses.object("last_command")),
+			senses.has("touch") ? Touch.fromJson(senses.object("touch")) : Touch.NONE
 		);
 	}
 

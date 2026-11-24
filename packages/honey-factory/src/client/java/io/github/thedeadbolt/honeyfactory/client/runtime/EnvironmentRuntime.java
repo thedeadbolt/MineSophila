@@ -1,5 +1,8 @@
 package io.github.thedeadbolt.honeyfactory.client.runtime;
 
+import io.github.thedeadbolt.honeyfactory.teacher.Clearance;
+import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
+import io.github.thedeadbolt.honeyfactory.scene.SightGrid;
 import io.github.thedeadbolt.honeyfactory.capture.CameraFrame;
 import io.github.thedeadbolt.honeyfactory.capture.CaptureProjection;
 import io.github.thedeadbolt.honeyfactory.capture.CapturedImages;
@@ -175,6 +178,8 @@ public final class EnvironmentRuntime {
 	private @Nullable ArenaLayout arena;
 	private @Nullable ScenePlan scene;
 	private @Nullable String layoutSha256;
+	private @Nullable SightGrid grid;
+	private @Nullable ScenePlan gridScene;
 	private @Nullable String sceneOperationId;
 	private int stepsInScene;
 	private @Nullable StepDriver stepDriver;
@@ -525,15 +530,33 @@ public final class EnvironmentRuntime {
 		CameraFrame camera = CameraFrame.of(pose, ConfigResolver.EYE_HEIGHT_BLOCKS);
 		SampleRecord.Target target = SampleRecord.Target.of(box != null, box != null && session.projection.intersects(camera, box),
 			MaskStatistics.of(images.visibleMask(), images.width(), images.height()), images.unoccludedPixels(), box == null ? null : camera.distanceTo(box.center()));
-		BodySenses senses = BodySenses.of(pose, velocity, achieved, player.onGround(), index > 0 && player.horizontalCollision, player.isInWater(), session.lastExecuted);
+		SightGrid grid = sightGrid();
+		BlockBox core = this.arena.core();
+		BodySenses senses = BodySenses.of(pose, velocity, achieved, player.onGround(), index > 0 && player.horizontalCollision, player.isInWater(), session.lastExecuted,
+			Clearance.touch(grid, core, pose));
 		TrueState truth = new TrueState(pose, velocity, this.layoutSha256, session.seed, serverTick, target, box != null && images.unoccludedTouchesEdge(),
-			box == null ? null : box.center());
+			box == null ? null : box.center(), Clearance.cast(grid, core, pose));
 		ControlStep step = new ControlStep(index, student, teacher, executed, achieved, senses, truth);
 		session.lastExecuted = step.executedCommand();
 		return new Captured(step, observation.capture());
 	}
 
 	private record Captured(ControlStep step, CaptureService.Capture capture) {
+	}
+
+	/** The current scene's blocks, built once per scene, for touch and clearance (ADR 0034). */
+	private SightGrid sightGrid() {
+		ScenePlan plan = this.scene;
+		if (plan == null) {
+			throw new IllegalStateException("no scene is loaded");
+		}
+
+		if (this.grid == null || this.gridScene != plan) {
+			this.grid = SolidGrid.of(plan);
+			this.gridScene = plan;
+		}
+
+		return this.grid;
 	}
 
 	/**
