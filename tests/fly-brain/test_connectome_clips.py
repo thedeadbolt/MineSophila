@@ -496,3 +496,51 @@ def test_fresh_action_bias_starts_at_the_mean_teacher_command() -> None:
     parameters = model.with_action_parameters(brain.initialize_parameters(0), 0, targets)
 
     np.testing.assert_allclose(np.asarray(parameters.action_bias), [1.0, 0.5], rtol=1e-6)
+
+
+def test_silenced_neurons_release_nothing_to_synapses_readout_or_actions() -> None:
+    brain = compiled_brain()
+    head = _action_head()
+    batch = clips()
+    intact = ConnectomeClipModel(brain, 2, action_head=head)
+    parameters = intact.initialize(0)
+    relay = np.array([2])  # neuron 3, the only route from receptors to the ring and output
+    knocked = ConnectomeClipModel(brain.with_silenced(relay), 2, action_head=head)
+
+    activity = np.asarray(brain.with_silenced(relay).release(np.ones((1, 5), np.float32)))
+    assert activity[0, 2] == 0.0
+    assert activity[0, 3] != 0.0
+    driven = intact.run(parameters, batch.features, batch.time_mask)
+    silent = knocked.run(parameters, batch.features, batch.time_mask)
+    baseline = knocked.run(parameters, np.zeros_like(batch.features), batch.time_mask)
+    # With the relay silenced, receptor input no longer reaches the readout.
+    np.testing.assert_allclose(silent.direction, baseline.direction, atol=1e-6)
+    assert not np.allclose(driven.direction, silent.direction)
+    with pytest.raises(ValueError, match="silenced"):
+        brain.with_silenced(np.array([99]))
+
+
+def test_knockout_groups_parse_named_cell_type_sets() -> None:
+    from fly_brain.cli import _knockout_groups  # pyright: ignore[reportPrivateUsage]
+
+    assert _knockout_groups(None)["PFL3"] == ("PFL3",)
+    assert _knockout_groups(["both=PFL3, DNa02", "fc2=FC2A"]) == {
+        "both": ("PFL3", "DNa02"),
+        "fc2": ("FC2A",),
+    }
+    for bad in ("PFL3", "=PFL3", "x="):
+        with pytest.raises(ValueError, match="knockout"):
+            _knockout_groups([bad])
+
+
+def test_knockout_groups_parse_named_cell_type_sets() -> None:
+    from fly_brain.cli import _knockout_groups  # pyright: ignore[reportPrivateUsage]
+
+    assert _knockout_groups(None)["PFL3"] == ("PFL3",)
+    assert _knockout_groups(["both=PFL3, DNa02", "fc2=FC2A"]) == {
+        "both": ("PFL3", "DNa02"),
+        "fc2": ("FC2A",),
+    }
+    for bad in ("PFL3", "=PFL3", "x="):
+        with pytest.raises(ValueError, match="knockout"):
+            _knockout_groups([bad])

@@ -1,7 +1,7 @@
 # pyright: reportUnknownMemberType=false
 """Compile an immutable structural network into sparse JAX execution arrays."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal, NamedTuple
 
 import jax
@@ -158,13 +158,35 @@ class CompiledBrain:
     plastic_rate_count: int = 0
     gate_source_indexes: NDArray[np.int32] | None = None
     plastic_sign: NDArray[np.float32] | None = None  # +1 excitatory, -1 inhibitory synapse
+    # Knockout (evaluation only): silenced neurons release nothing, so they reach no synapse,
+    # readout or action head.
+    silenced: NDArray[np.bool_] | None = None
+
+    def with_silenced(self, indexes: NDArray[np.integer]) -> "CompiledBrain":
+        """This brain with the neurons at ``indexes`` silenced (on top of any already silenced)."""
+        chosen = np.asarray(indexes, dtype=np.int64)
+        if chosen.ndim != 1 or np.any((chosen < 0) | (chosen >= self.neuron_ids.size)):
+            raise ValueError("silenced indexes must name compiled neurons")
+        mask = (
+            np.zeros(self.neuron_ids.size, dtype=np.bool_)
+            if self.silenced is None
+            else np.array(self.silenced, dtype=np.bool_)
+        )
+        mask[chosen] = True
+        return replace(self, silenced=mask)
 
     def release(self, activity: jax.Array, parameters: BrainParameters | None = None) -> jax.Array:
         """Presynaptic release per neuron: graded, or thresholded for gated cell types.
 
         With learned thresholds, pass ``parameters`` to use them; otherwise the initial values
-        apply.
+        apply. Silenced neurons release nothing.
         """
+        released = self._release(activity, parameters)
+        if self.silenced is None:
+            return released
+        return jnp.where(jnp.asarray(self.silenced)[None, :], 0.0, released)
+
+    def _release(self, activity: jax.Array, parameters: BrainParameters | None) -> jax.Array:
         graded = self.dynamics.release(activity)
         if self.release_gate is None or self.release_threshold is None:
             return graded

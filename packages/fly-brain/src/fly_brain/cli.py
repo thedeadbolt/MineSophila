@@ -287,6 +287,22 @@ def _parser() -> argparse.ArgumentParser:
     store.add_argument("--split", default="test")
     store.add_argument("--rotation-deg", type=float, default=90.0)
     store.add_argument("--report", required=True, type=Path)
+    knockout = commands.add_parser(
+        "knockout-actions",
+        help="silence chosen cell types in a trained model and score localisation and actions",
+    )
+    knockout.add_argument("cache", type=Path, help="port-value clip cache")
+    knockout.add_argument("--layout-cache", required=True, type=Path)
+    knockout.add_argument("--connectome-root", required=True, type=Path)
+    knockout.add_argument("--run-dir", required=True, type=Path, help="a trained run folder")
+    knockout.add_argument(
+        "--knockout",
+        action="append",
+        default=None,
+        metavar="NAME=TYPE[,TYPE...]",
+        help="cell types to silence together (repeatable); default: PFL3, PFL, FC2, EPG, DNa02",
+    )
+    knockout.add_argument("--report", type=Path, help="default: RUN_DIR/knockouts.json")
     trace = commands.add_parser(
         "trace-clip",
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
@@ -2455,6 +2471,103 @@ def _trace_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+_DEFAULT_KNOCKOUTS: dict[str, tuple[str, ...]] = {
+    "PFL3": ("PFL3",),
+    "PFL": ("PFL1", "PFL2", "PFL3"),
+    "FC2": GOAL_MEMORY_TYPES,
+    "EPG": ("EPG",),
+    "DNa02": ("DNa02",),
+}
+
+
+def _knockout_groups(values: list[str] | None) -> dict[str, tuple[str, ...]]:
+    if not values:
+        return dict(_DEFAULT_KNOCKOUTS)
+    groups: dict[str, tuple[str, ...]] = {}
+    for value in values:
+        name, separator, types = value.partition("=")
+        cell_types = tuple(item.strip() for item in types.split(",") if item.strip())
+        if not separator or not name.strip() or not cell_types:
+            raise ValueError(f"--knockout must look like NAME=TYPE[,TYPE...], got {value!r}")
+        groups[name.strip()] = cell_types
+    return groups
+
+
+def _knockout_actions(args: argparse.Namespace) -> int:
+    """Evaluation-time knockouts: silence cell types in a trained model, score the damage."""
+    config_path = args.run_dir / "config.json"
+    model_config, transitions, _ = _load_connectome_clip_config(config_path)
+    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    graph, _, components, _, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    brain = compiler.compile()
+    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
+    if model_config.action_components:
+        model = replace(model, action_head=_clip_action_head(brain, components, model_config))
+    checkpoint = args.run_dir / "checkpoint.npz"
+    values, _ = load_checkpoint(checkpoint)
+    parameters = BrainParameters(**cast(Any, values))
+    trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
+    threshold = float(trained["training"]["selected_presence_threshold"])
+    dataset = CachedClipDataset.load(args.cache)
+    test = _connectome_clip_batch(dataset, "test", model_config, graph)
+    visible = dataset.interval_mask("test", "visible") & test.time_mask
+    occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)
+    neurons = graph.neurons
+    types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
+
+    def score(candidate: ConnectomeClipModel) -> dict[str, object]:
+        prediction = candidate.run(parameters, test.features, test.time_mask)
+        return {
+            "test": _evaluate_temporal(prediction, test, threshold),
+            "test_visible": _evaluate_temporal(prediction, test, threshold, visible),
+            "test_occluded": _evaluate_temporal(prediction, test, threshold, occluded),
+            "test_actions": _clip_action_report(candidate, parameters, dataset, test, model_config),
+        }
+
+    results: dict[str, object] = {"intact": score(model)}
+    silenced: dict[str, object] = {}
+    for name, cell_types in _knockout_groups(args.knockout).items():
+        indexes = np.flatnonzero(np.isin(types, cell_types))
+        silenced[name] = {"cell_types": list(cell_types), "neurons": int(indexes.size)}
+        if indexes.size == 0:
+            print(f"{name}: no compiled neurons of {cell_types}; skipped", flush=True)
+            continue
+        print(f"{name}: silencing {indexes.size} neurons", flush=True)
+        results[name] = score(replace(model, brain=brain.with_silenced(indexes)))
+    report = {
+        "format": "fly-brain-knockout-report-v1",
+        "git_revision": _git_revision(),
+        "run_dir": str(args.run_dir),
+        "checkpoint_sha256": _file_sha256(checkpoint),
+        "presence_threshold": threshold,
+        "knockouts": silenced,
+        "results": results,
+    }
+    out = args.report or args.run_dir / "knockouts.json"
+    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(_knockout_summary(results), indent=2), flush=True)
+    return 0
+
+
+def _knockout_summary(results: dict[str, object]) -> dict[str, dict[str, float | None]]:
+    summary: dict[str, dict[str, float | None]] = {}
+    for name, raw in results.items():
+        result = cast(dict[str, Any], raw)
+        row: dict[str, float | None] = {
+            "occluded_deg": result["test_occluded"].get("mean_bearing_error_deg"),
+            "visible_deg": result["test_visible"].get("mean_bearing_error_deg"),
+        }
+        actions = cast(dict[str, Any] | None, result["test_actions"])
+        if actions is not None:
+            for part in ("visible", "hidden"):
+                row[f"{part}_turn_agreement"] = actions[part].get("turn_direction_agreement")
+                row[f"{part}_turn_mae"] = actions[part]["mean_absolute_error"]["turn_rate"]
+        summary[name] = row
+    return summary
+
+
 def _probe_goal_store(args: argparse.Namespace) -> int:
     """Levels 1-3 of 'is the goal stored?' on a trained goal-store checkpoint (ADR 0032)."""
     model_config, transitions, _ = _load_connectome_clip_config(args.config)
@@ -3488,6 +3601,8 @@ def main(argv: list[str] | None = None) -> int:
             return _fit_compass_integrator(args)
         if args.command == "trace-clip":
             return _trace_clip(args)
+        if args.command == "knockout-actions":
+            return _knockout_actions(args)
         if args.command == "list-runs":
             return _list_runs(args)
         if args.command == "probe-goal-store":
