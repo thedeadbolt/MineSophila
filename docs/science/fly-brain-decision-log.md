@@ -239,3 +239,19 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - threshold steering outputs alone (worse bearing);
   - spiking (tonic firing at the −0.1 threshold);
   - the visual-projection shortcut (64% visible).
+
+## 2026-11-24: Live evaluation as student-driven clip datasets (ADR 0033, Proposed)
+
+- **Decision:** live evaluations and DAgger data come from the dataset generator, with the fly
+  driving the teacher's ticks (`clips.student`, `fly-brain drive-student`), instead of a
+  separate recorder.
+- **Why:**
+  - the generator already writes complete, validated clips (clip types, starts, the teacher's
+    label every tick, reaching, miss reasons, full metadata), which the visualizer reads;
+  - a student dataset goes through `prepare-port-clips` like any other, for neural traces and
+    DAgger training data.
+- **First run:** `student-l1` (6 scenes × 2 clips) completed and validated. The fly reached the
+  honey in 6 of 7 approach clips, with one `student_failure` and 12 guarded ticks in one clip.
+- **Also:** `target.height_blocks` puts the honey on a support column at varied heights. The
+  teacher already reaches raised honey and looks up at it. Floor-only datasets are unchanged.
+  This gives pitch something to learn (#35).
