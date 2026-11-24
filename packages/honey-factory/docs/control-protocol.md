@@ -173,3 +173,27 @@ Either direction, no fields. The server replies `close` and ends the session.
 The server rejects a `hello` whose `version` differs from its own. A new version is
 introduced only for incompatible changes. New optional fields may appear in replies within
 a version, and clients must ignore fields they do not know.
+
+## Student link (ADR 0033)
+
+A clip dataset whose config sets `clips.student: true` is driven by an external student on
+every tick the teacher would drive. The teacher still decides and records its command on every
+tick, in the dataset.
+
+While such a run goes, the game listens on 127.0.0.1 and writes
+`honey-factory-student.json` (`port`, `token`, `kind: "student"`) to the game directory. The
+framing is the same as above.
+
+The program connects and sends `hello` (`version`, `token`), and the game replies `hello`.
+After that **the game speaks and the program answers each message once**:
+
+| Game sends | Fields | Program answers |
+|---|---|---|
+| `clip_start` | `dataset_id`, `scene_id`, `clip_id`, `clip_type`, `split`, `frames_per_tick`, `attempt` | `ok` |
+| `observation` | `clip_id`, `tick`, `frame_index` (index in the clip's frames), `width`, `height`, `senses`; blob: RGB of the frame that ended the previous tick | `command` with a `command` object |
+| `clip_end` | `clip_id`, `record` (the kept clip's record) | `ok` |
+
+- **Redrawn clips:** a clip started again (a redrawn attempt) replaces the earlier attempt.
+  Only kept clips get `clip_end`.
+- **Student inputs only:** the student never receives the truth, masks or the teacher's command.
+- **Waiting:** the run waits for every answer, and a closed link fails it.
