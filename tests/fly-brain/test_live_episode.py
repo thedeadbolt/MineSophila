@@ -1,0 +1,121 @@
+from collections.abc import Mapping
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from fly_brain.live import ActionMapper, AgentStep
+from fly_brain.live.episode import run_episode
+from honey_factory_tools.control import Command, ControlError, Observation
+
+MOTOR = {"max_turn_rate": 9.0, "max_pitch_rate": 6.0}
+SENSES = {"yaw_rate": 0.0}
+
+
+class FakeConnection:
+    """Distance to the honey falls by 1 block per step while the student walks forward."""
+
+    def __init__(self, distance: float, fail_at: int | None = None) -> None:
+        self.settings = {"motor": MOTOR}
+        self.distance = distance
+        self.fail_at = fail_at
+        self.commands: list[Command | None] = []
+        self.resets: list[dict[str, Any]] = []
+
+    def _observation(self, index: int) -> Observation:
+        truth = {"target": {"distance": self.distance}}
+        return Observation(index, 2, 1, dict(SENSES), bytes(6), truth=truth)
+
+    def reset(
+        self,
+        scene: Any,
+        seed: int,
+        capture: Any,
+        start: Any = None,
+        scene_index: int = 0,
+    ) -> Observation:
+        self.resets.append({"scene": scene, "seed": seed, "scene_index": scene_index})
+        return self._observation(0)
+
+    def step(
+        self,
+        student: Command | None = None,
+        teacher: Command | None = None,
+        executed: str = "student",
+    ) -> Observation:
+        self.commands.append(student)
+        if self.fail_at is not None and len(self.commands) == self.fail_at:
+            raise ControlError("OUT_OF_ARENA", "left the arena")
+        if student is not None and student.forward > 0:
+            self.distance -= 1.0
+        return self._observation(len(self.commands))
+
+
+class FakeEncoder:
+    def __init__(self) -> None:
+        self.frames: list[tuple[int, ...]] = []
+
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
+        self.frames.append(rgb.shape)
+        return np.zeros(1, dtype=np.float32)
+
+
+class FakeAgent:
+    def __init__(self, forward: float) -> None:
+        self.forward = forward
+        self.resets = 0
+
+    def reset(self) -> None:
+        self.resets += 1
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep:
+        return AgentStep(
+            0.9, np.array([1.0, 0, 0], np.float32), np.array([self.forward, 2.0, 0.0], np.float32)
+        )
+
+
+def episode(
+    connection: FakeConnection, agent: FakeAgent, encoder: FakeEncoder | None = None, **kw: Any
+):
+    return run_episode(
+        connection,
+        encoder or FakeEncoder(),
+        agent,
+        ActionMapper((0, 2, 3), MOTOR),
+        scene={"preset": "level1"},
+        seed=7,
+        scene_index=1,
+        capture={"mode": "PANORAMA_310", "width": 2, "height": 1},
+        **kw,
+    )
+
+
+def test_an_episode_reaches_the_honey_and_stops() -> None:
+    connection, agent, encoder = FakeConnection(4.0), FakeAgent(1.0), FakeEncoder()
+
+    result = episode(connection, agent, encoder, max_steps=20, reach_distance=1.5)
+
+    assert result.reached
+    assert result.reach_step == 3
+    assert result.steps == 3
+    assert result.failure is None
+    assert result.min_distance == 1.0
+    assert agent.resets == 1
+    assert connection.resets == [{"scene": {"preset": "level1"}, "seed": 7, "scene_index": 1}]
+    assert encoder.frames[0] == (1, 2, 3)  # rgb bytes decoded to (height, width, 3)
+    assert connection.commands[0] == Command(forward=1.0, turn_rate=2.0)
+
+
+def test_an_episode_times_out_or_records_a_failure() -> None:
+    timed_out = episode(FakeConnection(10.0), FakeAgent(0.0), max_steps=5)
+    failed = episode(FakeConnection(10.0, fail_at=2), FakeAgent(1.0), max_steps=5)
+
+    assert not timed_out.reached
+    assert timed_out.steps == 5
+    assert timed_out.failure is None
+    assert timed_out.final_distance == 10.0
+    assert failed.failure == "OUT_OF_ARENA"
+    assert failed.steps == 2
+    assert not failed.reached
+    assert len(timed_out.trace) == 5
+    assert set(timed_out.trace[0]) >= {"distance", "presence", "forward", "turn_rate"}

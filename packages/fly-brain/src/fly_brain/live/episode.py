@@ -1,0 +1,160 @@
+"""One closed-loop episode: frame -> encoder -> brain -> bounded command, every tick (Slice 10).
+
+The student sees only RGB and senses. ``truth``, present only on a privileged connection, is
+used to score the episode (distance to the honey, success) and never reaches the brain.
+"""
+
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Protocol, cast
+
+import numpy as np
+from numpy.typing import NDArray
+
+from fly_brain.live.actions import ActionMapper
+from fly_brain.live.agent import AgentStep
+from honey_factory_tools.control import Command, ControlError, Observation
+
+
+class Connection(Protocol):
+    def reset(
+        self, scene: Any, seed: int, capture: Any, start: Any = None, scene_index: int = 0
+    ) -> Observation: ...
+
+    def step(
+        self,
+        student: Command | None = None,
+        teacher: Command | None = None,
+        executed: str = "student",
+    ) -> Observation: ...
+
+
+class Encoder(Protocol):
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]: ...
+
+
+class Agent(Protocol):
+    def reset(self) -> None: ...
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep: ...
+
+
+@dataclass
+class EpisodeResult:
+    scene: Any
+    seed: int
+    scene_index: int
+    steps: int
+    reached: bool
+    reach_step: int | None
+    failure: str | None
+    min_distance: float | None
+    final_distance: float | None
+    trace: list[dict[str, float | None]] = field(default_factory=list[dict[str, float | None]])
+
+    def summary(self) -> dict[str, Any]:
+        encode = [row["encode_ms"] for row in self.trace if row["encode_ms"] is not None]
+        agent = [row["agent_ms"] for row in self.trace if row["agent_ms"] is not None]
+        return {
+            "scene": self.scene,
+            "seed": self.seed,
+            "scene_index": self.scene_index,
+            "steps": self.steps,
+            "reached": self.reached,
+            "reach_step": self.reach_step,
+            "failure": self.failure,
+            "min_distance": self.min_distance,
+            "final_distance": self.final_distance,
+            "encode_ms_median": float(np.median(encode)) if encode else None,
+            "agent_ms_median": float(np.median(agent)) if agent else None,
+        }
+
+
+def _distance(observation: Observation) -> float | None:
+    truth = observation.truth
+    if not isinstance(truth, dict):
+        return None
+    target = truth.get("target")
+    if not isinstance(target, dict):
+        return None
+    value = cast(dict[str, Any], target).get("distance")
+    return float(value) if isinstance(value, int | float) else None
+
+
+def _rgb(observation: Observation) -> NDArray[np.uint8]:
+    return np.frombuffer(observation.rgb, dtype=np.uint8).reshape(
+        observation.height, observation.width, 3
+    )
+
+
+def run_episode(
+    connection: Connection,
+    encoder: Encoder,
+    agent: Agent,
+    mapper: ActionMapper,
+    *,
+    scene: Any,
+    seed: int,
+    scene_index: int,
+    capture: Any,
+    max_steps: int = 200,
+    reach_distance: float = 1.5,
+) -> EpisodeResult:
+    """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
+    (the teacher's ``reach_distance_blocks``)."""
+    if max_steps < 1 or reach_distance <= 0:
+        raise ValueError("an episode needs positive max_steps and reach_distance")
+    agent.reset()
+    observation = connection.reset(scene, seed, capture, scene_index=scene_index)
+    distances: list[float] = []
+    trace: list[dict[str, float | None]] = []
+    reach_step: int | None = None
+    failure: str | None = None
+    steps = 0
+    distance = _distance(observation)
+    while True:
+        if distance is not None:
+            distances.append(distance)
+            if distance <= reach_distance:
+                reach_step = steps
+                break
+        if steps >= max_steps:
+            break
+        started = time.perf_counter()
+        values = encoder.encode(_rgb(observation), observation.senses)
+        encoded = time.perf_counter()
+        output = agent.step(values)
+        command = mapper.command(output.actions)
+        stepped = time.perf_counter()
+        trace.append(
+            {
+                "step": float(steps),
+                "distance": distance,
+                "presence": output.presence_probability,
+                "forward": command.forward,
+                "turn_rate": command.turn_rate,
+                "pitch_rate": command.pitch_rate,
+                "encode_ms": 1000 * (encoded - started),
+                "agent_ms": 1000 * (stepped - encoded),
+            }
+        )
+        steps += 1
+        try:
+            observation = connection.step(student=command)
+        except ControlError as error:
+            failure = error.code
+            break
+        distance = _distance(observation)
+    return EpisodeResult(
+        scene,
+        seed,
+        scene_index,
+        steps,
+        reach_step is not None,
+        reach_step,
+        failure,
+        min(distances) if distances else None,
+        distances[-1] if distances else None,
+        trace,
+    )
