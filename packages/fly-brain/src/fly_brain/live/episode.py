@@ -72,15 +72,18 @@ class EpisodeResult:
 
 
 def _distance(observation: Observation) -> float | None:
+    """Horizontal distance from the feet to the honey block's centre, the teacher's reach rule
+    (TrackBehaviour.reached); None without a privileged truth or a target."""
     truth = observation.truth
     if not isinstance(truth, dict):
         return None
-    target = truth.get("target")
-    if not isinstance(target, dict):
+    position = truth.get("position")
+    centre = truth.get("target_center")
+    if not isinstance(position, list) or not isinstance(centre, list):
         return None
-    # The dataset contract's target object (SampleRecord.targetJson) names it distance_blocks.
-    value = cast(dict[str, Any], target).get("distance_blocks")
-    return float(value) if isinstance(value, int | float) else None
+    feet = cast(list[float], position)
+    honey = cast(list[float], centre)
+    return float(np.hypot(honey[0] - feet[0], honey[2] - feet[2]))
 
 
 def _rgb(observation: Observation) -> NDArray[np.uint8]:

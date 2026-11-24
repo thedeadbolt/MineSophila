@@ -23,7 +23,13 @@ class FakeConnection:
         self.resets: list[dict[str, Any]] = []
 
     def _observation(self, index: int) -> Observation:
-        truth = {"target": {"target_present": True, "distance_blocks": self.distance}}
+        # Feet at the origin; the honey's centre lies `distance` blocks ahead and a block lower,
+        # so only the horizontal distance (the teacher's reach rule) matches `distance`.
+        truth = {
+            "position": [0.0, 65.0, 0.0],
+            "target": {"target_present": True, "distance_blocks": self.distance + 5.0},
+            "target_center": [self.distance, 64.5, 0.0],
+        }
         return Observation(index, 2, 1, dict(SENSES), bytes(6), truth=truth)
 
     def reset(
