@@ -218,7 +218,10 @@ def run_episode(
         values = encoder.encode(_rgb(observation), observation.senses)
         encoded = time.perf_counter()
         output = agent.step(values)
-        command = mapper.command(output.actions)
+        pitch = observation.senses.get("pitch")
+        command = mapper.command(
+            output.actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
+        )
         stepped = time.perf_counter()
         trace.append(
             {

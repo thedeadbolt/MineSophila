@@ -341,6 +341,11 @@ def _parser() -> argparse.ArgumentParser:
         "--port-cache", type=Path, help="training clips, for --control-policy mean-command"
     )
     live.add_argument(
+        "--pitch-limits",
+        default=None,
+        help="neck limit LOW,HIGH in degrees (positive down), e.g. 0,45; default: none",
+    )
+    live.add_argument(
         "--turn-before-deg",
         type=float,
         default=0.0,
@@ -2669,6 +2674,15 @@ def _scene_indexes(value: str) -> list[int]:
     return [int(item) for item in value.split(",") if item.strip()]
 
 
+def _pitch_limits(value: str | None) -> tuple[float, float] | None:
+    if value is None:
+        return None
+    low, separator, high = value.partition(",")
+    if not separator:
+        raise ValueError(f"--pitch-limits must be LOW,HIGH, got {value!r}")
+    return float(low), float(high)
+
+
 def _mean_or_none(values: list[float | None]) -> float | None:
     present = [value for value in values if value is not None]
     return float(np.mean(present)) if present else None
@@ -2723,7 +2737,11 @@ def _run_live(args: argparse.Namespace) -> int:
         connection = stack.enter_context(ControlClient.connect(connection_file))
         if not connection.privileged:
             print("student connection: episodes cannot be scored for success", flush=True)
-        mapper = ActionMapper(head.columns, cast(dict[str, float], connection.settings["motor"]))
+        mapper = ActionMapper(
+            head.columns,
+            cast(dict[str, float], connection.settings["motor"]),
+            pitch_limits=_pitch_limits(args.pitch_limits),
+        )
         for scene_index in _scene_indexes(args.scene_indexes):
             result = run_episode(
                 connection,
@@ -2750,6 +2768,7 @@ def _run_live(args: argparse.Namespace) -> int:
         "run_dir": str(args.run_dir),
         "policy": args.control_policy,
         "turn_before_deg": args.turn_before_deg,
+        "pitch_limits": _pitch_limits(args.pitch_limits),
         "turn_toward_fraction": _mean_or_none([r["turn_toward_fraction"] for r in results]),
         "scene": scene,
         "seed": args.seed,

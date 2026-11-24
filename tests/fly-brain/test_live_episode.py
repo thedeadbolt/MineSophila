@@ -9,7 +9,7 @@ from fly_brain.live.episode import run_episode
 from honey_factory_tools.control import Command, ControlError, Observation
 
 MOTOR = {"max_turn_rate": 9.0, "max_pitch_rate": 6.0}
-SENSES = {"yaw_rate": 0.0}
+SENSES = {"yaw_rate": 0.0, "pitch": 44.0}
 
 
 class FakeConnection:
@@ -181,3 +181,30 @@ def test_turn_signs_are_fixed_per_scene_and_use_both_directions() -> None:
 
     assert signs == [_turn_sign(778, index) for index in range(20)]
     assert set(signs) == {-1.0, 1.0}
+
+
+def test_episodes_pass_the_sensed_head_pitch_to_the_neck_limit() -> None:
+    connection = FakeConnection(10.0)
+    result = run_episode(
+        connection,
+        FakeEncoder(),
+        PitchingAgent(),
+        ActionMapper((0, 2, 3), MOTOR, pitch_limits=(0.0, 45.0)),
+        scene={"preset": "level1"},
+        seed=7,
+        scene_index=0,
+        capture={},
+        max_steps=1,
+    )
+
+    assert result.steps == 1
+    assert connection.commands[0] is not None
+    assert connection.commands[0].pitch_rate == 1.0  # sensed pitch 44: one degree left
+
+
+class PitchingAgent(FakeAgent):
+    def __init__(self) -> None:
+        super().__init__(0.0)
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep:
+        return AgentStep(0.5, np.zeros(3, np.float32), np.array([0.0, 0.0, 6.0], np.float32))
