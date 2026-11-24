@@ -73,6 +73,40 @@ public final class Clearance {
 		return new ClearanceRays(walls, drops);
 	}
 
+	/** How far beside the centre line a corridor's side lines run: just inside the body's half-width. */
+	static final double CORRIDOR_HALF_WIDTH = TrackBehaviour.BODY_RADIUS - 0.02;
+
+	/**
+	 * Free distance, in blocks from the body's surface, of a body-wide corridor {@code offsetDegrees}
+	 * off the body's yaw: the nearest wall or drop along the centre line and two lines just inside
+	 * the body's sides, so a direction counts as free only if the whole body passes (ADR 0034).
+	 */
+	public static double corridor(SightGrid grid, BlockBox core, CameraPose pose, double offsetDegrees) {
+		WalkGraph graph = WalkGraph.of(grid, core, SeenMap.everything(core));
+		int[] origin = core.min();
+		int feet = (int) Math.floor(pose.y()) - origin[1];
+		double yaw = Math.toRadians(pose.yawDegrees() + offsetDegrees);
+		double forwardX = -Math.sin(yaw);
+		double forwardZ = Math.cos(yaw);
+		// The body's right, a quarter turn clockwise from its facing.
+		double rightX = -forwardZ;
+		double rightZ = forwardX;
+		int steps = (int) Math.ceil((MAX_BLOCKS + TrackBehaviour.BODY_RADIUS) / STEP_BLOCKS);
+		for (int step = 1; step <= steps; step++) {
+			double t = step * STEP_BLOCKS;
+			for (double side : new double[] {0.0, -CORRIDOR_HALF_WIDTH, CORRIDOR_HALF_WIDTH}) {
+				int x = (int) Math.floor(pose.x() + forwardX * t + rightX * side) - origin[0];
+				int z = (int) Math.floor(pose.z() + forwardZ * t + rightZ * side) - origin[2];
+				WalkGraph.Footing footing = graph.footing(x, feet, z);
+				if (footing == WalkGraph.Footing.BLOCKED || footing == WalkGraph.Footing.LEDGE) {
+					return Math.min(MAX_BLOCKS, Math.max(0.0, t - TrackBehaviour.BODY_RADIUS));
+				}
+			}
+		}
+
+		return MAX_BLOCKS;
+	}
+
 	/** Which antennae, at {@code pose}, end in a wall of {@code grid}. */
 	public static Touch touch(SightGrid grid, BlockBox core, CameraPose pose) {
 		WalkGraph graph = WalkGraph.of(grid, core, SeenMap.everything(core));

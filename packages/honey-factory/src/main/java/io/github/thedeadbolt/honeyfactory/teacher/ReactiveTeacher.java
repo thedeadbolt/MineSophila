@@ -93,7 +93,6 @@ public final class ReactiveTeacher implements Teacher {
 			return look;
 		}
 
-		ClearanceRays rays = Clearance.cast(context.grid(), context.walkable(), pose);
 		double dx = centre[0] - pose.x();
 		double dz = centre[2] - pose.z();
 		double distance = Math.hypot(dx, dz);
@@ -103,14 +102,15 @@ public final class ReactiveTeacher implements Teacher {
 		boolean[] admissible = new boolean[offsets.length];
 		double[] free = new double[offsets.length];
 		for (int ray = 0; ray < offsets.length; ray++) {
-			free[ray] = Math.min(rays.wallBlocks()[ray], rays.dropBlocks()[ray]);
+			free[ray] = Clearance.corridor(context.grid(), context.walkable(), pose, offsets[ray]);
 			admissible[ray] = free[ray] >= CLEAR_BLOCKS || free[ray] >= needed;
 		}
 
 		double target = Math.max(offsets[0], Math.min(offsets[offsets.length - 1], error));
-		int goalRay = nearest(offsets, target);
+		double goalFree = Clearance.corridor(context.grid(), context.walkable(), pose, error);
+		boolean goalClear = goalFree >= CLEAR_BLOCKS || goalFree >= needed;
 		MotorCommand steer;
-		if (admissible[goalRay] && Math.abs(error) <= offsets[offsets.length - 1]) {
+		if (goalClear && Math.abs(error) <= offsets[offsets.length - 1]) {
 			this.side = 0;
 			steer = Steering.toward(pose, input.senses(), centre, context.eyeHeight(), context.limits(), true, false);
 		} else if (Math.abs(error) > offsets[offsets.length - 1] && this.side == 0) {
@@ -130,7 +130,8 @@ public final class ReactiveTeacher implements Teacher {
 			steer = Steering.toward(pose, input.senses(), aim, context.eyeHeight(), context.limits(), true, false);
 		}
 
-		double forward = steer.forward() * Math.min(1.0, free[AHEAD] / SLOW_BLOCKS);
+		double ahead = Clearance.corridor(context.grid(), context.walkable(), pose, 0.0);
+		double forward = steer.forward() * Math.min(1.0, ahead / SLOW_BLOCKS);
 		return new MotorCommand(forward, 0.0, steer.turnRate(), look.pitchRate(), false, 0);
 	}
 
@@ -164,34 +165,35 @@ public final class ReactiveTeacher implements Teacher {
 		return chosen;
 	}
 
-	/** With no goal: walk into the most open direction near straight ahead, turning when boxed in. */
+	/**
+	 * With no goal: walk into the most open body-wide direction near straight ahead, which keeps
+	 * the body moving across the arena while the panorama scans it; boxed in, turn in place.
+	 */
 	private MotorCommand wander(TeacherInput input, TeacherContext context) {
 		CameraPose pose = input.pose();
-		ClearanceRays rays = Clearance.cast(context.grid(), context.walkable(), pose);
 		double[] offsets = ClearanceRays.OFFSETS_DEGREES;
+		double[] free = new double[offsets.length];
 		int chosen = -1;
 		double score = Double.NEGATIVE_INFINITY;
 		for (int ray = 0; ray < offsets.length; ray++) {
-			double free = Math.min(rays.wallBlocks()[ray], rays.dropBlocks()[ray]);
-			double value = free - Math.abs(offsets[ray]) / 40.0;
-			if (free >= CLEAR_BLOCKS && value > score) {
+			free[ray] = Clearance.corridor(context.grid(), context.walkable(), pose, offsets[ray]);
+			double value = free[ray] - Math.abs(offsets[ray]) / 40.0;
+			if (free[ray] >= CLEAR_BLOCKS && value > score) {
 				score = value;
 				chosen = ray;
 			}
 		}
 
 		if (chosen < 0) {
-			int turn = this.side != 0 ? this.side : 1;
-			this.side = turn;
-			return new MotorCommand(0.0, 0.0, turn * context.limits().maxTurnRate(), 0.0, false, 0);
+			this.side = this.side != 0 ? this.side : 1;
+			return new MotorCommand(0.0, 0.0, this.side * context.limits().maxTurnRate(), 0.0, false, 0);
 		}
 
 		this.side = 0;
 		double yaw = Math.toRadians(pose.yawDegrees() + offsets[chosen]);
 		double[] aim = {pose.x() - Math.sin(yaw) * AIM_BLOCKS, pose.y(), pose.z() + Math.cos(yaw) * AIM_BLOCKS};
 		MotorCommand steer = Steering.toward(pose, input.senses(), aim, context.eyeHeight(), context.limits(), true, false);
-		double ahead = Math.min(rays.wallBlocks()[AHEAD], rays.dropBlocks()[AHEAD]);
-		return new MotorCommand(steer.forward() * Math.min(1.0, ahead / SLOW_BLOCKS), 0.0, steer.turnRate(), steer.pitchRate(), false, 0);
+		return new MotorCommand(steer.forward() * Math.min(1.0, free[AHEAD] / SLOW_BLOCKS), 0.0, steer.turnRate(), steer.pitchRate(), false, 0);
 	}
 
 	private static int nearest(double[] offsets, double target) {

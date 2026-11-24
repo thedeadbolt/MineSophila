@@ -1,0 +1,208 @@
+package io.github.thedeadbolt.honeyfactory.teacher;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.thedeadbolt.honeyfactory.capture.CaptureProjection;
+import io.github.thedeadbolt.honeyfactory.contract.BlockBox;
+import io.github.thedeadbolt.honeyfactory.contract.CaptureMode;
+import io.github.thedeadbolt.honeyfactory.contract.JsonFields;
+import io.github.thedeadbolt.honeyfactory.control.MotorLimits;
+import io.github.thedeadbolt.honeyfactory.environment.CameraPose;
+import io.github.thedeadbolt.honeyfactory.scene.ScenePreview;
+import io.github.thedeadbolt.honeyfactory.scene.SceneSpec;
+import io.github.thedeadbolt.honeyfactory.scene.SightGrid;
+import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The level-3 live-evaluation scenes (seeds 778 and 779, scenes 0 to 9), rebuilt exactly as the
+ * control server builds them, with each teacher driving a kinematic body from the scene's
+ * viewpoint for 200 ticks. The honey counts as seen only along a clear line of sight. A teacher
+ * the fly is to imitate should solve these scenes, and grind against walls rarely.
+ */
+class EvaluationScenesBenchTest {
+	static final String LEVEL3 = """
+		{"preset": "level3", "base": {"type": "platform", "floor": "minecraft:light_gray_concrete"},
+		 "parts": [{"type": "hiding_structure", "kinds": ["wall", "corner", "recess", "pillars"]},
+		           {"type": "background_structures", "count": [3, 6], "clearance": 3},
+		           {"type": "scattered_blocks", "count": [2, 6], "clearance": 3}],
+		 "sight": "partly_hidden", "lighting": {"time_of_day_ticks": 6000, "weathers": ["clear"]}}
+		""";
+	static final int TICKS = 200;
+	/** Hidden starts per scene. */
+	static final int HIDDEN_STARTS = 3;
+	private static final CaptureProjection PANORAMA = CaptureProjection.of(CaptureMode.PANORAMA_310, 248, 128, 64);
+
+	/** The arena's arena-relative grid seen in absolute coordinates, for the body and sight lines. */
+	record Absolute(SightGrid grid, int[] origin) implements SightGrid {
+		@Override
+		public boolean solid(int x, int y, int z) {
+			return this.grid.solid(x - this.origin[0], y - this.origin[1], z - this.origin[2]);
+		}
+
+		@Override
+		public boolean collides(int x, int y, int z) {
+			return this.grid.collides(x - this.origin[0], y - this.origin[1], z - this.origin[2]);
+		}
+
+		@Override
+		public boolean tall(int x, int y, int z) {
+			return this.grid.tall(x - this.origin[0], y - this.origin[1], z - this.origin[2]);
+		}
+
+		@Override
+		public boolean blocks(int x, int y, int z, double[] from, double[] to) {
+			return solid(x, y, z);
+		}
+	}
+
+	record Score(int reached, int scenes, int bumped, int ticks, int neverSeen) {
+		@Override
+		public String toString() {
+			return String.format("reached %d/%d, bumped on %.3f of ticks, honey never seen in %d", this.reached, this.scenes, this.bumped / (double) Math.max(1, this.ticks),
+				this.neverSeen);
+		}
+	}
+
+	static boolean inSight(SightGrid absolute, CameraPose pose, int[] honey) {
+		double[] eye = {pose.x(), pose.y() + 1.62, pose.z()};
+		double[] centre = {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
+		double length = Math.sqrt(Math.pow(centre[0] - eye[0], 2) + Math.pow(centre[1] - eye[1], 2) + Math.pow(centre[2] - eye[2], 2));
+		for (double t = 0.1; t < length - 0.6; t += 0.1) {
+			int x = (int) Math.floor(eye[0] + (centre[0] - eye[0]) * t / length);
+			int y = (int) Math.floor(eye[1] + (centre[1] - eye[1]) * t / length);
+			int z = (int) Math.floor(eye[2] + (centre[2] - eye[2]) * t / length);
+			if (absolute.solid(x, y, z) && !(x == honey[0] && y == honey[1] && z == honey[2])) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	static Score score(Supplier<Teacher> teachers, boolean print) {
+		return score(teachers, print, false);
+	}
+
+	/** A start where the honey is out of sight, on the floor, from a fixed scan of the arena; null if none. */
+	static CameraPose hiddenStart(SightGrid absolute, BlockBox core, int[] honey, long seed) {
+		java.util.SplittableRandom random = new java.util.SplittableRandom(seed);
+		for (int attempt = 0; attempt < 400; attempt++) {
+			int x = random.nextInt(core.minX() + 1, core.maxX());
+			int z = random.nextInt(core.minZ() + 1, core.maxZ());
+			int y = honey[1];
+			while (y > core.minY() + 1 && !absolute.collides(x, y - 1, z)) {
+				y--;
+			}
+
+			if (absolute.collides(x, y, z) || absolute.collides(x, y + 1, z) || !absolute.collides(x, y - 1, z)) {
+				continue;
+			}
+
+			CameraPose pose = new CameraPose(x + 0.5, y, z + 0.5, (float) random.nextDouble(-180, 180), 0.0f);
+			if (Math.hypot(x - honey[0], z - honey[2]) >= 4 && !inSight(absolute, pose, honey)) {
+				return pose;
+			}
+		}
+
+		return null;
+	}
+
+	static Score score(Supplier<Teacher> teachers, boolean print, boolean hidden) {
+		SceneSpec spec = SceneSpec.read(JsonFields.of(JsonFields.parseObject(LEVEL3)), "level3");
+		int reached = 0;
+		int scenes = 0;
+		int bumped = 0;
+		int ticks = 0;
+		int neverSeen = 0;
+		for (long seed : new long[] {778, 779}) {
+			for (int run = 0; run < (hidden ? HIDDEN_STARTS : 1) * 10; run++) {
+				int index = run % 10;
+				ScenePreview preview;
+				try {
+					preview = ScenePreview.of(spec, seed, index);
+				} catch (RuntimeException e) {
+					continue;
+				}
+
+				int[] honey = preview.scene().plan().targetPosition(preview.arena());
+				if (preview.viewpoint() == null || honey == null) {
+					continue;
+				}
+
+				scenes++;
+				SightGrid grid = SolidGrid.of(preview.scene().plan());
+				BlockBox core = preview.arena().core();
+				Absolute absolute = new Absolute(grid, core.min());
+				TeacherContext context = new TeacherContext(grid, core, MotorLimits.DEFAULT, 50, 1.62, PANORAMA, 1.5);
+				Teacher teacher = teachers.get();
+				teacher.reset(context);
+				CameraPose start = hidden ? hiddenStart(absolute, core, honey, seed * 1000 + run) : preview.viewpoint().pose(preview.arena());
+				if (start == null) {
+					scenes--;
+					continue;
+				}
+
+				BodySim body = new BodySim(absolute, start);
+				SeenMap seen = new SeenMap(core);
+				HoneyMemory memory = new HoneyMemory();
+				boolean everSeen = false;
+				int sceneBumps = 0;
+				int tick = 1;
+				boolean done = false;
+				for (; tick <= TICKS; tick++) {
+					boolean visible = inSight(absolute, body.pose(), honey);
+					everSeen |= visible;
+					TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? 1000 : 0, context, seen, memory);
+					if (TrackBehaviour.reached(input.pose(), honey, context)) {
+						done = true;
+						break;
+					}
+
+					Teacher.Decision decision = teacher.decide(input);
+					body.step(decision.command());
+					if (body.senses().bumped()) {
+						bumped++;
+						sceneBumps++;
+						if (print && System.getProperty("bench.debug") != null) {
+							double[] p = {body.pose().x(), body.pose().z()};
+							System.out.printf("    bump t%d %s fwd %.2f turn %.1f at (%.2f, %.2f) honey %s dist %.1f%n", tick, decision.mode(), decision.command().forward(),
+								decision.command().turnRate(), p[0], p[1], java.util.Arrays.toString(honey), Math.hypot(honey[0] + 0.5 - p[0], honey[2] + 0.5 - p[1]));
+						}
+					}
+				}
+
+				ticks += Math.min(tick, TICKS);
+				reached += done ? 1 : 0;
+				neverSeen += everSeen ? 0 : 1;
+				if (print) {
+					System.out.println("  seed " + seed + " scene " + index + ": " + (done ? "reached at " + tick : "missed") + (everSeen ? "" : ", never saw the honey") + ", bumped " + sceneBumps);
+				}
+			}
+		}
+
+		return new Score(reached, scenes, bumped, ticks, neverSeen);
+	}
+
+	@Test
+	void bothTeachersFromStartsWhereTheHoneyIsHidden() {
+		Score reactive = score(() -> new ReactiveTeacher(60), System.getProperty("bench.debug") != null, true);
+		Score realizable = score(() -> new RealizableTeacher(60), false, true);
+		System.out.println("hidden starts, reactive teacher: " + reactive);
+		System.out.println("hidden starts, realizable (A*) teacher: " + realizable);
+		assertTrue(reactive.reached() >= realizable.reached() * 8 / 10, "the reactive teacher finds hidden honey at least 80% as often as the A* teacher");
+		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "and rarely grinds against a wall: " + reactive);
+	}
+
+	@Test
+	void bothTeachersOnTheEvaluationScenes() {
+		Score reactive = score(() -> new ReactiveTeacher(60), true);
+		Score realizable = score(() -> new RealizableTeacher(60), false);
+		System.out.println("reactive teacher: " + reactive);
+		System.out.println("realizable (A*) teacher: " + realizable);
+		assertTrue(reactive.scenes() >= 15, "most evaluation scenes rebuild");
+		assertTrue(reactive.reached() >= realizable.reached(), "the reactive teacher solves as many scenes as the A* teacher");
+		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "the reactive teacher rarely grinds against a wall: " + reactive);
+	}
+}

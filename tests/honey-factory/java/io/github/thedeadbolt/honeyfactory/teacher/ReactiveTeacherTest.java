@@ -119,6 +119,122 @@ class ReactiveTeacherTest {
 		assertTrue(reached >= trials * 9 / 10, "reached " + reached + "/" + trials);
 	}
 
+	/** One closed-loop run where the honey counts as visible only along a clear line of sight. */
+	record Outcome(int reachedTick, int bumpedTicks, int ticks, int firstSeen) {
+	}
+
+	static boolean inSight(Grids grid, CameraPose pose, int[] honey) {
+		double[] eye = {pose.x(), pose.y() + 1.62, pose.z()};
+		double[] centre = {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
+		double length = Math.sqrt(Math.pow(centre[0] - eye[0], 2) + Math.pow(centre[1] - eye[1], 2) + Math.pow(centre[2] - eye[2], 2));
+		for (double t = 0.1; t < length - 0.6; t += 0.1) {
+			int x = (int) Math.floor(eye[0] + (centre[0] - eye[0]) * t / length);
+			int y = (int) Math.floor(eye[1] + (centre[1] - eye[1]) * t / length);
+			int z = (int) Math.floor(eye[2] + (centre[2] - eye[2]) * t / length);
+			if (grid.solid(x, y, z) && !(x == honey[0] && y == honey[1] && z == honey[2])) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	static Outcome sighted(Grids grid, int[] honey, CameraPose start, int ticks, Teacher teacher) {
+		TeacherContext context = context(grid);
+		teacher.reset(context);
+		BodySim body = new BodySim(grid, start);
+		SeenMap seen = new SeenMap(grid.core);
+		HoneyMemory memory = new HoneyMemory();
+		int bumped = 0;
+		int firstSeen = -1;
+		for (int tick = 1; tick <= ticks; tick++) {
+			boolean visible = inSight(grid, body.pose(), honey);
+			if (visible && firstSeen < 0) {
+				firstSeen = tick;
+			}
+
+			TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? 1000 : 0, context, seen, memory);
+			if (TrackBehaviour.reached(input.pose(), honey, context)) {
+				return new Outcome(tick, bumped, tick, firstSeen);
+			}
+
+			body.step(teacher.decide(input).command());
+			if (body.senses().bumped()) {
+				bumped++;
+			}
+		}
+
+		return new Outcome(-1, bumped, ticks, firstSeen);
+	}
+
+	/**
+	 * A random hiding structure (a straight wall, an L or a U, opening away from the start) between
+	 * the start and the honey, as level 3's hiding structures are; null when the honey is unreachable.
+	 */
+	static Object[] hidingLayout(java.util.SplittableRandom random) {
+		Grids grid = new Grids(29, 6, 29);
+		int cx = random.nextInt(10, 19);
+		int cz = random.nextInt(12, 17);
+		int half = random.nextInt(2, 5);
+		int depth = random.nextInt(2, 5);
+		int kind = random.nextInt(3);
+		for (int x = cx - half; x <= cx + half; x++) {
+			grid.wall(x, cz, 2);
+		}
+
+		if (kind >= 1) {
+			for (int z = cz; z <= cz + depth; z++) {
+				grid.wall(cx - half, z, 2);
+			}
+		}
+
+		if (kind == 2) {
+			for (int z = cz; z <= cz + depth; z++) {
+				grid.wall(cx + half, z, 2);
+			}
+		}
+
+		int[] honey = {cx + random.nextInt(-half + 1, half), 1, cz + 1 + random.nextInt(0, Math.max(1, depth))};
+		grid.clear(honey[0], honey[2]).wall(honey[0], honey[2], 1);
+		CameraPose start = new CameraPose(random.nextInt(4, 25) + 0.5, 1.0, random.nextInt(2, cz - 3) + 0.5, (float) random.nextDouble(-180, 180), 0.0f);
+		WalkGraph truth = WalkGraph.of(grid, grid.core, SeenMap.everything(grid.core));
+		int[] feet = {(int) Math.floor(start.x()), 1, (int) Math.floor(start.z())};
+		if (TrackBehaviour.pathBeside(truth, feet, honey, 1.5) == null) {
+			return null;
+		}
+
+		return new Object[] {grid, honey, start};
+	}
+
+	@Test
+	void itFindsAndReachesHoneyHiddenInsideRandomStructuresWithoutGrinding() {
+		java.util.SplittableRandom random = new java.util.SplittableRandom(2026);
+		int trials = 0;
+		int reached = 0;
+		int bumped = 0;
+		int ticks = 0;
+		while (trials < 40) {
+			Object[] layout = hidingLayout(random);
+			if (layout == null) {
+				continue;
+			}
+
+			trials++;
+			Outcome outcome = sighted((Grids) layout[0], (int[]) layout[1], (CameraPose) layout[2], 400, new ReactiveTeacher(60));
+			if (outcome.reachedTick() > 0) {
+				reached++;
+			}
+
+			bumped += outcome.bumpedTicks();
+			ticks += outcome.ticks();
+		}
+
+		double bumpFraction = bumped / (double) ticks;
+		System.out.println("hidden honey: reached " + reached + "/" + trials + ", bumped " + String.format("%.3f", bumpFraction) + " of ticks");
+		assertTrue(reached >= trials * 85 / 100, "reached " + reached + "/" + trials);
+		assertTrue(bumpFraction < 0.05, "bumped on " + bumpFraction + " of ticks");
+	}
+
 	@Test
 	void aDeadEndTurnsInPlaceWithoutWalking() {
 		// A pocket open behind the body: walls ahead, left and right within a block.

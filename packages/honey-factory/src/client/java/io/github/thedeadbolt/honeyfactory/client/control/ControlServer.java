@@ -24,6 +24,7 @@ import io.github.thedeadbolt.honeyfactory.scene.SceneSpec;
 import io.github.thedeadbolt.honeyfactory.scene.SolidGrid;
 import io.github.thedeadbolt.honeyfactory.scene.ViewpointPlan;
 import io.github.thedeadbolt.honeyfactory.teacher.LiveTeacher;
+import io.github.thedeadbolt.honeyfactory.contract.ClipSettings;
 import io.github.thedeadbolt.honeyfactory.teacher.Teacher;
 import io.github.thedeadbolt.honeyfactory.world.WorldGuard;
 import java.io.IOException;
@@ -364,8 +365,9 @@ public final class ControlServer {
 		session.teacher = null;
 		EnvironmentRuntime.ControlResult result = onClient(() -> EnvironmentRuntime.get().controlReset(preview.arena(), preview.scene().plan(), first, projection, seed));
 		if (this.privileged) {
+			ClipSettings.TeacherKind kind = request.has("teacher") ? request.enumValue("teacher", ClipSettings.TeacherKind::fromJson) : ClipSettings.TeacherKind.REALIZABLE;
 			session.teacher = new LiveTeacher(SolidGrid.of(preview.scene().plan()), preview.arena().core(), preview.scene().plan().targetPosition(preview.arena()),
-				EnvironmentRuntime.get().settings().motor(), projection, ConfigResolver.EYE_HEIGHT_BLOCKS);
+				EnvironmentRuntime.get().settings().motor(), projection, ConfigResolver.EYE_HEIGHT_BLOCKS, kind);
 		}
 
 		return result;
