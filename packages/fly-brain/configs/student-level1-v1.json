@@ -1,0 +1,8 @@
+{
+  "dataset": {"name": "student-l1", "seed": 2026777, "difficulty": 1},
+  "capture": {"mode": "PANORAMA_310", "width": 2480, "height": 1280, "cube_face_size": 1024},
+  "quotas": {"accepted_scenes": 6, "scene_attempts_per_accepted_scene": 4},
+  "target": {"present_fraction": 1.0},
+  "clips": {"clips_per_scene": 2, "frames_per_tick": 1, "student": true},
+  "output": {"root": "/mnt/fastvault/minesophila/student"}
+}
