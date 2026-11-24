@@ -684,6 +684,56 @@ def _population_vector(
     return jnp.stack([release @ jnp.cos(theta), release @ jnp.sin(theta)], axis=1)
 
 
+def frame_outputs(
+    effective: BrainParameters,
+    current: BrainState,
+    frame_values: jax.Array,
+    active: jax.Array,
+    *,
+    model: ConnectomeClipModel,
+    raw_actions: bool = False,
+) -> tuple[BrainState, dict[str, jax.Array]]:
+    """One frame: ``transitions_per_frame`` brain transitions, then the frame's outputs.
+
+    ``effective`` parameters have any normalisation folded in. The outputs are ``readout``
+    (the readout neurons' signal, before the readout weights), ``vectors`` (heading and goal,
+    with a goal auxiliary) and ``actions`` (scaled commands, or the action neurons' release
+    with ``raw_actions``). Offline clips and the live agent both run frames through this.
+    """
+    auxiliary = model.goal_auxiliary
+    head = model.action_head
+
+    def transition(_: int, inner: BrainState) -> BrainState:
+        return model.brain.step(effective, inner, frame_values).state
+
+    updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
+    next_state = BrainState(
+        jnp.where(active[:, None], updated.activity, current.activity),
+        jnp.where(active[:, None], updated.fast, current.fast),
+    )
+    release = model.brain.release(next_state.activity, effective)
+    signal = release if model.readout_signal == "release" else next_state.activity
+    outputs: dict[str, jax.Array] = {"readout": signal[:, jnp.asarray(model.brain.readout_indexes)]}
+    if auxiliary is not None:
+        outputs["vectors"] = jnp.concatenate(
+            [
+                _population_vector(
+                    next_state.activity, auxiliary.heading_indexes, auxiliary.heading_angles
+                ),
+                _population_vector(
+                    next_state.activity, auxiliary.goal_indexes, auxiliary.goal_angles
+                ),
+            ],
+            axis=1,
+        )
+    if head is not None:
+        neurons = release[:, jnp.asarray(head.indexes)]
+        outputs["actions"] = (
+            neurons if raw_actions else neurons @ effective.action_weights + effective.action_bias
+        )
+    return next_state, outputs
+
+
 def _apply_outputs(
     parameters: BrainParameters,
     values: jax.Array,
@@ -696,45 +746,12 @@ def _apply_outputs(
     """Like ``_apply_truncated``, also returning the (B, T, 4) heading and goal vectors when
     the model has a goal auxiliary, and the (B, T, columns) scaled actions when it has an
     action head (or, with ``raw_actions``, the action neurons' release itself)."""
-    auxiliary = model.goal_auxiliary
-    head = model.action_head
     effective = _effective_parameters(parameters, model)
-    readout = jnp.asarray(model.brain.readout_indexes)
-    action_neurons = None if head is None else jnp.asarray(head.indexes)
 
     def frame(current: BrainState, item: tuple[jax.Array, jax.Array]):
-        frame_values, active = item
-
-        def transition(_: int, inner: BrainState) -> BrainState:
-            return model.brain.step(effective, inner, frame_values).state
-
-        updated = jax.lax.fori_loop(0, model.transitions_per_frame, transition, current)
-        next_state = BrainState(
-            jnp.where(active[:, None], updated.activity, current.activity),
-            jnp.where(active[:, None], updated.fast, current.fast),
+        return frame_outputs(
+            effective, current, item[0], item[1], model=model, raw_actions=raw_actions
         )
-        release = model.brain.release(next_state.activity, effective)
-        signal = release if model.readout_signal == "release" else next_state.activity
-        outputs: dict[str, jax.Array] = {"readout": signal[:, readout]}
-        if auxiliary is not None:
-            outputs["vectors"] = jnp.concatenate(
-                [
-                    _population_vector(
-                        next_state.activity, auxiliary.heading_indexes, auxiliary.heading_angles
-                    ),
-                    _population_vector(
-                        next_state.activity, auxiliary.goal_indexes, auxiliary.goal_angles
-                    ),
-                ],
-                axis=1,
-            )
-        if action_neurons is not None:
-            outputs["actions"] = (
-                release[:, action_neurons]
-                if raw_actions
-                else release[:, action_neurons] @ effective.action_weights + effective.action_bias
-            )
-        return next_state, outputs
 
     state = model.brain.initialize_state(values.shape[0])
     parts: dict[str, list[jax.Array]] = {}

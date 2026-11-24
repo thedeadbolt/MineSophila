@@ -106,3 +106,74 @@ def _make_plastic_brain(output_width: int = 2, inhibitory: bool = False) -> Comp
 def plastic_brain() -> Callable[..., CompiledBrain]:
     """Tangential -> two goal neurons, plastic, gated by one visual neuron (ADR 0032)."""
     return _make_plastic_brain
+
+
+class ClipParts:
+    """A five-neuron clip brain, a batch of clips and an action head, for live-agent tests."""
+
+    def __init__(self) -> None:
+        from fly_brain.models import ActionHead, TemporalBatch
+
+        source = ConnectomeGraph(
+            ConnectomeRelease("fixture", "1", "78" * 32, "fixture://clips", "CC0"),
+            NeuronTable(
+                neuron_ids=np.arange(1, 6),
+                cell_types=np.array(["R7", "R8", "relay", "ring", "output"]),
+                classes=np.array(["sensory", "sensory", "relay", "CX", "visual_projection"]),
+                neuropils=np.array(["retina", "retina", "optic", "EB", "optic"]),
+                neurotransmitters=np.array(["ACh", "ACh", "ACh", "ACh", "ACh"]),
+                sides=np.array(["L", "R", "L", "L", "L"]),
+            ),
+            SynapseTable(
+                source_ids=np.array([1, 2, 3, 4, 4]),
+                target_ids=np.array([3, 3, 4, 4, 5]),
+                counts=np.array([2, 6, 4, 6, 4]),
+            ),
+        )
+        resolver = ComponentResolver(source)
+        network = BrainNetwork(source)
+        for name, ids, role in (
+            ("sensory", (1, 2), ComponentRole.SENSORY),
+            ("relay", (3, 4), ComponentRole.PROCESSING),
+            ("output", (5,), ComponentRole.OUTPUT),
+        ):
+            network = network.with_component(
+                resolver.resolve(
+                    ComponentSpec(name, ExplicitIds(ids), role, name, BiologicalStatus.ANATOMICAL)
+                )
+            )
+        self.brain = BrainCompiler(
+            BrainModelSpec(
+                network,
+                (
+                    InputPort(
+                        "receptors",
+                        np.array([1, 2]),
+                        InjectionRule.CLAMPED,
+                        BiologicalStatus.LEARNED,
+                    ),
+                ),
+                OutputHead("localisation", np.array([4, 5]), 4),
+                LeakyRateDynamics(time_constant=2.0, activation="graded"),
+                SynapseCountPolicy(
+                    initial_edge_gain=1.0,
+                    train_neuron_bias=False,
+                    edge_gain_mode="cell_type_pair",
+                    maximum_edge_gain=4.0,
+                ),
+            )
+        ).compile()
+        rng = np.random.default_rng(0)
+        rows, steps = 3, 6
+        features = np.zeros((rows, steps, 2), dtype=np.float32)
+        features[:, :, 0] = rng.uniform(0.5, 1.0, (rows, steps))
+        mask = np.ones((rows, steps), dtype=np.bool_)
+        presence = np.ones((rows, steps), dtype=np.float32)
+        direction = np.tile(np.array([1.0, 0.0, 0.0], dtype=np.float32), (rows, steps, 1))
+        self.batch = TemporalBatch(features, mask, presence, direction)
+        self.head = ActionHead(np.array([2, 3]), (0, 2, 3), (1.0, 9.0, 6.0), 1.0)
+
+
+@pytest.fixture
+def clip_parts() -> ClipParts:
+    return ClipParts()
