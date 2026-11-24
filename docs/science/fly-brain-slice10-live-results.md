@@ -69,6 +69,11 @@ progress in distance. "Stopped" means average forward near 0.
    - **Likely cause:** the teacher stops walking when the honey is more than 90° off its
      heading (`Steering.STOP_ERROR`) and turns in place. The fly copied "stop and turn", and
      with an uncertain bearing it stays stuck there.
+   - **Training clips support it.** The teacher stands still (forward < 0.1) in 26–28% of
+     frames on every level. On level 2 that rises to 43% of hidden-honey frames. While still,
+     it turns fast (6–8°/tick, against 4–5° when walking).
+   - So stop-and-turn is a large part of what the fly imitates, and a linear head that has
+     barely learned *when* to stop stops too often.
    - Live traces now log visible pixels, contact and pose, to check whether freezing happens
      when the honey is out of view.
 3. **Head tilt (#35):** the fly tilts down past the training range; it has no pitch sense.
