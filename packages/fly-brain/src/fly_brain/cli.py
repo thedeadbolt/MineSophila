@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
@@ -19,6 +20,7 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.adapters.honey_factory import TOUCH_CONTEXT_NAMES
 from fly_brain.connectome import (
     CENTRAL_COMPLEX_COMPONENTS,
     FAN_SHAPED_BODY_COMPONENTS,
@@ -91,6 +93,14 @@ from fly_brain.connectome.integrator import (
     IntegratorStage,
     constant_turn_response,
     fit_compass_integrator,
+)
+from fly_brain.connectome.pathways import (
+    PATHWAY_COMPONENTS,
+    TOUCH_COMPONENT,
+    PathwaySelection,
+    pathway_component_specs,
+    select_pathways,
+    touch_port_values,
 )
 from fly_brain.connectome.ports import EgocentricProjection, PlasticSynapses
 from fly_brain.connectome.subcircuit import extract_subcircuit
@@ -385,6 +395,13 @@ def _parser() -> argparse.ArgumentParser:
     drive.add_argument("--pitch-limits", default=None, help="neck limit LOW,HIGH, e.g. 0,45")
     drive.add_argument("--start-timeout", type=float, default=900.0)
     _add_live_arguments(drive)
+    circuits = commands.add_parser(
+        "trace-circuits",
+        help="resolve the collision, descending and touch pathways (ADR 0034) from MaleCNS",
+    )
+    circuits.add_argument("--connectome-root", required=True, type=Path)
+    circuits.add_argument("--minimum-synapse-count", type=int, default=5)
+    circuits.add_argument("--out", required=True, type=Path)
     merge = commands.add_parser(
         "merge-clip-caches", help="concatenate clip caches built for the same brain inputs"
     )
@@ -1000,9 +1017,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             args.connectome_root,
             model_config,
         )
-    train = _connectome_clip_batch(dataset, "train", model_config, graph)
-    validation = _connectome_clip_batch(dataset, "validation", model_config, graph)
-    test = _connectome_clip_batch(dataset, "test", model_config, graph)
+    train = _connectome_clip_batch(dataset, "train", model_config, graph, components)
+    validation = _connectome_clip_batch(dataset, "validation", model_config, graph, components)
+    test = _connectome_clip_batch(dataset, "test", model_config, graph, components)
     readout_statistics: dict[str, object] = {"mode": model_config.readout_normalization}
     if model_config.readout_normalization == "initial":
         rows = np.random.default_rng(training_config.seed).permutation(train.sequences)[:32]
@@ -1092,6 +1109,18 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
                     "context_feature": "yaw_rate",
                     "scale": model_config.self_motion_scale,
                     "sign": "+1 left, -1 right",
+                    "biological_status": "approximation",
+                }
+            ),
+            "touch": (
+                None
+                if model_config.touch_input == "none"
+                else {
+                    "port": TOUCH_PORT,
+                    "neurons": int(_touch_neurons(components).size),
+                    "context_features": list(TOUCH_CONTEXT_NAMES),
+                    "scale": model_config.touch_scale,
+                    "sides": "left touch to L neurons, right to R, front to both",
                     "biological_status": "approximation",
                 }
             ),
@@ -2003,8 +2032,9 @@ def _connectome_cell_types(
 
 def _data_driven_types(
     connectome_root: Path, config: ConnectomeModelConfig
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Goal-circuit and steering-output cell types (ADR 0032), when those components are used."""
+) -> tuple[tuple[str, ...], tuple[str, ...], PathwaySelection]:
+    """Goal-circuit and steering-output cell types (ADR 0032) and the collision, descending and
+    touch pathways (ADR 0034), when those components are used."""
     loader = MaleCNSLoader(
         connectome_root,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -2019,7 +2049,8 @@ def _data_driven_types(
         goal = tuple(sorted(set(found) | {t for group in GOAL_CIRCUIT_TARGETS for t in group}))
     if STEERING_OUTPUT_COMPONENT in config.components:
         steering = loader.output_share_types(("PFL3",), minimum_share=STEERING_OUTPUT_SHARE)
-    return goal, steering
+    pathways = select_pathways(loader, tuple(config.components), steering_output_types=steering)
+    return goal, steering, pathways
 
 
 def _heading_angles(
@@ -2207,8 +2238,8 @@ def _build_connectome(
     ReceptorInputMap,
     BrainCompiler,
 ]:
-    goal_types, steering_types = _data_driven_types(connectome_root, config)
-    cell_types = _connectome_cell_types(config, goal_types + steering_types)
+    goal_types, steering_types, pathways = _data_driven_types(connectome_root, config)
+    cell_types = _connectome_cell_types(config, goal_types + steering_types + pathways.all_types())
     selector_loader = MaleCNSLoader(
         connectome_root,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -2234,7 +2265,8 @@ def _build_connectome(
         graph,
         minimum_synapse_count=config.minimum_synapse_count,
         component_names=config.components,
-        extra_specs=data_driven_component_specs(goal_types, steering_types),
+        extra_specs=data_driven_component_specs(goal_types, steering_types)
+        + pathway_component_specs(pathways),
     )
     components = {component.spec.name: component for component in network.components}
     component_types = {
@@ -2257,6 +2289,15 @@ def _build_connectome(
             InputPort(
                 SELF_MOTION_PORT,
                 _self_motion_neurons(graph),
+                InjectionRule.ADDITIVE,
+                BiologicalStatus.APPROXIMATION,
+            )
+        )
+    if config.touch_input == "ascending":
+        ports.append(
+            InputPort(
+                TOUCH_PORT,
+                _touch_neurons(components),
                 InjectionRule.ADDITIVE,
                 BiologicalStatus.APPROXIMATION,
             )
@@ -2294,6 +2335,7 @@ def _build_connectome(
 
 
 SELF_MOTION_PORT = "angular_velocity"
+TOUCH_PORT = "touch"
 PEN_TYPES = ("PEN_a(PEN1)", "PEN_b(PEN2)")
 YAW_CONTEXT_INDEX = 3  # yaw_rate in EGOCENTRIC_MOTION_SCHEMA
 
@@ -2318,7 +2360,9 @@ def _compass_layout(
 def _probe_compass(args: argparse.Namespace) -> int:
     model_config, transitions, _ = _load_connectome_clip_config(args.config)
     layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
-    graph, _, _, _, compiler = _build_connectome(layout, args.connectome_root, model_config)
+    graph, _, components, _, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
@@ -2327,7 +2371,7 @@ def _probe_compass(args: argparse.Namespace) -> int:
     parameters = BrainParameters(**cast(Any, values))
     types, angles = _compass_layout(brain, graph, args.connectome_root)
     dataset = CachedClipDataset.load(args.cache)
-    batch = _connectome_clip_batch(dataset, args.split, model_config, graph)
+    batch = _connectome_clip_batch(dataset, args.split, model_config, graph, components)
     context = dataset.batch(args.split, include_context=True).features
     yaw = context[:, :, context.shape[2] - dataset.motion_context.shape[1] + YAW_CONTEXT_INDEX]
     stages = {
@@ -2450,7 +2494,7 @@ def _trace_clip(args: argparse.Namespace) -> int:
     clip_index = dataset.clip_ids.index(args.clip_id)
     split = dataset.splits[clip_index]
     row = [i for i, name in enumerate(dataset.splits) if name == split].index(clip_index)
-    batch = _connectome_clip_batch(dataset, split, model_config, graph)
+    batch = _connectome_clip_batch(dataset, split, model_config, graph, components)
     context = dataset.batch(split, include_context=True)
     length = int(batch.time_mask[row].sum())
     port_values = batch.features[row : row + 1, :length]
@@ -2595,6 +2639,7 @@ class _LiveSession:
     encoder: FrameEncoder
     model_config: ConnectomeModelConfig
     graph: ConnectomeGraph
+    components: dict[str, NetworkComponent]
 
 
 def _live_session(args: argparse.Namespace) -> _LiveSession:
@@ -2635,8 +2680,16 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
         directions=to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]),
         self_motion_signs=_self_motion_signs(graph) if pen else None,
         self_motion_scale=model_config.self_motion_scale if pen else 0.0,
+        touch_sides=(
+            _touch_sides(graph, _touch_neurons(components))
+            if model_config.touch_input == "ascending"
+            else None
+        ),
+        touch_scale=model_config.touch_scale,
     )
-    return _LiveSession(model, BrainParameters(**cast(Any, values)), encoder, model_config, graph)
+    return _LiveSession(
+        model, BrainParameters(**cast(Any, values)), encoder, model_config, graph, components
+    )
 
 
 def _replay_clip(args: argparse.Namespace) -> int:
@@ -2648,7 +2701,9 @@ def _replay_clip(args: argparse.Namespace) -> int:
     index = cache.clip_ids.index(args.clip_id)
     split = cache.splits[index]
     row = [i for i, name in enumerate(cache.splits) if name == split].index(index)
-    batch = _connectome_clip_batch(cache, split, session.model_config, session.graph)
+    batch = _connectome_clip_batch(
+        cache, split, session.model_config, session.graph, session.components
+    )
     length = int(batch.time_mask[row].sum())
     cached = batch.features[row, :length]
     offline = session.model.run(
@@ -2837,6 +2892,36 @@ def _merge_clip_caches(args: argparse.Namespace) -> int:
     return 0
 
 
+def _trace_circuits(args: argparse.Namespace) -> int:
+    """Every ADR 0034 pathway selection, with the neurons each adds."""
+    loader = MaleCNSLoader(
+        args.connectome_root,
+        minimum_synapse_count=args.minimum_synapse_count,
+        verify_checksums=False,
+    )
+    steering = loader.output_share_types(("PFL3",), minimum_share=STEERING_OUTPUT_SHARE)
+    selection = select_pathways(loader, PATHWAY_COMPONENTS, steering_output_types=steering)
+    counts = Counter(loader.annotation_cell_types())
+    report: dict[str, Any] = {
+        "connectome_root": str(args.connectome_root),
+        "minimum_synapse_count": args.minimum_synapse_count,
+        "steering_outputs": list(steering),
+        "components": {
+            name: {
+                "cell_types": list(types),
+                "neurons": int(sum(counts[t] for t in types)),
+                "skipped": list(selection.skipped.get(name, ())),
+            }
+            for name, types in selection.types.items()
+        },
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    neurons = {name: int(sum(counts[t] for t in types)) for name, types in selection.types.items()}
+    print(json.dumps(neurons))
+    return 0
+
+
 def _turn_sign(seed: int, scene_index: int) -> float:
     """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
@@ -3001,7 +3086,7 @@ def _knockout_actions(args: argparse.Namespace) -> int:
     trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
     threshold = float(trained["training"]["selected_presence_threshold"])
     dataset = CachedClipDataset.load(args.cache)
-    test = _connectome_clip_batch(dataset, "test", model_config, graph)
+    test = _connectome_clip_batch(dataset, "test", model_config, graph, components)
     visible = dataset.interval_mask("test", "visible") & test.time_mask
     occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)
     neurons = graph.neurons
@@ -3074,7 +3159,7 @@ def _probe_goal_store(args: argparse.Namespace) -> int:
     values, _ = load_checkpoint(args.checkpoint)
     parameters = BrainParameters(**cast(Any, values))
     dataset = CachedClipDataset.load(args.cache)
-    batch = _connectome_clip_batch(dataset, args.split, model_config, graph)
+    batch = _connectome_clip_batch(dataset, args.split, model_config, graph, components)
     context = dataset.batch(args.split, include_context=True)
     width = context.features.shape[2] - dataset.motion_context.shape[1]
     yaw = context.features[:, :, width + YAW_CONTEXT_INDEX]
@@ -3707,20 +3792,53 @@ def _connectome_clip_batch(
     split: str,
     config: ConnectomeModelConfig,
     graph: ConnectomeGraph,
+    components: Mapping[str, NetworkComponent] | None = None,
 ) -> TemporalBatch:
-    """Port values per frame, followed by self-motion port values when configured."""
-    if config.self_motion_input == "none":
+    """Port values per frame, then self-motion and touch port values when configured."""
+    pen = config.self_motion_input == "pen_yaw"
+    touch = config.touch_input == "ascending"
+    if not pen and not touch:
         return dataset.batch(split)
     batch = dataset.batch(split, include_context=True)
     width = batch.input_width - dataset.motion_context.shape[1]
-    motion = self_motion_port_values(
-        batch.features[:, :, width:],
-        yaw_index=YAW_CONTEXT_INDEX,
-        signs=_self_motion_signs(graph),
-        scale=config.self_motion_scale,
-    )
-    features = np.concatenate([batch.features[:, :, :width], motion], axis=2)
+    context = batch.features[:, :, width:]
+    parts = [batch.features[:, :, :width]]
+    if pen:
+        parts.append(
+            self_motion_port_values(
+                context,
+                yaw_index=YAW_CONTEXT_INDEX,
+                signs=_self_motion_signs(graph),
+                scale=config.self_motion_scale,
+            )
+        )
+    if touch:
+        if components is None:
+            raise ValueError("touch input needs the network components")
+        parts.append(
+            touch_port_values(
+                context,
+                sides=_touch_sides(graph, _touch_neurons(components)),
+                scale=config.touch_scale,
+            )
+        )
+    features = np.concatenate(parts, axis=2)
     return TemporalBatch(features, batch.time_mask, batch.presence, batch.direction)
+
+
+def _touch_neurons(components: Mapping[str, NetworkComponent]) -> NDArray[np.int64]:
+    """The touch ascending neurons (ADR 0034), sorted."""
+    if TOUCH_COMPONENT not in components:
+        raise ValueError("touch input requires the touch_ascending component")
+    return np.sort(components[TOUCH_COMPONENT].neuron_ids).astype(np.int64)
+
+
+def _touch_sides(graph: ConnectomeGraph, ids: NDArray[np.int64]) -> NDArray[np.str_]:
+    """Each touch neuron's side, L or R; front touch drives both."""
+    sides = graph.neurons.sides[np.searchsorted(graph.neurons.neuron_ids, ids)]
+    if not np.all(np.isin(sides, ("L", "R"))):
+        raise ValueError("every touch neuron needs a left or right side for the touch port")
+    return sides
 
 
 def _cached_sensor_layout(datasets: list[CachedStillDataset]) -> SensorLayout:
@@ -4101,6 +4219,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_live(args)
         if args.command == "merge-clip-caches":
             return _merge_clip_caches(args)
+        if args.command == "trace-circuits":
+            return _trace_circuits(args)
         if args.command == "drive-student":
             return _drive_student(args)
         if args.command == "list-runs":

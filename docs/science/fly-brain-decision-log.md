@@ -291,3 +291,16 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - a reactive (VFH and bug-style) teacher;
   - an optional reflex arm.
 - **Plan:** `docs/superpowers/plans/2026-11-24-fly-brain-slice10b-pathfinding.md`.
+
+## 2026-11-24: ADR 0034 pathways resolved from MaleCNS
+
+- **Selection:** `trace-circuits`, at synapse weight ≥ 5. Shares are measured per source or
+  target cell type, as ADR 0032 does for inputs. Pooling all three collision types let
+  LPLC2, the largest, swamp LPLC1's targets.
+- **Collision relays:** 29 types, 216 neurons, including PVLP113, PVLP011, PLP219, LT83,
+  DNp03, DNp06, DNp35 and the giant fiber DNp01.
+- **Descending steering:** DNa02, DNa01, MDN, DNp03 and DNp06 (12 neurons).
+- **Steering bridges:** 77 types, 515 neurons, including PS049, PS059, LAL083, LAL126,
+  LAL300m, AOTU019, PFL3 itself and several ascending types.
+- **Touch:** AN06B012 is the only ascending type giving at least 2% of MDN's input
+  (2 neurons). AN06B075 (1.8%) and AN08B026 (1.7%) fall just below the cut.

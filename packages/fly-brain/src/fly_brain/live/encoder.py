@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import _context_row  # pyright: ignore[reportPrivateUsage]
+from fly_brain.connectome.pathways import touch_port_values
 from fly_brain.models import SpatialBatch
 
 YAW_CONTEXT_INDEX = 3  # yaw_rate in EGOCENTRIC_MOTION_SCHEMA
@@ -50,6 +51,8 @@ class FrameEncoder:
     directions: NDArray[np.floating]
     self_motion_signs: NDArray[np.float32] | None = None
     self_motion_scale: float = 0.0
+    touch_sides: NDArray[np.str_] | None = None
+    touch_scale: float = 1.0
     _mask: NDArray[np.float64] | None = field(default=None, init=False, repr=False)
 
     def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
@@ -57,12 +60,20 @@ class FrameEncoder:
         return self.compose(*self.encode_parts(rgb, senses))
 
     def compose(self, ports: NDArray[np.float32], motion: list[float]) -> NDArray[np.float32]:
-        """The brain's input from the parts: frontend ports, then the PEN self-motion ports."""
-        if self.self_motion_signs is None:
-            return ports
-        yaw = motion[YAW_CONTEXT_INDEX]
-        extra = yaw * self.self_motion_scale * np.asarray(self.self_motion_signs)
-        return np.concatenate([ports, extra.astype(np.float32)]).astype(np.float32)
+        """The brain's input from the parts: frontend ports, then the PEN self-motion ports,
+        then the touch ports, in the order the clip batch builds them."""
+        parts = [np.asarray(ports, dtype=np.float32)]
+        if self.self_motion_signs is not None:
+            yaw = motion[YAW_CONTEXT_INDEX]
+            parts.append(yaw * self.self_motion_scale * np.asarray(self.self_motion_signs))
+        if self.touch_sides is not None:
+            context = np.asarray(motion, dtype=np.float32)[None, None]
+            parts.append(
+                touch_port_values(context, sides=self.touch_sides, scale=self.touch_scale)[0, 0]
+            )
+        if len(parts) == 1:
+            return parts[0]
+        return np.concatenate(parts).astype(np.float32)
 
     def encode_parts(
         self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]

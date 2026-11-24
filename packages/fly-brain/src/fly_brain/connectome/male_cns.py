@@ -85,6 +85,27 @@ class MaleCNSLoader:
         )
         return tuple(sorted(found))
 
+    def annotation_cell_types(self) -> list[str]:
+        """The cell type of every typed neuron, one entry per neuron."""
+        return list(self._types().values())
+
+    def present_types(self) -> set[str]:
+        """Every annotated cell type in the release."""
+        return set(self._types().values())
+
+    def superclass_types(self, superclass: str) -> set[str]:
+        """Cell types with at least one neuron of ``superclass``."""
+        table = feather.read_table(
+            self.root / _FILES["annotations"][0], columns=["type", "superclass"], memory_map=True
+        )
+        return {
+            str(cell_type)
+            for cell_type, value in zip(
+                table["type"].to_pylist(), table["superclass"].to_pylist(), strict=True
+            )
+            if cell_type and value == superclass
+        }
+
     def _types(self) -> dict[int, str]:
         table = feather.read_table(
             self.root / _FILES["annotations"][0], columns=["bodyId", "type"], memory_map=True

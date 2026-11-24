@@ -59,6 +59,8 @@ class ConnectomeModelConfig:
     readout_normalization: Literal["none", "initial"] = "none"
     self_motion_input: Literal["none", "pen_yaw"] = "none"
     self_motion_scale: float = 0.1
+    touch_input: Literal["none", "ascending"] = "none"
+    touch_scale: float = 1.0
     compass_operating_point: Literal["none", "ring_attractor", "fitted"] = "none"
     compass_tonic_bias: float = 0.02
     compass_gains: dict[str, float] = field(default_factory=dict[str, float])
@@ -173,6 +175,12 @@ class ConnectomeModelConfig:
             raise ValueError(f"unsupported self-motion input {self.self_motion_input!r}")
         if self.self_motion_input == "pen_yaw" and "compass" not in self.components:
             raise ValueError("pen_yaw self-motion input requires the compass component")
+        if self.touch_input not in {"none", "ascending"}:
+            raise ValueError(f"unsupported touch input {self.touch_input!r}")
+        if self.touch_input == "ascending" and "touch_ascending" not in self.components:
+            raise ValueError("ascending touch input requires the touch_ascending component")
+        if not np.isfinite(self.touch_scale) or self.touch_scale <= 0:
+            raise ValueError("touch_scale must be positive")
         if self.readout_normalization not in {"none", "initial"}:
             raise ValueError(f"unsupported readout normalization {self.readout_normalization!r}")
         if self.minimum_synapse_count < 1 or self.settling_steps < 1:
