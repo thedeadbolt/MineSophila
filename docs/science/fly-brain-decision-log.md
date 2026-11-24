@@ -198,3 +198,27 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - a GRU control trained on the same frames (three seeds).
 - **Deferred:** threshold or spiking compass (needs an integrator re-fit) and visual projection
   (needs a level-1 retrain).
+
+## 2026-11-24: Spiking steering outputs fire tonically; z-score the action head
+
+- **Finding (action head):** the first action-head run stayed at the constant baseline.
+  Steering-output release varies by about 1e-4, too little for a linear head trained 400
+  steps with Adam to use.
+  - **Decision:** z-score the action neurons' release, as the readout's is, fold it into the
+    weights after training, and start the bias at the mean command (7d4e3ff).
+  - **Result:** turn direction went from 49% to 76% (visible) and 61% (hidden).
+- **Finding (spiking):** spiking steering outputs give chance turning and worse hidden bearing
+  (71.6°).
+  - Learned thresholds stay near their start of −0.1, below rest, while these neurons' activity
+    moves only about 1e-4 around rest.
+  - Each spiking neuron is therefore always over threshold: it fires on every transition,
+    resets, and its release is constant.
+  - **Decision:** threshold models stay the rate stand-in for now. Spiking needs the circuit's
+    activity rescaled so that membrane swings cross a threshold above rest. That is a re-fit
+    after the deadline, and the −0.1 start is not used for spiking components.
+- **Evaluation-time knockouts** (`knockout-actions`, 3ad461d), graded model, level 3 test:
+  - silencing all PFL lowers turn agreement from 76% to 64% (visible) and 61% to 54% (hidden);
+  - silencing EPG lowers it to 68% and 55%;
+  - silencing FC2 lowers it to 71% and 59%;
+  - silencing PFL3 alone or DNa02 has little effect.
+  - So steering runs through the compass and the PFL comparison, as in the fly.
