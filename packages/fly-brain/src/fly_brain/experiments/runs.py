@@ -88,11 +88,13 @@ def _summary(run_dir: Path) -> dict[str, float]:
         return {}
     report = cast(dict[str, Any], json.loads(report_path.read_text()))
     summary: dict[str, float] = {}
-    test = cast(dict[str, Any], report.get("test", {}))
+    # A split may have no frames of a kind (level 2's test split has no occluded frames), and
+    # the report then holds null for it.
+    test = cast(dict[str, Any], report.get("test") or {})
     if "presence_balanced_accuracy" in test:
         summary["presence"] = float(test["presence_balanced_accuracy"])
     for key, name in (("test_occluded", "occluded_deg"), ("test_visible", "visible_deg")):
-        part = cast(dict[str, Any], report.get(key, {}))
+        part = cast(dict[str, Any], report.get(key) or {})
         if "mean_bearing_error_deg" in part:
             summary[name] = float(part["mean_bearing_error_deg"])
     return summary

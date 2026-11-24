@@ -2852,9 +2852,11 @@ def _knockout_summary(results: dict[str, object]) -> dict[str, dict[str, float |
     summary: dict[str, dict[str, float | None]] = {}
     for name, raw in results.items():
         result = cast(dict[str, Any], raw)
+        occluded = cast(dict[str, Any], result["test_occluded"] or {})
+        visible = cast(dict[str, Any], result["test_visible"] or {})
         row: dict[str, float | None] = {
-            "occluded_deg": result["test_occluded"].get("mean_bearing_error_deg"),
-            "visible_deg": result["test_visible"].get("mean_bearing_error_deg"),
+            "occluded_deg": occluded.get("mean_bearing_error_deg"),
+            "visible_deg": visible.get("mean_bearing_error_deg"),
         }
         actions = cast(dict[str, Any] | None, result["test_actions"])
         if actions is not None:

@@ -532,3 +532,19 @@ def test_knockout_groups_parse_named_cell_type_sets() -> None:
     for bad in ("PFL3", "=PFL3", "x="):
         with pytest.raises(ValueError, match="knockout"):
             _knockout_groups([bad])
+
+
+def test_knockout_summary_tolerates_a_split_without_occluded_frames() -> None:
+    from fly_brain.cli import _knockout_summary  # pyright: ignore[reportPrivateUsage]
+
+    summary = _knockout_summary(
+        {
+            "intact": {
+                "test_occluded": None,
+                "test_visible": {"mean_bearing_error_deg": 9.0},
+                "test_actions": None,
+            }
+        }
+    )
+
+    assert summary == {"intact": {"occluded_deg": None, "visible_deg": 9.0}}

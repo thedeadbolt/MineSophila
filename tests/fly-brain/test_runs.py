@@ -61,3 +61,17 @@ def test_start_run_refuses_to_overwrite_a_finished_run(tmp_path: Path) -> None:
 
     with pytest.raises(FileExistsError, match="already"):
         start_run(run, ["x"], config, {})
+
+
+def test_a_report_without_occluded_frames_still_summarises(tmp_path: Path) -> None:
+    config = tmp_path / "c.json"
+    config.write_text("{}")
+    run = tmp_path / "level2"
+    manifest = start_run(run, ["x"], config, {})
+    (run / "report.json").write_text(
+        json.dumps({"test_occluded": None, "test_visible": {"mean_bearing_error_deg": 20.0}})
+    )
+
+    finish_run(run, manifest, exit_code=0)
+
+    assert json.loads((run / "manifest.json").read_text())["summary"] == {"visible_deg": 20.0}
