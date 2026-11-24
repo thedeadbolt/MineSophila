@@ -255,3 +255,17 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
 - **Also:** `target.height_blocks` puts the honey on a support column at varied heights. The
   teacher already reaches raised honey and looks up at it. Floor-only datasets are unchanged.
   This gives pitch something to learn (#35).
+
+## 2026-11-24: DAgger round 1 swaps wall-pushing for freezing
+
+- **Result:**
+  - level 3 live: 1/10, against 2/10 before;
+  - pushing into walls fell from 4 to 0 episodes, and stopped or frozen rose from 4 to 9.
+- **Diagnosis:**
+  - the fly imitates the teacher's stop (its most common act) without the turn that goes with
+    it;
+  - separately, post-reach linger frames teach it to stop when the honey is large and near,
+    and it stops at 2.3–2.6 blocks.
+- **Decision (proposed):** before more DAgger rounds, mask the linger frames, and rebalance
+  stand-still frames so stops are only imitated with their turns. Measure on the same
+  level-3 scenes. Details: `fly-brain-slice10-live-results.md`.

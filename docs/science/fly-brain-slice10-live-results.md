@@ -130,3 +130,28 @@ Pooled over all student ticks:
 
 Clips worth opening in the visualizer: `s000000-c02` and `s000007-c00` (stopping short), and
 `s000002-c00`, `s000003-c02` and `s000005-c00` (pressing into walls).
+
+### DAgger round 1 (level 3)
+
+29 clips of the fly's own states (seeds 900–902; one lane lost data to a refused reset, since
+fixed) were added to the 232 original training clips, and the model was retrained once.
+
+| Level 3, seed 778 | Reached | Pushing into a wall | Stopped or frozen | Walked off |
+|---|---:|---:|---:|---:|
+| Original `fb-threshold` | 2/10 | 4 | 4 | 0 |
+| DAgger round 1 | 1/10 | 0 | 9 | 0 |
+| Blind walker | 5/10 | 0 | 1 | 4 |
+
+- **Wall-pushing disappeared:** the teacher's response to walls is to stop and turn hard, and
+  the fly learned the stop.
+- **Freezing took its place:** it did not learn the turn, so it stands still.
+- **Offline:** turning on the original test clips is unchanged (73.5% / 67.2%), and bearing is
+  worse (62.4° / 47.6°), from one small round and one seed.
+- **Reading:** imitation pulls the fly towards the teacher's most common act, standing still
+  (26–28% of training frames, 81% of hidden ticks on the fly's own states), much more readily
+  than towards which way to turn.
+- **Next, in this order:**
+  1. mask the post-reach linger frames;
+  2. weight or rebalance stand-still frames, so a stop is only imitated together with its
+     turn;
+  3. run a larger DAgger round from student datasets.
