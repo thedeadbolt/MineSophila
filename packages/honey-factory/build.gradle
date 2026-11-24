@@ -59,6 +59,9 @@ loom {
 			property("honeyfactory.job", providers.systemProperty("honeyfactory.job").getOrElse(""))
 			// The merged dataset whose slices' worlds M12ExitReplayTest replays a scene in.
 			property("honeyfactory.exitDataset", providers.systemProperty("honeyfactory.exitDataset").getOrElse(""))
+			// LiveControlTest: "student" or "privileged" (the default) control server, and its time limit in minutes.
+			property("honeyfactory.liveControl", providers.systemProperty("honeyfactory.liveControl").getOrElse("privileged"))
+			property("honeyfactory.liveMinutes", providers.systemProperty("honeyfactory.liveMinutes").getOrElse("240"))
 		}
 	}
 }

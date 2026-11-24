@@ -269,6 +269,24 @@ the server holds the player, the mouse does not turn it. Leaving the world stops
 and deletes its connection file. The protocol, for other languages, is
 [control-protocol.md](control-protocol.md).
 
+### Hands-off sessions
+
+The `LiveControl` client game test sets up a session with no one at the keyboard:
+- it creates and claims a dataset world;
+- it pins the capture settings the datasets were rendered with;
+- it turns off pause-on-lost-focus and starts the control server.
+
+It then keeps the game running until a program writes `honey-factory-control.stop` into the game
+directory, or until `honeyfactory.liveMinutes` (default 240) pass.
+
+```sh
+./gradlew runClientGameTest -Dhoneyfactory.gametests=LiveControl \
+    -Dhoneyfactory.runDir=build/run/liveControl [-Dhoneyfactory.liveControl=student]
+```
+
+`fly-brain run-live --launch` runs this command, waits for the connection file, drives its
+episodes and stops the game.
+
 ## 9. Clean up
 
 `/honeyfactory world release` restores the game rules, time, weather and player state

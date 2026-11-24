@@ -30,7 +30,8 @@
 			"io.github.thedeadbolt.honeyfactory.gametest.M9MatrixTest",
 			"io.github.thedeadbolt.honeyfactory.gametest.M9PilotTest",
 			"io.github.thedeadbolt.honeyfactory.gametest.ProductionRunTest",
-			"io.github.thedeadbolt.honeyfactory.gametest.GenerationJobTest"
+			"io.github.thedeadbolt.honeyfactory.gametest.GenerationJobTest",
+			"io.github.thedeadbolt.honeyfactory.gametest.LiveControlTest"
 		]
 	},
 	"depends": {
