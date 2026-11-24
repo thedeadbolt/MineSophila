@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -11,6 +12,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters import EgocentricMotionContextAdapter, TeacherActionTargetAdapter
+from fly_brain.adapters.honey_factory import (
+    CLEARANCE_MAX_BLOCKS,
+    CLEARANCE_RAYS,
+    ClearanceTargetAdapter,
+)
 from fly_brain.contracts import BrainTargets
 from fly_brain.contracts._arrays import readonly
 from fly_brain.models import (
@@ -34,6 +40,14 @@ STILL_FORWARD = 0.1
 STILL_TURN = 1.0
 
 
+def _no_clearance() -> NDArray[np.float32]:
+    return np.zeros((0, 2 * CLEARANCE_RAYS), dtype=np.float32)
+
+
+def _no_clearance_mask() -> NDArray[np.bool_]:
+    return np.zeros(0, dtype=np.bool_)
+
+
 @dataclass(frozen=True)
 class CachedClipDataset:
     """Concatenated clip features with offsets retaining variable sequence lengths."""
@@ -51,6 +65,11 @@ class CachedClipDataset:
     splits: tuple[str, ...]
     clip_types: tuple[str, ...]
     metadata: dict[str, Any]
+    # (frames, 18): 9 wall then 9 drop distances in blocks; empty means "no clearance labels".
+    clearance: NDArray[np.float32] = dataclass_field(default_factory=_no_clearance)
+    clearance_mask: NDArray[np.bool_] = dataclass_field(
+        default_factory=_no_clearance_mask
+    )  # (frames,)
 
     def __post_init__(self) -> None:
         sensory = np.asarray(self.sensory_features, dtype=np.float32)
@@ -61,6 +80,17 @@ class CachedClipDataset:
         actions = np.asarray(self.teacher_actions, dtype=np.float32)
         action_mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
         offsets = np.asarray(self.offsets, dtype=np.int64)
+        rows = sensory.shape[0] if sensory.ndim == 2 else 0
+        clearance = (
+            np.full((rows, 2 * CLEARANCE_RAYS), CLEARANCE_MAX_BLOCKS, dtype=np.float32)
+            if np.size(self.clearance) == 0
+            else np.asarray(self.clearance, dtype=np.float32)
+        )
+        clearance_mask = (
+            np.zeros(rows, dtype=np.bool_)
+            if np.size(self.clearance_mask) == 0
+            else np.asarray(self.clearance_mask, dtype=np.bool_)
+        )
         if sensory.ndim != 2 or sensory.shape[0] == 0 or sensory.shape[1] == 0:
             raise ValueError("cached clip sensory features must have non-empty shape (frames, F)")
         frames = sensory.shape[0]
@@ -72,7 +102,9 @@ class CachedClipDataset:
             raise ValueError("cached clip masks must name every frame")
         if actions.ndim != 2 or actions.shape[0] != frames:
             raise ValueError("cached clip actions must have shape (frames, A)")
-        numerical = (sensory, context, presence, direction, actions)
+        if clearance.shape != (frames, 2 * CLEARANCE_RAYS) or clearance_mask.shape != (frames,):
+            raise ValueError("cached clip clearance must have shape (frames, 18) with a mask")
+        numerical = (sensory, context, presence, direction, actions, clearance)
         if not all(np.isfinite(value).all() for value in numerical):
             raise ValueError("cached clip numerical arrays must be finite")
         if np.any((presence < 0) | (presence > 1)):
@@ -96,6 +128,8 @@ class CachedClipDataset:
             ("teacher_actions", actions),
             ("teacher_action_mask", action_mask),
             ("offsets", offsets),
+            ("clearance", clearance),
+            ("clearance_mask", clearance_mask),
         ):
             object.__setattr__(self, name, readonly(value))
 
@@ -283,6 +317,26 @@ class CachedClipDataset:
         mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
         return mask if include_hidden else mask & np.asarray(self.visible, dtype=np.bool_)
 
+    def clearance_targets(self, split: str) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
+        """Clearance nearness ``1 - min(d, 6) / 6`` and its mask, aligned with ``batch(split)``.
+
+        Nearness is 1 against a wall or drop and 0 at 6 blocks or more. Frames without
+        clearance labels (older clips, untimed frames) are masked out.
+        """
+        selected = [index for index, value in enumerate(self.splits) if value == split]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
+        lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
+        maximum = max(lengths)
+        nearness = np.zeros((len(selected), maximum, 2 * CLEARANCE_RAYS), dtype=np.float32)
+        mask = np.zeros((len(selected), maximum), dtype=np.bool_)
+        for row, (clip_index, length) in enumerate(zip(selected, lengths, strict=True)):
+            start, stop = self.offsets[clip_index : clip_index + 2]
+            distance = np.minimum(self.clearance[start:stop], CLEARANCE_MAX_BLOCKS)
+            nearness[row, :length] = 1.0 - distance / CLEARANCE_MAX_BLOCKS
+            mask[row, :length] = self.clearance_mask[start:stop]
+        return nearness, mask
+
     def action_targets(
         self,
         split: str,
@@ -339,6 +393,8 @@ class CachedClipDataset:
             teacher_actions=self.teacher_actions,
             teacher_action_mask=self.teacher_action_mask,
             offsets=self.offsets,
+            clearance=self.clearance,
+            clearance_mask=self.clearance_mask,
             clip_ids=np.asarray(self.clip_ids),
             scene_ids=np.asarray(self.scene_ids),
             splits=np.asarray(self.splits),
@@ -363,6 +419,12 @@ class CachedClipDataset:
                 splits=tuple(str(value) for value in values["splits"]),
                 clip_types=tuple(str(value) for value in values["clip_types"]),
                 metadata=json.loads(str(values["metadata"])),
+                clearance=(values["clearance"] if "clearance" in values.files else _no_clearance()),
+                clearance_mask=(
+                    values["clearance_mask"]
+                    if "clearance_mask" in values.files
+                    else _no_clearance_mask()
+                ),
             )
 
 
@@ -374,6 +436,8 @@ _ALIGNED_CLIP_FIELDS = (
     "teacher_actions",
     "teacher_action_mask",
     "offsets",
+    "clearance",
+    "clearance_mask",
     "clip_ids",
     "scene_ids",
     "splits",
@@ -448,6 +512,8 @@ def combine_clip_features(
         teacher_actions=first.teacher_actions,
         teacher_action_mask=first.teacher_action_mask,
         offsets=first.offsets,
+        clearance=first.clearance,
+        clearance_mask=first.clearance_mask,
         clip_ids=first.clip_ids,
         scene_ids=first.scene_ids,
         splits=first.splits,
@@ -509,6 +575,8 @@ def convert_honey_factory_clips(
     visible_rows: list[NDArray[np.bool_]] = []
     action_rows: list[NDArray[np.float32]] = []
     action_mask_rows: list[NDArray[np.bool_]] = []
+    clearance_rows: list[NDArray[np.float32]] = []
+    clearance_mask_rows: list[NDArray[np.bool_]] = []
     offsets = [0]
     clip_ids: list[str] = []
     scene_ids: list[str] = []
@@ -516,6 +584,7 @@ def convert_honey_factory_clips(
     clip_types: list[str] = []
     context_adapter = EgocentricMotionContextAdapter()
     teacher_adapter = TeacherActionTargetAdapter()
+    clearance_adapter = ClearanceTargetAdapter()
     for clip_index, clip in enumerate(clips, start=1):
         records: list[dict[str, Any]] = []
         activations: list[NDArray[np.float32]] = []
@@ -562,6 +631,9 @@ def convert_honey_factory_clips(
         assert teacher.teacher_action_mask is not None
         action_rows.append(teacher.teacher_actions.values)
         action_mask_rows.append(teacher.teacher_action_mask)
+        clearance, clearance_mask = clearance_adapter.convert(records)
+        clearance_rows.append(clearance)
+        clearance_mask_rows.append(clearance_mask)
         offsets.append(offsets[-1] + len(records))
         clip_ids.append(str(clip.record["clip_id"]))
         scene_ids.append(str(clip.record["scene_id"]))
@@ -578,6 +650,8 @@ def convert_honey_factory_clips(
         teacher_actions=np.concatenate(action_rows),
         teacher_action_mask=np.concatenate(action_mask_rows),
         offsets=np.asarray(offsets, dtype=np.int64),
+        clearance=np.concatenate(clearance_rows),
+        clearance_mask=np.concatenate(clearance_mask_rows),
         clip_ids=tuple(clip_ids),
         scene_ids=tuple(scene_ids),
         splits=tuple(splits),

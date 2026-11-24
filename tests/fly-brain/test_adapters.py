@@ -178,3 +178,24 @@ def test_label_must_match_its_receptor_frame() -> None:
             [0.0],
             dataset_id="fixture-dataset",
         )
+
+
+def test_touch_is_read_from_senses_and_defaults_to_zero() -> None:
+    touching = {**senses(0.2, 1.0), "touch": {"left": True, "front": False, "right": True}}
+    records = [
+        {"frame": 0, "tick_labels": {"senses": senses(0.0, 0.0)}},
+        {"frame": 1, "tick_labels": {"senses": touching}},
+    ]
+
+    context = EgocentricMotionContextAdapter().convert(records)
+
+    assert context.values.shape[1] == 17
+    assert context.values[:, -3:].tolist() == [[0.0, 0.0, 0.0], [1.0, 0.0, 1.0]]
+
+
+def test_touch_indexes_refuse_an_old_context() -> None:
+    from fly_brain.adapters.honey_factory import touch_context_indexes
+
+    assert touch_context_indexes(17).tolist() == [14, 15, 16]
+    with pytest.raises(ValueError, match="rebuild it with prepare-port-clips"):
+        touch_context_indexes(14)

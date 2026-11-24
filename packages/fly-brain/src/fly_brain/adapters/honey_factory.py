@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Protocol, cast
 
 import numpy as np
+from numpy.typing import NDArray
 
 from fly_brain.contracts import (
     Availability,
@@ -44,7 +45,25 @@ _CONTEXT_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("last_turn_rate", "degrees/tick", "Previous command turn rate"),
     ("last_pitch_rate", "degrees/tick", "Previous command pitch rate"),
     ("last_jump", "1", "Previous command jump value"),
+    ("touch_left", "1", "Antenna touch on the left"),
+    ("touch_front", "1", "Antenna touch in front"),
+    ("touch_right", "1", "Antenna touch on the right"),
 )
+
+TOUCH_CONTEXT_NAMES = ("touch_left", "touch_front", "touch_right")
+_TOUCH_SIDES = ("left", "front", "right")
+
+
+def touch_context_indexes(width: int) -> NDArray[np.int64]:
+    """The motion-context columns holding touch, for a context ``width`` wide."""
+    names = [name for name, _, _ in _CONTEXT_FIELDS]
+    indexes = np.asarray([names.index(name) for name in TOUCH_CONTEXT_NAMES], dtype=np.int64)
+    if width <= int(indexes.max()):
+        raise ValueError(
+            "this cache's motion context has no touch; rebuild it with prepare-port-clips"
+        )
+    return indexes
+
 
 EGOCENTRIC_MOTION_SCHEMA = FeatureSchema(
     tuple(
@@ -85,7 +104,19 @@ def _context_row(senses: FrameRecord) -> list[float]:
             _number(command, name)
             for name in ("forward", "strafe", "turn_rate", "pitch_rate", "jump")
         ],
+        *_touch(senses),
     ]
+
+
+def _touch(senses: FrameRecord) -> list[float]:
+    """Antenna touch (left, front, right); senses recorded before touch existed read 0."""
+    touch = senses.get("touch")
+    if touch is None:
+        return [0.0, 0.0, 0.0]
+    if not isinstance(touch, dict):
+        raise ValueError("Honey Factory senses have an invalid touch object")
+    record = cast(FrameRecord, touch)
+    return [float(bool(record.get(side, False))) for side in _TOUCH_SIDES]
 
 
 @dataclass(frozen=True)
@@ -161,3 +192,42 @@ class TeacherActionTargetAdapter:
             teacher_actions=FeatureBlock(values, TEACHER_ACTION_SCHEMA),
             teacher_action_mask=mask,
         )
+
+
+CLEARANCE_RAYS = 9
+CLEARANCE_MAX_BLOCKS = 6.0
+
+
+@dataclass(frozen=True)
+class ClearanceTargetAdapter:
+    """Privileged clearance rays (ADR 0034): wall then drop distances, where a tick has them."""
+
+    def convert(
+        self, frame_records: Sequence[FrameRecord]
+    ) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
+        values = np.full(
+            (len(frame_records), 2 * CLEARANCE_RAYS), CLEARANCE_MAX_BLOCKS, dtype=np.float32
+        )
+        mask = np.zeros(len(frame_records), dtype=np.bool_)
+        for index, frame in enumerate(frame_records):
+            labels = frame.get("tick_labels")
+            clearance = (
+                cast(FrameRecord, labels).get("clearance") if isinstance(labels, dict) else None
+            )
+            if clearance is None:
+                continue
+            if not isinstance(clearance, dict):
+                raise ValueError(f"frame record {index} has invalid tick_labels.clearance")
+            record = cast(FrameRecord, clearance)
+            walls, drops = record.get("wall_blocks"), record.get("drop_blocks")
+            if not (
+                isinstance(walls, list)
+                and isinstance(drops, list)
+                and len(cast(list[Any], walls)) == CLEARANCE_RAYS
+                and len(cast(list[Any], drops)) == CLEARANCE_RAYS
+            ):
+                raise ValueError(f"frame record {index} clearance needs {CLEARANCE_RAYS} rays")
+            rays = [*cast(list[Any], walls), *cast(list[Any], drops)]
+            values[index] = [float(value) for value in rays]
+            mask[index] = True
+        return values, mask

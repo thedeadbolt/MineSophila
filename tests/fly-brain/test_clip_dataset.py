@@ -253,3 +253,36 @@ def test_action_targets_weight_standing_still_and_mask_the_final_linger() -> Non
         early.weights[0],
         [0.25, 1.0, 1.0],
     )
+
+
+def test_an_old_cache_loads_with_no_clearance(tmp_path: Path) -> None:
+    original = dataset()
+    path = tmp_path / "old.npz"
+    original.save(path)
+    with np.load(path) as values:
+        kept = {key: values[key] for key in values.files if not key.startswith("clearance")}
+    np.savez_compressed(path, **kept)
+
+    loaded = CachedClipDataset.load(path)
+
+    assert loaded.clearance.shape == (5, 18)
+    assert not loaded.clearance_mask.any()
+
+
+def test_clearance_round_trips_and_reads_as_nearness(tmp_path: Path) -> None:
+    clearance = np.full((5, 18), 6.0, dtype=np.float32)
+    clearance[0, :4] = [0.0, 3.0, 6.0, 9.0]
+    original = replace(
+        dataset(),
+        clearance=clearance,
+        clearance_mask=np.array([True, False, True, True, True]),
+    )
+    path = tmp_path / "clips.npz"
+    original.save(path)
+
+    loaded = CachedClipDataset.load(path)
+    nearness, mask = loaded.clearance_targets("train")
+
+    assert nearness.shape == (1, 2, 18)
+    assert nearness[0, 0, :4].tolist() == pytest.approx([1.0, 0.5, 0.0, 0.0])
+    assert mask[0].tolist() == [True, False]
