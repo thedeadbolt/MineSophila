@@ -53,6 +53,17 @@ class EpisodeResult:
     final_distance: float | None
     trace: list[dict[str, float | None]] = field(default_factory=list[dict[str, float | None]])
 
+    def turn_toward_fraction(self, threshold_deg: float = 5.0) -> float | None:
+        """Of the ticks where the honey lies more than ``threshold_deg`` off the heading and the
+        fly turns, the fraction whose turn points towards it."""
+        hits: list[bool] = []
+        for row in self.trace:
+            error, turn = row.get("yaw_error_deg"), row.get("turn_rate")
+            if error is None or turn is None or abs(error) <= threshold_deg or turn == 0.0:
+                continue
+            hits.append(np.sign(error) == np.sign(turn))
+        return float(np.mean(hits)) if hits else None
+
     def summary(self) -> dict[str, Any]:
         encode = [row["encode_ms"] for row in self.trace if row["encode_ms"] is not None]
         agent = [row["agent_ms"] for row in self.trace if row["agent_ms"] is not None]
@@ -66,6 +77,7 @@ class EpisodeResult:
             "failure": self.failure,
             "min_distance": self.min_distance,
             "final_distance": self.final_distance,
+            "turn_toward_fraction": self.turn_toward_fraction(),
             "encode_ms_median": float(np.median(encode)) if encode else None,
             "agent_ms_median": float(np.median(agent)) if agent else None,
         }
@@ -84,6 +96,23 @@ def _distance(observation: Observation) -> float | None:
     feet = cast(list[float], position)
     honey = cast(list[float], centre)
     return float(np.hypot(honey[0] - feet[0], honey[2] - feet[2]))
+
+
+def _yaw_error(observation: Observation) -> float | None:
+    """The teacher's yaw error to the honey (Steering.toward): wrap(atan2(-dx, dz) - yaw) in
+    degrees, positive when the honey lies to the right, the sign a turn towards it takes."""
+    truth = observation.truth
+    if not isinstance(truth, dict):
+        return None
+    position, centre, yaw = truth.get("position"), truth.get("target_center"), truth.get("yaw")
+    if not isinstance(position, list) or not isinstance(centre, list):
+        return None
+    if not isinstance(yaw, int | float):
+        return None
+    feet = cast(list[float], position)
+    honey = cast(list[float], centre)
+    heading = np.degrees(np.arctan2(-(honey[0] - feet[0]), honey[2] - feet[2]))
+    return float((heading - float(yaw) + 180.0) % 360.0 - 180.0)
 
 
 def _rgb(observation: Observation) -> NDArray[np.uint8]:
@@ -135,6 +164,7 @@ def run_episode(
             {
                 "step": float(steps),
                 "distance": distance,
+                "yaw_error_deg": _yaw_error(observation),
                 "presence": output.presence_probability,
                 "forward": command.forward,
                 "turn_rate": command.turn_rate,

@@ -27,6 +27,7 @@ class FakeConnection:
         # so only the horizontal distance (the teacher's reach rule) matches `distance`.
         truth = {
             "position": [0.0, 65.0, 0.0],
+            "yaw": 0.0,
             "target": {"target_present": True, "distance_blocks": self.distance + 5.0},
             "target_center": [self.distance, 64.5, 0.0],
         }
@@ -145,3 +146,13 @@ def test_a_constant_agent_repeats_one_command_and_ignores_the_frame() -> None:
 
     np.testing.assert_allclose(step.actions, [0.66, 0.0, 0.0])
     assert step.presence_probability == 0.0
+
+
+def test_episodes_score_whether_each_turn_points_at_the_honey() -> None:
+    # Feet at the origin facing +z (yaw 0); the honey lies along +x, which the teacher's
+    # rule wrap(atan2(-dx, dz) - yaw) puts 90 degrees to the left (negative).
+    right = episode(FakeConnection(10.0), FakeAgent(0.0), max_steps=3)
+
+    assert right.trace[0]["yaw_error_deg"] == -90.0
+    # The fake agent always turns right (+2), away from the honey.
+    assert right.summary()["turn_toward_fraction"] == 0.0
