@@ -2773,6 +2773,10 @@ def _run_live(args: argparse.Namespace) -> int:
             pitch_limits=_pitch_limits(args.pitch_limits),
         )
         for scene_index in _scene_indexes(args.scene_indexes):
+            if recorder is not None and recorder.frames:
+                # Keep what is recorded so far, beside the final file, in case the run fails.
+                partial = cast(Path, args.record_dagger)
+                recorder.save(partial.with_name(partial.name + ".partial.npz"))
             result = run_episode(
                 connection,
                 session.encoder,
@@ -2796,8 +2800,10 @@ def _run_live(args: argparse.Namespace) -> int:
     if recorder is not None:
         if not connection_privileged:
             raise ValueError("DAgger needs a privileged connection for the teacher's labels")
-        recorder.save(cast(Path, args.record_dagger))
-        print(f"DAgger: {recorder.frames} frames -> {args.record_dagger}", flush=True)
+        final = cast(Path, args.record_dagger)
+        recorder.save(final)
+        final.with_name(final.name + ".partial.npz").unlink(missing_ok=True)
+        print(f"DAgger: {recorder.frames} frames -> {final}", flush=True)
     scored = [r for r in results if r["min_distance"] is not None]
     report = {
         "format": "fly-brain-live-report-v1",

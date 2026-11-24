@@ -272,3 +272,18 @@ def test_traces_keep_truth_and_senses_for_analysis() -> None:
     assert row["yaw"] == 0.0
     assert "visible_pixels" in row
     assert "bumped" in row
+
+
+class RefusingConnection(FakeConnection):
+    def reset(
+        self, scene: Any, seed: int, capture: Any, start: Any = None, scene_index: int = 0
+    ) -> Observation:
+        raise ControlError("INVALID_REQUEST", "the scene has no placeable first viewpoint")
+
+
+def test_a_refused_reset_skips_the_episode_instead_of_ending_the_run() -> None:
+    result = episode(RefusingConnection(10.0), FakeAgent(1.0), max_steps=3)
+
+    assert result.failure == "RESET:INVALID_REQUEST"
+    assert result.steps == 0
+    assert not result.reached

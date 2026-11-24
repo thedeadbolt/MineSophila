@@ -228,7 +228,13 @@ def run_episode(
         raise ValueError("an episode needs positive max_steps and reach_distance")
     if not abs(turn_before_deg) < 180.0:
         raise ValueError("turn_before_deg must lie within (-180, 180)")
-    observation = connection.reset(scene, seed, capture, scene_index=scene_index)
+    try:
+        observation = connection.reset(scene, seed, capture, scene_index=scene_index)
+    except ControlError as error:
+        # Some scenes refuse a reset (for example no placeable first viewpoint): skip them.
+        return EpisodeResult(
+            scene, seed, scene_index, 0, False, None, f"RESET:{error.code}", None, None
+        )
     turned = 0.0
     if turn_before_deg != 0.0:
         observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
