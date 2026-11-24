@@ -203,8 +203,33 @@ Levels 2 and 3 come from `probe-goal-store`.
 - **v2's gains come from the readout.** Reading thresholded PFL3 and the steering outputs as
   release cut hidden error by 13.5° and visible error by 10°.
 - **The information is there:** in v1, FC2 minus EPG alone decodes hidden bearing at 50.8°.
-- **Next:** v3 adds a training-only goal-phase target (FC2 = EPG + k·bearing on honey-present
-  frames). v4 adds thresholded steering outputs with learned thresholds.
+
+### v3–v6 and the 9i close-out (2026-11-24)
+
+All on the GPU at batch 20 and 400 steps. v4–v6 are saved as run folders under
+`runs/goal-store-v{4,5,6}/`, holding the config, manifest, report, checkpoint and probe.
+
+| Run | Change from v2 | Hidden bearing | Visible bearing | Presence | Gate (visible / hidden) |
+|---|---|---:|---:|---:|---:|
+| v3 | goal-phase target, weight 1 | 68.2° | 46.8° | 0.781 | 0.27 / 0.25 |
+| v4 | threshold steering outputs, learned thresholds | 57.8° | 42.0° | 0.714 | 0.06 / 0.06 |
+| v5 | sign-aware plastic rule (8220c1f) | 53.75° | 43.3° | 0.723 | 0.04 / 0.04 |
+| v6 | v5 + goal-phase target, weight 0.3 | 55.1° | 42.3° | **0.792** | 0.15 / 0.13 |
+
+- **In v3, FC2 carried the goal in activity** (write error 57°, hold drift 27°), but through
+  the activity path, not through the store.
+- **The store stayed unused in every run.** Freezing, erasing, shutting the gate and rotating
+  the store each moved hidden error by under 0.05°. In v6 the stored pattern sits 154° from the
+  goal.
+- **Why:**
+  - a gate that starts closed gets no learning signal;
+  - a gate that starts open writes noise that the readout learns to ignore;
+  - the goal target is met more cheaply through activity than through the store.
+- **Decision (9i close-out):** freeze **v5** as the 9i model: v2's result reproduced under the
+  current code, with a run folder. Record the goal store as a documented negative result.
+  Fitting the write path alone first (as the compass was fitted) moves to after the deadline.
+- **Known issue:** v4's probe reports a write error of 275°, which is not a valid circular
+  error. `goal_hold_metrics` needs a check before its v4 numbers are used.
 
 ## Level 4 (batch B), test split
 

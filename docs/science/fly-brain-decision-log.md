@@ -177,3 +177,24 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
 - **Decision:** stop tuning end-to-end. Next, fit the write path in isolation (the stage-3
   `fit-goal-memory` write fit) so the store starts in a working state, as the staged fit did for
   the compass, and only then train end to end.
+
+## 2026-11-24: Close 9i on v5; an action head on descending-neuron release closes Slice 9
+
+- **Decision (9i):**
+  - v5 is the 9i model: the release readout, with the store present but unused.
+  - The goal store is recorded as a negative result, and work on it resumes after the deadline
+    (fit the write path first).
+- **Decision (action head):**
+  - teacher forward, turn and pitch commands are read from the *release* of the steering-output
+    neurons (DNa02, DNb01, LAL…) by a linear map, standing in for the ventral nerve cord;
+  - it is trained with localisation, on visible and hidden frames, since the teacher still acts
+    on the honey's true position while it is hidden.
+- **Why release, and why linear:** as for localisation, nonlinearity should come from modelled
+  neurons, not from an artificial decoder.
+- **Comparisons:**
+  - graded, threshold and spiking steering outputs;
+  - threshold and spiking fan-shaped-body goal circuit;
+  - a visual-projection shortcut ablation;
+  - a GRU control trained on the same frames (three seeds).
+- **Deferred:** threshold or spiking compass (needs an integrator re-fit) and visual projection
+  (needs a level-1 retrain).

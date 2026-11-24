@@ -418,3 +418,20 @@ write-path code.
   readout, the fitted-integrator compass and the 16.8° ceiling.
 - `trace-clip` gains the plastic weights' column profile and `goal_phase`.
 - Results doc, plan status, viewer comments (#32, #33).
+
+## Status, 2026-11-24: 9i closed
+
+- R1–R3 landed. R4 ran as goal-store v1–v6 (results in
+  `docs/science/connectome-clip-memory-results.md`, "v3–v6 and the 9i close-out").
+- **9i model:** v5 (`runs/goal-store-v5/`): 53.75° hidden bearing and 43.3° visible on batch B
+  level 3, against about 65° for the GRUs and the 16.8° dead-reckoning ceiling.
+- **Goal store:** a documented negative result. It trains, but the model never uses it
+  (every knockout is null).
+- **Viewer deliverables:** `trace-clip` writes the goal phase and strength, the plastic weights,
+  the per-neuron input and output angles, the bump phase, component flow and gains, and the
+  bump gain in its header (4ea31b1).
+- **Deferred past the deadline:**
+  - stage-3 write-path fit before end-to-end training;
+  - batch A runs and seeds;
+  - one GPU result checked against the CPU;
+  - full-input normalisation.
