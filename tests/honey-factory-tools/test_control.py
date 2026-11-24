@@ -95,7 +95,11 @@ class FakeServer:
                     }
                     blobs = [bytes([index] * 12)]
                     if self.privileged:
-                        header |= {"truth": {"yaw": 0.0}, "commands": {"executed": "student"}}
+                        header |= {
+                            "truth": {"yaw": 0.0},
+                            "commands": {"executed": "student"},
+                            "teacher_label": {"command": {"turn_rate": 3.0}, "mode": "track"},
+                        }
                         blobs += [bytes(4), bytes(4)]
                     _send(connection, header, blobs)
 
@@ -128,6 +132,7 @@ def test_reset_and_step_decode_senses_and_frames(server: FakeServer, tmp_path: P
     assert (step.width, step.height) == (2, 2)
     assert step.mask is None, "a student sees no mask"
     assert step.truth is None, "a student sees no truth"
+    assert step.teacher_label is None, "a student gets no teacher labels"
     assert step.senses["last_command"] == {
         "forward": 1.0,
         "strafe": 0.0,
@@ -144,6 +149,7 @@ def test_privileged_observations_carry_masks_and_truth(tmp_path: Path) -> None:
     with control.ControlClient.connect(fake.connection_file(tmp_path)) as client:
         observation = client.reset(SCENE, seed=3, capture=CAPTURE)
     assert observation.truth == {"yaw": 0.0}
+    assert observation.teacher_label == {"command": {"turn_rate": 3.0}, "mode": "track"}
     assert observation.mask == bytes(4)
     assert observation.unoccluded_mask == bytes(4)
 

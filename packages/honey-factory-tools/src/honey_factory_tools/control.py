@@ -74,6 +74,8 @@ class Observation:
     commands: Json | None = None
     mask: bytes | None = None
     unoccluded_mask: bytes | None = None
+    # Privileged only: the clip generator's teacher's decision for the next tick (DAgger).
+    teacher_label: Json | None = None
 
 
 class ControlClient:
@@ -164,6 +166,7 @@ class ControlClient:
             commands=header.get("commands"),
             mask=masks[0],
             unoccluded_mask=masks[1],
+            teacher_label=header.get("teacher_label"),
         )
 
     def _request(self, header: Json) -> tuple[Json, list[bytes]]:
