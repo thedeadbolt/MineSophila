@@ -6,7 +6,9 @@ import json
 import resource
 import subprocess
 import sys
+import threading
 import time
+from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -124,6 +126,7 @@ from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, ru
 from fly_brain.live.agent import ConstantAgent
 from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
 from fly_brain.live.launch import GameSession, live_control_command
+from fly_brain.live.student import answer_student
 from fly_brain.models import (
     ActionHead,
     ActionPrediction,
@@ -174,6 +177,7 @@ from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
 from honey_factory_tools.control import ControlClient
+from honey_factory_tools.student import StudentClient
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -370,6 +374,17 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument("--cube-face-size", type=int, default=1024)
     live.add_argument("--out-dir", required=True, type=Path, help="episodes and summary go here")
     _add_live_arguments(live)
+    drive = commands.add_parser(
+        "drive-student",
+        help="generate a student clip dataset (ADR 0033) with the trained brain driving",
+    )
+    drive.add_argument("dataset_config", type=Path, help="clip dataset config with clips.student")
+    drive.add_argument("--root", required=True, type=Path, help="output folder for the dataset")
+    drive.add_argument("--instances", type=int, default=1, help="game instances at once")
+    drive.add_argument("--mod-dir", type=Path, default=Path("packages/honey-factory"))
+    drive.add_argument("--pitch-limits", default=None, help="neck limit LOW,HIGH, e.g. 0,45")
+    drive.add_argument("--start-timeout", type=float, default=900.0)
+    _add_live_arguments(drive)
     merge = commands.add_parser(
         "merge-clip-caches", help="concatenate clip caches built for the same brain inputs"
     )
@@ -2700,6 +2715,100 @@ def _mean_or_none(values: list[float | None]) -> float | None:
     return float(np.mean(present)) if present else None
 
 
+class _LockedEncoder:
+    """One frame encoder shared by several student threads, one frame at a time."""
+
+    def __init__(self, encoder: FrameEncoder) -> None:
+        self.encoder = encoder
+        self.lock = threading.Lock()
+
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
+        with self.lock:
+            return self.encoder.encode(rgb, senses)
+
+
+def _student_motor(dataset_config: Path) -> dict[str, float]:
+    """The dataset's motor limits: its clips.motor over the mod's defaults."""
+    motor = {
+        "max_turn_rate": 9.0,
+        "max_turn_accel": 1.8,
+        "max_pitch_rate": 6.0,
+        "max_pitch_accel": 1.2,
+    }
+    values = cast(dict[str, Any], json.loads(dataset_config.read_text()))
+    clips = cast(dict[str, Any], values.get("clips") or {})
+    if clips.get("student") is not True:
+        raise ValueError("drive-student needs a dataset config with clips.student: true")
+    motor.update({k: float(v) for k, v in cast(dict[str, Any], clips.get("motor") or {}).items()})
+    return motor
+
+
+def _drive_student(args: argparse.Namespace) -> int:
+    """Run honey-factory-tools generate on a student config and answer every student link."""
+    motor = _student_motor(args.dataset_config)
+    session = _live_session(args)
+    head = session.model.action_head
+    assert head is not None
+    mapper = ActionMapper(head.columns, motor, pitch_limits=_pitch_limits(args.pitch_limits))
+    encoder = _LockedEncoder(session.encoder)
+    mod = args.mod_dir.resolve()
+    files = [
+        mod / "build" / "run" / f"instance-{i}" / "honey-factory-student.json"
+        for i in range(args.instances)
+    ]
+    for file in files:
+        file.unlink(missing_ok=True)
+    args.root.mkdir(parents=True, exist_ok=True)
+    log = (args.root / "generate.log").open("w")
+    command = [
+        "uv",
+        "run",
+        "honey-factory-tools",
+        "generate",
+        "--instances",
+        str(args.instances),
+        "--root",
+        str(args.root.resolve()),
+        "--project",
+        str(mod),
+        str(args.dataset_config.resolve()),
+    ]
+    generator = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+    summaries: list[dict[str, int]] = []
+    errors: list[BaseException] = []
+
+    def drive(file: Path) -> None:
+        try:
+            deadline = time.monotonic() + args.start_timeout
+            while not file.exists():
+                if generator.poll() is not None:
+                    raise RuntimeError(f"generation ended before {file} appeared")
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f"no {file} within {args.start_timeout:.0f} s")
+                time.sleep(1.0)
+            time.sleep(0.5)
+            with StudentClient.connect(file) as client:
+                agent = BrainAgent(session.model, session.parameters)
+                summary = answer_student(client, encoder, agent, mapper)
+            print(json.dumps({"instance": file.parent.name, **summary}), flush=True)
+            summaries.append(summary)
+        except BaseException as error:  # reported after the run
+            errors.append(error)
+
+    threads = [threading.Thread(target=drive, args=(file,), daemon=True) for file in files]
+    for thread in threads:
+        thread.start()
+    code = generator.wait()
+    for thread in threads:
+        thread.join(timeout=30)
+    log.close()
+    total = {key: sum(s[key] for s in summaries) for key in ("clips", "reached", "ticks")}
+    print(
+        json.dumps({"generate_exit": code, **total, "errors": [str(e) for e in errors]}), flush=True
+    )
+    return 0 if code == 0 and not errors else 1
+
+
 def _merge_clip_caches(args: argparse.Namespace) -> int:
     merged = merge_clip_caches([CachedClipDataset.load(path) for path in args.caches])
     merged.save(args.out)
@@ -3970,6 +4079,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_live(args)
         if args.command == "merge-clip-caches":
             return _merge_clip_caches(args)
+        if args.command == "drive-student":
+            return _drive_student(args)
         if args.command == "list-runs":
             return _list_runs(args)
         if args.command == "probe-goal-store":
