@@ -23,7 +23,7 @@ class FakeConnection:
         self.resets: list[dict[str, Any]] = []
 
     def _observation(self, index: int) -> Observation:
-        truth = {"target": {"distance": self.distance}}
+        truth = {"target": {"target_present": True, "distance_blocks": self.distance}}
         return Observation(index, 2, 1, dict(SENSES), bytes(6), truth=truth)
 
     def reset(

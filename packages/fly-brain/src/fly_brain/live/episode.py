@@ -78,7 +78,8 @@ def _distance(observation: Observation) -> float | None:
     target = truth.get("target")
     if not isinstance(target, dict):
         return None
-    value = cast(dict[str, Any], target).get("distance")
+    # The dataset contract's target object (SampleRecord.targetJson) names it distance_blocks.
+    value = cast(dict[str, Any], target).get("distance_blocks")
     return float(value) if isinstance(value, int | float) else None
 
 
