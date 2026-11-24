@@ -7,6 +7,7 @@ import resource
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -120,6 +121,7 @@ from fly_brain.datasets import (
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
+from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.models import (
     ActionHead,
     ActionPrediction,
@@ -321,8 +323,16 @@ def _parser() -> argparse.ArgumentParser:
         "run-live",
         help="drive Honey Factory with a trained brain through the control protocol",
     )
+    live.add_argument("--connection-file", type=Path, help="honey-factory-control.json")
     live.add_argument(
-        "--connection-file", required=True, type=Path, help="honey-factory-control.json"
+        "--launch",
+        action="store_true",
+        help="start the game (LiveControl game test) and stop it afterwards",
+    )
+    live.add_argument("--student", action="store_true", help="launch a student server")
+    live.add_argument("--mod-dir", type=Path, default=Path("packages/honey-factory"))
+    live.add_argument(
+        "--game-run-dir", type=Path, default=Path("packages/honey-factory/build/run/liveControl")
     )
     live.add_argument("--scene", default='{"preset": "level1"}', help="scene recipe as JSON")
     live.add_argument("--seed", type=int, required=True)
@@ -2659,7 +2669,25 @@ def _run_live(args: argparse.Namespace) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = args.out_dir / "episodes.jsonl"
     results: list[dict[str, Any]] = []
-    with ControlClient.connect(args.connection_file) as connection:
+    with ExitStack() as stack:
+        if args.launch:
+            run_dir = args.game_run_dir.resolve()
+            game = stack.enter_context(
+                GameSession(
+                    live_control_command(
+                        args.mod_dir.resolve(), run_dir, privileged=not args.student
+                    ),
+                    run_dir,
+                    cwd=args.mod_dir.resolve(),
+                    log=args.out_dir / "game.log",
+                )
+            )
+            connection_file = game.connection_file
+        elif args.connection_file is not None:
+            connection_file = args.connection_file
+        else:
+            raise ValueError("give --connection-file, or --launch to start the game")
+        connection = stack.enter_context(ControlClient.connect(connection_file))
         if not connection.privileged:
             print("student connection: episodes cannot be scored for success", flush=True)
         mapper = ActionMapper(head.columns, cast(dict[str, float], connection.settings["motor"]))
