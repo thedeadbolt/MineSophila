@@ -7,7 +7,7 @@ import resource
 import subprocess
 import sys
 import time
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -119,6 +119,7 @@ from fly_brain.datasets import (
 )
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
+from fly_brain.live import AgentStep, BrainAgent, FrameEncoder
 from fly_brain.models import (
     ActionHead,
     ActionPrediction,
@@ -163,8 +164,11 @@ from fly_brain.models import (
 )
 from fly_brain.models.connectome_clips import GoalAuxiliary, action_metrics
 from fly_brain.tasks import HoneyLocalizationPrediction, evaluate_localization
+from fly_vision.config import FlyVisionConfig
+from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
-from fly_vision.projection import to_unit
+from fly_vision.projection import honey_factory_panorama, to_unit
+from honey_factory_tools.clips import iter_clips
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -303,6 +307,15 @@ def _parser() -> argparse.ArgumentParser:
         help="cell types to silence together (repeatable); default: PFL3, PFL, FC2, EPG, DNa02",
     )
     knockout.add_argument("--report", type=Path, help="default: RUN_DIR/knockouts.json")
+    replay = commands.add_parser(
+        "replay-clip",
+        help="replay a recorded clip through the live encoder and agent; compare with offline",
+    )
+    replay.add_argument("dataset", type=Path, help="Honey Factory clip dataset directory")
+    replay.add_argument("--clip-id", required=True)
+    replay.add_argument("--port-cache", required=True, type=Path, help="its port-value cache")
+    _add_live_arguments(replay)
+    replay.add_argument("--report", required=True, type=Path)
     trace = commands.add_parser(
         "trace-clip",
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
@@ -2471,6 +2484,142 @@ def _trace_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
+    parser.add_argument("--layout-cache", required=True, type=Path)
+    parser.add_argument("--connectome-root", required=True, type=Path)
+    parser.add_argument("--frontend-checkpoint", required=True, type=Path)
+    parser.add_argument("--matrix-cache", required=True, type=Path)
+    parser.add_argument("--width", type=int, default=2480, help="PANORAMA_310 frame width")
+    parser.add_argument("--height", type=int, default=1280, help="PANORAMA_310 frame height")
+
+
+@dataclass(frozen=True)
+class _LiveSession:
+    model: ConnectomeClipModel
+    parameters: BrainParameters
+    encoder: FrameEncoder
+    model_config: ConnectomeModelConfig
+    graph: ConnectomeGraph
+
+
+def _live_session(args: argparse.Namespace) -> _LiveSession:
+    """The trained run's model and the frame encoder its port-value cache was built with."""
+    model_config, transitions, _ = _load_connectome_clip_config(args.run_dir / "config.json")
+    if not model_config.action_components:
+        raise ValueError("live control needs a run trained with an action head")
+    layout_dataset = CachedStillDataset.load(args.layout_cache)
+    layout = _cached_sensor_layout([layout_dataset])
+    graph, _, components, input_map, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    brain = compiler.compile()
+    model = ConnectomeClipModel(
+        brain,
+        transitions,
+        readout_signal=model_config.readout_signal,
+        action_head=_clip_action_head(brain, components, model_config),
+    )
+    values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
+    frontend, _ = _connectome_frontend(
+        model_config, args.frontend_checkpoint, [layout_dataset], input_map, 64
+    )
+    if frontend is None:
+        raise ValueError("live control needs the frozen frontend the port caches were built with")
+    lattice = default_lattice()
+    eye = FlyEye(
+        lattice,
+        honey_factory_panorama(args.width, args.height),
+        FlyVisionConfig(),
+        cache_dir=args.matrix_cache,
+    )
+    pen = model_config.self_motion_input == "pen_yaw"
+    encoder = FrameEncoder(
+        eye,
+        frontend.transform,
+        valid=np.asarray(eye.sm.valid, dtype=np.bool_),
+        directions=to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]),
+        self_motion_signs=_self_motion_signs(graph) if pen else None,
+        self_motion_scale=model_config.self_motion_scale if pen else 0.0,
+    )
+    return _LiveSession(model, BrainParameters(**cast(Any, values)), encoder, model_config, graph)
+
+
+def _replay_clip(args: argparse.Namespace) -> int:
+    """Deterministic replay: recorded frames through the live path, against the offline path."""
+    session = _live_session(args)
+    cache = CachedClipDataset.load(args.port_cache)
+    if args.clip_id not in cache.clip_ids:
+        raise ValueError(f"clip {args.clip_id!r} is not in the port cache")
+    index = cache.clip_ids.index(args.clip_id)
+    split = cache.splits[index]
+    row = [i for i, name in enumerate(cache.splits) if name == split].index(index)
+    batch = _connectome_clip_batch(cache, split, session.model_config, session.graph)
+    length = int(batch.time_mask[row].sum())
+    cached = batch.features[row, :length]
+    offline = session.model.run(
+        session.parameters, cached[None], batch.time_mask[row : row + 1, :length]
+    )
+    offline_actions = session.model.predict_actions(
+        session.parameters, cached[None], batch.time_mask[row : row + 1, :length]
+    )[0]
+    clip = next(
+        (c for c in iter_clips(args.dataset) if str(c.record["clip_id"]) == args.clip_id), None
+    )
+    if clip is None:
+        raise ValueError(f"clip {args.clip_id!r} is not in {args.dataset}")
+    agent = BrainAgent(session.model, session.parameters)
+    ports: list[NDArray[np.float32]] = []
+    steps: list[AgentStep] = []
+    encode_seconds: list[float] = []
+    step_seconds: list[float] = []
+    for frame in clip.frames():
+        labels = frame.labels.get("tick_labels")
+        if labels is None:
+            continue
+        started = time.perf_counter()
+        values = session.encoder.encode(np.asarray(frame.rgb, dtype=np.uint8), labels["senses"])
+        encoded = time.perf_counter()
+        steps.append(agent.step(values))
+        encode_seconds.append(encoded - started)
+        step_seconds.append(time.perf_counter() - encoded)
+        ports.append(values)
+    if len(ports) != length:
+        raise ValueError(f"replayed {len(ports)} tick frames, the cache holds {length}")
+    live_ports = np.stack(ports)
+    report = {
+        "format": "fly-brain-replay-report-v1",
+        "git_revision": _git_revision(),
+        "run_dir": str(args.run_dir),
+        "clip_id": args.clip_id,
+        "frames": length,
+        "max_abs_port_difference": float(np.max(np.abs(live_ports - cached))),
+        "max_abs_action_difference": float(
+            np.max(np.abs(np.stack([s.actions for s in steps]) - offline_actions))
+        ),
+        "max_abs_presence_difference": float(
+            np.max(
+                np.abs(
+                    np.array([s.presence_probability for s in steps])
+                    - offline.presence_probability[0]
+                )
+            )
+        ),
+        "max_abs_direction_difference": float(
+            np.max(np.abs(np.stack([s.direction for s in steps]) - offline.direction[0]))
+        ),
+        "latency_ms": {
+            "encode_median": 1000 * float(np.median(encode_seconds)),
+            "agent_step_median": 1000 * float(np.median(step_seconds[1:] or step_seconds)),
+            "agent_first_step": 1000 * step_seconds[0],
+        },
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=2, sort_keys=True), flush=True)
+    return 0
+
+
 _DEFAULT_KNOCKOUTS: dict[str, tuple[str, ...]] = {
     "PFL3": ("PFL3",),
     "PFL": ("PFL1", "PFL2", "PFL3"),
@@ -3603,6 +3752,8 @@ def main(argv: list[str] | None = None) -> int:
             return _trace_clip(args)
         if args.command == "knockout-actions":
             return _knockout_actions(args)
+        if args.command == "replay-clip":
+            return _replay_clip(args)
         if args.command == "list-runs":
             return _list_runs(args)
         if args.command == "probe-goal-store":
