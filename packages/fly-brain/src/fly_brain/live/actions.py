@@ -29,6 +29,10 @@ class ActionMapper:
             if value is None or not np.isfinite(value) or value <= 0:
                 raise ValueError(f"motor settings need a positive {limit}")
 
+    @property
+    def max_turn_rate(self) -> float:
+        return float(self.motor["max_turn_rate"])
+
     def command(self, actions: NDArray[np.floating]) -> Command:
         values = np.asarray(actions, dtype=np.float64)
         if values.shape != (len(self.columns),):

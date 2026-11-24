@@ -20,6 +20,7 @@ class FakeConnection:
         self.distance = distance
         self.fail_at = fail_at
         self.commands: list[Command | None] = []
+        self.yaw = 0.0
         self.resets: list[dict[str, Any]] = []
 
     def _observation(self, index: int) -> Observation:
@@ -27,7 +28,7 @@ class FakeConnection:
         # so only the horizontal distance (the teacher's reach rule) matches `distance`.
         truth = {
             "position": [0.0, 65.0, 0.0],
-            "yaw": 0.0,
+            "yaw": self.yaw,
             "target": {"target_present": True, "distance_blocks": self.distance + 5.0},
             "target_center": [self.distance, 64.5, 0.0],
         }
@@ -53,6 +54,8 @@ class FakeConnection:
         self.commands.append(student)
         if self.fail_at is not None and len(self.commands) == self.fail_at:
             raise ControlError("OUT_OF_ARENA", "left the arena")
+        if student is not None:
+            self.yaw += student.turn_rate
         if student is not None and student.forward > 0:
             self.distance -= 1.0
         return self._observation(len(self.commands))
@@ -156,3 +159,25 @@ def test_episodes_score_whether_each_turn_points_at_the_honey() -> None:
     assert right.trace[0]["yaw_error_deg"] == -90.0
     # The fake agent always turns right (+2), away from the honey.
     assert right.summary()["turn_toward_fraction"] == 0.0
+
+
+def test_a_turned_start_spins_the_body_before_the_agent_drives() -> None:
+    connection, agent = FakeConnection(10.0), FakeAgent(0.0)
+
+    result = episode(connection, agent, max_steps=3, turn_before_deg=-45.0)
+
+    turning = connection.commands[: len(connection.commands) - 3]
+    assert turning
+    assert all(c is not None and c.turn_rate <= 0.0 and c.forward == 0.0 for c in turning)
+    assert all(abs(c.turn_rate) <= 9.0 for c in turning if c is not None)
+    assert result.steps == 3
+    assert abs(result.turned_deg + 45.0) <= 2.0
+
+
+def test_turn_signs_are_fixed_per_scene_and_use_both_directions() -> None:
+    from fly_brain.cli import _turn_sign  # pyright: ignore[reportPrivateUsage]
+
+    signs = [_turn_sign(778, index) for index in range(20)]
+
+    assert signs == [_turn_sign(778, index) for index in range(20)]
+    assert set(signs) == {-1.0, 1.0}

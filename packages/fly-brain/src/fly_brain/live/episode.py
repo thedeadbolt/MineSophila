@@ -52,6 +52,7 @@ class EpisodeResult:
     min_distance: float | None
     final_distance: float | None
     trace: list[dict[str, float | None]] = field(default_factory=list[dict[str, float | None]])
+    turned_deg: float = 0.0
 
     def turn_toward_fraction(self, threshold_deg: float = 5.0) -> float | None:
         """Of the ticks where the honey lies more than ``threshold_deg`` off the heading and the
@@ -71,6 +72,7 @@ class EpisodeResult:
             "scene": self.scene,
             "seed": self.seed,
             "scene_index": self.scene_index,
+            "turned_deg": self.turned_deg,
             "steps": self.steps,
             "reached": self.reached,
             "reach_step": self.reach_step,
@@ -115,6 +117,53 @@ def _yaw_error(observation: Observation) -> float | None:
     return float((heading - float(yaw) + 180.0) % 360.0 - 180.0)
 
 
+def _yaw(observation: Observation) -> float | None:
+    truth = observation.truth
+    value = truth.get("yaw") if isinstance(truth, dict) else None
+    return float(value) if isinstance(value, int | float) else None
+
+
+def _yaw_rate(observation: Observation) -> float:
+    value = observation.senses.get("yaw_rate", 0.0)
+    return float(value) if isinstance(value, int | float) else 0.0
+
+
+def _turn_body(
+    connection: Connection,
+    observation: Observation,
+    mapper: ActionMapper,
+    degrees: float,
+    *,
+    tolerance: float = 2.0,
+    max_ticks: int = 120,
+) -> tuple[Observation, float]:
+    """Turn the body by ``degrees`` (positive right) and let it come to rest.
+
+    With a privileged truth, it steers on the true yaw with the teacher's braking rule
+    (Steering.rate: at most sqrt(2 * accel * error)); otherwise it sums commanded rates.
+    Returns the last observation and the angle actually turned.
+    """
+    start = _yaw(observation)
+    accel = float(mapper.motor.get("max_turn_accel", mapper.max_turn_rate))
+    turned = 0.0
+    for _ in range(max_ticks):
+        yaw = _yaw(observation)
+        if start is not None and yaw is not None:
+            turned = (yaw - start + 180.0) % 360.0 - 180.0
+        error = degrees - turned
+        if abs(error) <= tolerance and abs(_yaw_rate(observation)) < 0.1:
+            break
+        rate = float(
+            np.copysign(min(mapper.max_turn_rate, np.sqrt(2.0 * accel * abs(error))), error)
+        )
+        if abs(error) <= tolerance:
+            rate = 0.0
+        observation = connection.step(student=Command(turn_rate=rate))
+        if start is None or _yaw(observation) is None:
+            turned += rate
+    return observation, turned
+
+
 def _rgb(observation: Observation) -> NDArray[np.uint8]:
     return np.frombuffer(observation.rgb, dtype=np.uint8).reshape(
         observation.height, observation.width, 3
@@ -133,13 +182,24 @@ def run_episode(
     capture: Any,
     max_steps: int = 200,
     reach_distance: float = 1.5,
+    turn_before_deg: float = 0.0,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
-    (the teacher's ``reach_distance_blocks``)."""
+    (the teacher's ``reach_distance_blocks``).
+
+    ``turn_before_deg`` first turns the body by that many degrees (positive right) at the
+    server's turn-rate limit, so the brain starts facing away from the scene's viewpoint;
+    the brain then starts fresh. Those ticks are not counted as steps.
+    """
     if max_steps < 1 or reach_distance <= 0:
         raise ValueError("an episode needs positive max_steps and reach_distance")
-    agent.reset()
+    if not abs(turn_before_deg) < 180.0:
+        raise ValueError("turn_before_deg must lie within (-180, 180)")
     observation = connection.reset(scene, seed, capture, scene_index=scene_index)
+    turned = 0.0
+    if turn_before_deg != 0.0:
+        observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
+    agent.reset()
     distances: list[float] = []
     trace: list[dict[str, float | None]] = []
     reach_step: int | None = None
@@ -191,4 +251,5 @@ def run_episode(
         min(distances) if distances else None,
         distances[-1] if distances else None,
         trace,
+        turned,
     )

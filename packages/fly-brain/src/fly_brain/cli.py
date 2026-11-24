@@ -340,6 +340,12 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument(
         "--port-cache", type=Path, help="training clips, for --control-policy mean-command"
     )
+    live.add_argument(
+        "--turn-before-deg",
+        type=float,
+        default=0.0,
+        help="turn the body this far, left or right at random per episode, before the brain drives",
+    )
     live.add_argument("--mod-dir", type=Path, default=Path("packages/honey-factory"))
     live.add_argument(
         "--game-run-dir", type=Path, default=Path("packages/honey-factory/build/run/liveControl")
@@ -2663,6 +2669,16 @@ def _scene_indexes(value: str) -> list[int]:
     return [int(item) for item in value.split(",") if item.strip()]
 
 
+def _mean_or_none(values: list[float | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return float(np.mean(present)) if present else None
+
+
+def _turn_sign(seed: int, scene_index: int) -> float:
+    """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
+    return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
+
+
 def _run_live(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
     session = _live_session(args)
@@ -2720,6 +2736,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 capture=capture,
                 max_steps=args.max_steps,
                 reach_distance=args.reach_distance,
+                turn_before_deg=_turn_sign(args.seed, scene_index) * args.turn_before_deg,
             )
             summary = result.summary()
             results.append(summary)
@@ -2732,6 +2749,8 @@ def _run_live(args: argparse.Namespace) -> int:
         "git_revision": _git_revision(),
         "run_dir": str(args.run_dir),
         "policy": args.control_policy,
+        "turn_before_deg": args.turn_before_deg,
+        "turn_toward_fraction": _mean_or_none([r["turn_toward_fraction"] for r in results]),
         "scene": scene,
         "seed": args.seed,
         "episodes": len(results),
