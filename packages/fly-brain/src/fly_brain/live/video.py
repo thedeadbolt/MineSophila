@@ -23,6 +23,8 @@ from numpy.typing import NDArray
 
 STRIP_ROWS = 8
 TICKS_PER_SECOND = 20
+#: Frames wider than this are subsampled by a whole step (2480 wide becomes 1240).
+MAX_WIDTH = 1280
 
 
 def _value(status: Mapping[str, Any], name: str) -> float:
@@ -63,6 +65,8 @@ class EpisodeVideo:
 
     def add(self, rgb: NDArray[np.uint8], status: Mapping[str, Any]) -> None:
         frame = np.asarray(rgb, dtype=np.uint8)
+        step = -(-frame.shape[1] // MAX_WIDTH)
+        frame = frame[::step, ::step]
         height, width = frame.shape[:2]
         if self._process is None:
             self._shape = (height, width)
@@ -72,7 +76,7 @@ class EpisodeVideo:
                     "ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                     "-s", f"{width}x{height + STRIP_ROWS}", "-r", str(self.fps), "-i", "-",
                     "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264",
-                    "-pix_fmt", "yuv420p", "-crf", "20", str(self.path),
+                    "-preset", "veryfast", "-pix_fmt", "yuv420p", "-crf", "20", str(self.path),
                 ],
                 stdin=subprocess.PIPE,
             )  # fmt: skip

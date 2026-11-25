@@ -55,3 +55,17 @@ def test_the_status_strip_shows_bumps_and_the_command() -> None:
     assert calm.shape == (STRIP_ROWS, 40, 3)
     assert bumped[..., 0].mean() > calm[..., 0].mean()  # red for a bump
     assert bumped[..., 1].sum() > calm[..., 1].sum()  # green bar for forward speed
+
+
+@needs_ffmpeg
+def test_wide_frames_are_halved_to_keep_videos_small(tmp_path: Path) -> None:
+    path = tmp_path / "wide.mp4"
+    video = EpisodeVideo(path)
+    video.add(np.zeros((640, 2480, 3), np.uint8), {})
+    video.close()
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=width", "-of", "csv=p=0", str(path)],
+        capture_output=True, check=True, text=True,
+    )  # fmt: skip
+    assert int(probe.stdout) == 1240
