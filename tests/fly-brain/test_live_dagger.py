@@ -132,3 +132,26 @@ def test_merging_keeps_every_clips_clearance_labels(tmp_path: Path) -> None:
 
     assert merged.clearance_mask.tolist() == [True, False]
     assert merged.clearance[0, 4] == pytest.approx(1.0)
+
+
+def test_recorded_frames_keep_the_honeys_distance_through_a_merge(tmp_path: Path) -> None:
+    # Dataset bias 6: DAgger frames carry the distance too, NaN without honey.
+    recorder = DaggerRecorder(sensory_manifest=MANIFEST, source="test")
+    recorder.start("dagger-r1-s1-0", "dagger-r1-s1")
+    near = truth(0.0)
+    near["target"]["distance_blocks"] = 4.5
+    recorder.add(np.zeros(2, np.float32), [0.0] * 17, near, label(0.0))
+    absent = {
+        "position": [0, 0, 0],
+        "yaw": 0.0,
+        "target": {"target_present": False, "visible_pixels": 0},
+    }
+    recorder.add(np.zeros(2, np.float32), [0.0] * 17, absent, label(0.0))
+    recorder.finish()
+    recorded = recorder.dataset()
+
+    assert recorded.distance[0] == pytest.approx(4.5)
+    assert np.isnan(recorded.distance[1])
+    merged = merge_clip_caches([recorded, recorded])
+    assert merged.distance.shape == (4,)
+    assert merged.distance[2] == pytest.approx(4.5)

@@ -190,6 +190,7 @@ from fly_brain.models.connectome_clips import (
     clearance_metrics,
 )
 from fly_brain.tasks import HoneyLocalizationPrediction, evaluate_localization
+from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -1267,6 +1268,17 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             )
             for clip_type in test_clip_types
         },
+        # Dataset bias 6 and 12: by the honey's distance, and intervals over scenes.
+        "test_by_distance": by_distance(
+            test_prediction,
+            test,
+            threshold,
+            lambda low, high: dataset.distance_band_mask("test", low, high),
+            visible,
+        ),
+        "test_scene_intervals": scene_intervals(
+            test_prediction, test, threshold, _split_scenes(dataset, "test")
+        ),
         "temporal_diagnostics": _temporal_diagnostics(test_prediction, test, visible),
         "test_actions": _clip_action_report(model, parameters, dataset, test, model_config),
         "test_clearance": _clip_clearance_report(model, parameters, dataset, test, model_config),
@@ -1597,6 +1609,15 @@ def _select_temporal_threshold(prediction: TemporalPrediction, batch: TemporalBa
             best_score = score
             best_threshold = float(threshold)
     return best_threshold
+
+
+def _split_scenes(dataset: CachedClipDataset, split: str) -> list[str]:
+    """The scene of each batch row of ``split``, in batch order."""
+    return [
+        scene
+        for scene, name in zip(dataset.scene_ids, dataset.splits, strict=True)
+        if name == split
+    ]
 
 
 def _evaluate_temporal(

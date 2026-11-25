@@ -58,6 +58,14 @@ def truth_targets(truth: Mapping[str, Any]) -> TruthTargets:
     return TruthTargets(1.0, direction, visible)
 
 
+def truth_distance(truth: Mapping[str, Any]) -> float:
+    """Blocks to the honey from live truth (``target.distance_blocks``), NaN without honey."""
+    target = cast(dict[str, Any], truth.get("target") or {})
+    value = target.get("distance_blocks")
+    present = bool(target.get("target_present", False))
+    return float(value) if present and isinstance(value, int | float) else float("nan")
+
+
 def _command_row(label: Mapping[str, Any] | None) -> tuple[NDArray[np.float32], bool]:
     if label is None:
         return np.zeros(len(_ACTION_FIELDS), dtype=np.float32), False
@@ -110,6 +118,7 @@ class DaggerRecorder:
                 labelled,
                 clearance,
                 cleared,
+                truth_distance(truth),
             )
         )
         current["label"] = teacher_label
@@ -142,6 +151,7 @@ class DaggerRecorder:
             offsets=offsets,
             clearance=np.stack([row[5] for row in rows]),
             clearance_mask=np.array([row[6] for row in rows], dtype=np.bool_),
+            distance=np.array([row[7] for row in rows], dtype=np.float32),
             clip_ids=tuple(str(clip["clip_id"]) for clip in self._clips),
             scene_ids=tuple(str(clip["scene_id"]) for clip in self._clips),
             splits=tuple("train" for _ in self._clips),
@@ -188,6 +198,7 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
         offsets=offsets.astype(np.int64),
         clearance=np.concatenate([d.clearance for d in datasets]),
         clearance_mask=np.concatenate([d.clearance_mask for d in datasets]),
+        distance=np.concatenate([d.distance for d in datasets]),
         clip_ids=tuple(c for d in datasets for c in d.clip_ids),
         scene_ids=tuple(c for d in datasets for c in d.scene_ids),
         splits=tuple(c for d in datasets for c in d.splits),

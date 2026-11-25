@@ -48,6 +48,10 @@ def _no_clearance_mask() -> NDArray[np.bool_]:
     return np.zeros(0, dtype=np.bool_)
 
 
+def _no_distance() -> NDArray[np.float32]:
+    return np.zeros(0, dtype=np.float32)
+
+
 @dataclass(frozen=True)
 class CachedClipDataset:
     """Concatenated clip features with offsets retaining variable sequence lengths."""
@@ -70,6 +74,9 @@ class CachedClipDataset:
     clearance_mask: NDArray[np.bool_] = dataclass_field(
         default_factory=_no_clearance_mask
     )  # (frames,)
+    # (frames,): blocks from the eye to the honey, NaN without honey or in older caches
+    # (dataset bias 6: results are broken down by distance).
+    distance: NDArray[np.float32] = dataclass_field(default_factory=_no_distance)
 
     def __post_init__(self) -> None:
         sensory = np.asarray(self.sensory_features, dtype=np.float32)
@@ -91,6 +98,11 @@ class CachedClipDataset:
             if np.size(self.clearance_mask) == 0
             else np.asarray(self.clearance_mask, dtype=np.bool_)
         )
+        distance = (
+            np.full(rows, np.nan, dtype=np.float32)
+            if np.size(self.distance) == 0
+            else np.asarray(self.distance, dtype=np.float32)
+        )
         if sensory.ndim != 2 or sensory.shape[0] == 0 or sensory.shape[1] == 0:
             raise ValueError("cached clip sensory features must have non-empty shape (frames, F)")
         frames = sensory.shape[0]
@@ -104,6 +116,8 @@ class CachedClipDataset:
             raise ValueError("cached clip actions must have shape (frames, A)")
         if clearance.shape != (frames, 2 * CLEARANCE_RAYS) or clearance_mask.shape != (frames,):
             raise ValueError("cached clip clearance must have shape (frames, 18) with a mask")
+        if distance.shape != (frames,) or np.any(distance[np.isfinite(distance)] < 0):
+            raise ValueError("cached clip distances must name every frame and not be negative")
         numerical = (sensory, context, presence, direction, actions, clearance)
         if not all(np.isfinite(value).all() for value in numerical):
             raise ValueError("cached clip numerical arrays must be finite")
@@ -130,6 +144,7 @@ class CachedClipDataset:
             ("offsets", offsets),
             ("clearance", clearance),
             ("clearance_mask", clearance_mask),
+            ("distance", distance),
         ):
             object.__setattr__(self, name, readonly(value))
 
@@ -249,6 +264,21 @@ class CachedClipDataset:
             if self.clip_types[clip_index] == clip_type:
                 start, stop = self.offsets[clip_index : clip_index + 2]
                 result[row, : stop - start] = True
+        return result
+
+    def distance_band_mask(self, split: str, low: float, high: float) -> NDArray[np.bool_]:
+        """A padded mask of the split's frames whose honey is ``low`` to ``high`` blocks away
+        (low inclusive); frames without a known distance are never selected."""
+        selected = [index for index, value in enumerate(self.splits) if value == split]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
+        maximum = max(int(self.offsets[index + 1] - self.offsets[index]) for index in selected)
+        result = np.zeros((len(selected), maximum), dtype=np.bool_)
+        for row, clip_index in enumerate(selected):
+            start, stop = self.offsets[clip_index : clip_index + 2]
+            distance = self.distance[start:stop]
+            with np.errstate(invalid="ignore"):
+                result[row, : stop - start] = (distance >= low) & (distance < high)
         return result
 
     def action_batch(
@@ -395,6 +425,7 @@ class CachedClipDataset:
             offsets=self.offsets,
             clearance=self.clearance,
             clearance_mask=self.clearance_mask,
+            distance=self.distance,
             clip_ids=np.asarray(self.clip_ids),
             scene_ids=np.asarray(self.scene_ids),
             splits=np.asarray(self.splits),
@@ -425,6 +456,7 @@ class CachedClipDataset:
                     if "clearance_mask" in values.files
                     else _no_clearance_mask()
                 ),
+                distance=(values["distance"] if "distance" in values.files else _no_distance()),
             )
 
 
@@ -438,6 +470,7 @@ _ALIGNED_CLIP_FIELDS = (
     "offsets",
     "clearance",
     "clearance_mask",
+    "distance",
     "clip_ids",
     "scene_ids",
     "splits",
@@ -460,9 +493,9 @@ def combine_clip_features(
     first = parts[0][1]
     for name, part in parts[1:]:
         for field in _ALIGNED_CLIP_FIELDS:
-            if not np.array_equal(
-                np.asarray(getattr(first, field)), np.asarray(getattr(part, field))
-            ):
+            left, right = np.asarray(getattr(first, field)), np.asarray(getattr(part, field))
+            # Unknown distances are NaN in both parts.
+            if not np.array_equal(left, right, equal_nan=left.dtype.kind == "f"):
                 raise ValueError(f"clip cache part {name!r} differs in {field}")
     groups: dict[str, list[int]] = {}
     sources: dict[str, Any] = {}
@@ -514,6 +547,7 @@ def combine_clip_features(
         offsets=first.offsets,
         clearance=first.clearance,
         clearance_mask=first.clearance_mask,
+        distance=first.distance,
         clip_ids=first.clip_ids,
         scene_ids=first.scene_ids,
         splits=first.splits,
@@ -571,6 +605,7 @@ def convert_honey_factory_clips(
     sensory_rows: list[NDArray[np.float32]] = []
     context_rows: list[NDArray[np.float32]] = []
     presence_rows: list[NDArray[np.float32]] = []
+    distance_rows: list[NDArray[np.float32]] = []
     direction_rows: list[NDArray[np.float32]] = []
     visible_rows: list[NDArray[np.bool_]] = []
     action_rows: list[NDArray[np.float32]] = []
@@ -621,6 +656,7 @@ def convert_honey_factory_clips(
         context = context_adapter.convert(records)
         context_rows.append(context.values)
         presence, direction, visible = _clip_localisation_targets(records)
+        distance_rows.append(_clip_distances(records))
         presence_rows.append(presence)
         direction_rows.append(direction)
         visible_rows.append(visible)
@@ -652,6 +688,7 @@ def convert_honey_factory_clips(
         offsets=np.asarray(offsets, dtype=np.int64),
         clearance=np.concatenate(clearance_rows),
         clearance_mask=np.concatenate(clearance_mask_rows),
+        distance=np.concatenate(distance_rows),
         clip_ids=tuple(clip_ids),
         scene_ids=tuple(scene_ids),
         splits=tuple(splits),
@@ -674,6 +711,17 @@ def convert_honey_factory_clips(
     )
     result.save(output_path)
     return result
+
+
+def _clip_distances(records: list[dict[str, Any]]) -> NDArray[np.float32]:
+    """Each frame's distance to the honey in blocks (``target.distance_blocks``), NaN without it."""
+    distance = np.full(len(records), np.nan, dtype=np.float32)
+    for index, record in enumerate(records):
+        target = cast(dict[str, Any], record["target"])
+        value = target.get("distance_blocks")
+        if target.get("target_present") and isinstance(value, int | float):
+            distance[index] = float(value)
+    return distance
 
 
 def _clip_localisation_targets(

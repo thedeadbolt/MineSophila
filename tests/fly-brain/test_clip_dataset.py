@@ -286,3 +286,32 @@ def test_clearance_round_trips_and_reads_as_nearness(tmp_path: Path) -> None:
     assert nearness.shape == (1, 2, 18)
     assert nearness[0, 0, :4].tolist() == pytest.approx([1.0, 0.5, 0.0, 0.0])
     assert mask[0].tolist() == [True, False]
+
+
+def test_distance_round_trips_and_selects_frames_by_band(tmp_path: Path) -> None:
+    # Dataset bias 6: every result is broken down by the honey's distance.
+    distance = np.array([4.0, 7.0, np.nan, 12.0, 5.0], dtype=np.float32)
+    original = replace(dataset(), distance=distance)
+    path = tmp_path / "clips.npz"
+    original.save(path)
+
+    loaded = CachedClipDataset.load(path)
+
+    np.testing.assert_array_equal(np.isnan(loaded.distance), np.isnan(distance))
+    assert loaded.distance_band_mask("test", 3.0, 6.0).tolist() == [[False, False, True]]
+    assert loaded.distance_band_mask("test", 10.0, 16.0).tolist() == [[False, True, False]]
+    assert loaded.distance_band_mask("test", 6.0, 10.0).tolist() == [[False, False, False]]
+
+
+def test_an_old_cache_loads_with_unknown_distances(tmp_path: Path) -> None:
+    path = tmp_path / "old.npz"
+    dataset().save(path)
+    with np.load(path) as values:
+        kept = {key: values[key] for key in values.files if key != "distance"}
+    np.savez_compressed(path, **kept)
+
+    loaded = CachedClipDataset.load(path)
+
+    assert loaded.distance.shape == (5,)
+    assert np.isnan(loaded.distance).all()
+    assert not loaded.distance_band_mask("test", 0.0, 100.0).any()
