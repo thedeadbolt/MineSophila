@@ -4,7 +4,7 @@ import hashlib
 import json
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
@@ -31,6 +31,10 @@ class CachedStillDataset:
     sample_ids: tuple[str, ...]
     splits: tuple[str, ...]
     metadata: dict[str, Any]
+    # (B,) blocks from the eye to the honey, NaN without honey or in older caches, and the
+    # honey's visible pixels, -1 when unknown (dataset bias 6: results by distance and size).
+    distance: NDArray[np.float32] = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    visible_pixels: NDArray[np.int64] = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
 
     def __post_init__(self) -> None:
         activations = np.asarray(self.activations, dtype=np.float32)
@@ -52,10 +56,34 @@ class CachedStillDataset:
         object.__setattr__(self, "valid", readonly(valid))
         object.__setattr__(self, "coverage", readonly(coverage))
         object.__setattr__(self, "directions", readonly(directions))
+        distance = (
+            np.full(rows, np.nan, dtype=np.float32)
+            if np.size(self.distance) == 0
+            else np.asarray(self.distance, dtype=np.float32)
+        )
+        pixels = (
+            np.full(rows, -1, dtype=np.int64)
+            if np.size(self.visible_pixels) == 0
+            else np.asarray(self.visible_pixels, dtype=np.int64)
+        )
+        if distance.shape != (rows,) or pixels.shape != (rows,):
+            raise ValueError("cached distances and visible pixels must name every row")
+        object.__setattr__(self, "distance", readonly(distance))
+        object.__setattr__(self, "visible_pixels", readonly(pixels))
 
     @property
     def rows(self) -> int:
         return self.activations.shape[0]
+
+    def split_distance(self, split: str) -> NDArray[np.float32]:
+        """The distance to the honey of each sample of ``split``, in batch order."""
+        return self.distance[np.asarray([value == split for value in self.splits], dtype=np.bool_)]
+
+    def split_visible_pixels(self, split: str) -> NDArray[np.int64]:
+        """The honey's visible pixels in each sample of ``split``, in batch order."""
+        return self.visible_pixels[
+            np.asarray([value == split for value in self.splits], dtype=np.bool_)
+        ]
 
     def batch(self, split: str, *, include_coverage: bool = False) -> LocalizationBatch:
         selected = np.asarray([value == split for value in self.splits], dtype=np.bool_)
@@ -100,6 +128,8 @@ class CachedStillDataset:
             sample_ids=np.asarray(self.sample_ids),
             splits=np.asarray(self.splits),
             metadata=np.asarray(json.dumps(self.metadata, sort_keys=True)),
+            distance=self.distance,
+            visible_pixels=self.visible_pixels,
         )
 
     @classmethod
@@ -114,6 +144,14 @@ class CachedStillDataset:
                 sample_ids=tuple(str(value) for value in values["sample_ids"]),
                 splits=tuple(str(value) for value in values["splits"]),
                 metadata=json.loads(str(values["metadata"])),
+                distance=(
+                    values["distance"] if "distance" in values.files else np.zeros(0, np.float32)
+                ),
+                visible_pixels=(
+                    values["visible_pixels"]
+                    if "visible_pixels" in values.files
+                    else np.zeros(0, np.int64)
+                ),
             )
 
 
@@ -153,6 +191,11 @@ def convert_honey_factory_dataset(
     scene_ids: list[str] = []
     sample_ids: list[str] = []
     splits: list[str] = []
+    distances = np.array([_sample_distance(sample) for sample in samples], dtype=np.float32)
+    pixels = np.array(
+        [int(cast(dict[str, Any], sample["target"])["visible_pixels"]) for sample in samples],
+        dtype=np.int64,
+    )
     if not samples:
         raise ValueError("dataset contains no samples")
 
@@ -212,6 +255,8 @@ def convert_honey_factory_dataset(
         scene_ids=tuple(scene_ids),
         sample_ids=tuple(sample_ids),
         splits=tuple(splits),
+        distance=distances,
+        visible_pixels=pixels,
         metadata={
             "format": "fly-brain-cached-stills-v1",
             "source_dataset_id": dataset_id,
@@ -223,6 +268,14 @@ def convert_honey_factory_dataset(
     )
     result.save(output_path)
     return result
+
+
+def _sample_distance(sample: dict[str, Any]) -> float:
+    """A sample's distance to the honey in blocks, NaN without honey."""
+    target = cast(dict[str, Any], sample["target"])
+    value = target.get("distance_blocks")
+    present = bool(target.get("target_present"))
+    return float(value) if present and isinstance(value, int | float) else float("nan")
 
 
 def combine_batches(batches: Sequence[LocalizationBatch]) -> LocalizationBatch:

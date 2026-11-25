@@ -71,3 +71,36 @@ def test_converter_rejects_non_positive_worker_count(tmp_path: Path) -> None:
         convert_honey_factory_dataset(
             tmp_path, tmp_path / "cache.npz", matrix_cache=tmp_path, workers=0
         )
+
+
+def test_stills_keep_each_samples_distance_and_visible_pixels(tmp_path: Path) -> None:
+    # Dataset bias 6: check A reports by distance and by the honey's size in pixels.
+    from dataclasses import replace
+
+    source = replace(
+        cached_stills(),
+        distance=np.array([4.0, np.nan, 12.5], dtype=np.float32),
+        visible_pixels=np.array([900, 0, 40], dtype=np.int64),
+    )
+    path = tmp_path / "stills.npz"
+    source.save(path)
+    loaded = CachedStillDataset.load(path)
+
+    assert loaded.split_distance("test").tolist() == [12.5]
+    assert loaded.split_visible_pixels("test").tolist() == [40]
+    assert np.isnan(loaded.split_distance("validation")).all()
+
+
+def test_an_old_still_cache_loads_with_unknown_distances(tmp_path: Path) -> None:
+    path = tmp_path / "old.npz"
+    cached_stills().save(path)
+    with np.load(path) as values:
+        kept = {
+            key: values[key] for key in values.files if key not in ("distance", "visible_pixels")
+        }
+    np.savez_compressed(path, **kept)
+
+    loaded = CachedStillDataset.load(path)
+
+    assert np.isnan(loaded.distance).all()
+    assert (loaded.visible_pixels == -1).all()
