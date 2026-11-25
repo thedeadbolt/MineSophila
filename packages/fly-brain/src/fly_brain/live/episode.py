@@ -219,6 +219,12 @@ def _scoring_fields(observation: Observation) -> dict[str, float | None]:
     }
 
 
+class VideoSink(Protocol):
+    """Takes each driven frame and its trace row (see ``fly_brain.live.video``)."""
+
+    def add(self, rgb: NDArray[np.uint8], status: Mapping[str, Any]) -> None: ...
+
+
 def _rgb(observation: Observation) -> NDArray[np.uint8]:
     return np.frombuffer(observation.rgb, dtype=np.uint8).reshape(
         observation.height, observation.width, 3
@@ -242,6 +248,7 @@ def run_episode(
     episode_id: str | None = None,
     reflex: AvoidanceReflex | None = None,
     teacher: str | None = None,
+    video: VideoSink | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -256,6 +263,8 @@ def run_episode(
     A ``reflex`` (ADR 0034) adjusts each command by the brain's predicted clearance, and
     ``teacher`` names the kind of teacher labelling a privileged episode ("reactive" to match
     reactive training data).
+
+    A ``video`` gets each frame the brain drives on, with that tick's trace row.
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -328,6 +337,8 @@ def run_episode(
                 "agent_ms": 1000 * (stepped - encoded),
             }
         )
+        if video is not None:
+            video.add(_rgb(observation), trace[-1])
         steps += 1
         try:
             observation = connection.step(student=command)

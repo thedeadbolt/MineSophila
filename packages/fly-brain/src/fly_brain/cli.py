@@ -138,6 +138,7 @@ from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.live.student import answer_student
+from fly_brain.live.video import EpisodeVideo
 from fly_brain.models import (
     ActionHead,
     ActionPrediction,
@@ -368,6 +369,13 @@ def _parser() -> argparse.ArgumentParser:
         help="write the brain's inputs and the teacher's labels as a clip cache (privileged)",
     )
     live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
+    live.add_argument(
+        "--video",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="write each episode's camera frames, with a status strip, to"
+        " OUT_DIR/videos/s<seed>-scene<index>.mp4 (default on)",
+    )
     live.add_argument(
         "--teacher-kind",
         choices=("realizable", "reactive"),
@@ -3085,6 +3093,14 @@ def _run_live(args: argparse.Namespace) -> int:
                 # Keep what is recorded so far, beside the final file, in case the run fails.
                 partial = cast(Path, args.record_dagger)
                 recorder.save(partial.with_name(partial.name + ".partial.npz"))
+            video = (
+                EpisodeVideo(
+                    args.out_dir / "videos" / f"s{args.seed}-scene{scene_index}.mp4",
+                    max_turn_rate=float(connection.settings["motor"]["max_turn_rate"]),
+                )
+                if args.video
+                else None
+            )
             result = run_episode(
                 connection,
                 session.encoder,
@@ -3101,7 +3117,10 @@ def _run_live(args: argparse.Namespace) -> int:
                 episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
                 reflex=reflex,
                 teacher=args.teacher_kind,
+                video=video,
             )
+            if video is not None:
+                video.close()
             summary = result.summary()
             results.append(summary)
             with episodes_path.open("a") as stream:

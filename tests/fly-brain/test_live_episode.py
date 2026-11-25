@@ -334,3 +334,21 @@ def test_live_runs_start_turned_90_degrees_by_default() -> None:
     required += ["--connectome-root", "c", "--frontend-checkpoint", "f", "--matrix-cache", "m"]
     assert _parser().parse_args(required).turn_before_deg == 90.0
     assert _parser().parse_args([*required, "--turn-before-deg", "0"]).turn_before_deg == 0.0
+
+
+class FakeVideo:
+    def __init__(self) -> None:
+        self.frames: list[tuple[tuple[int, ...], dict[str, Any]]] = []
+
+    def add(self, rgb: NDArray[np.uint8], status: Mapping[str, Any]) -> None:
+        self.frames.append((rgb.shape, dict(status)))
+
+
+def test_an_episode_hands_each_driven_frame_and_its_tick_to_a_video() -> None:
+    video = FakeVideo()
+
+    result = episode(FakeConnection(10.0), FakeAgent(1.0), max_steps=4, video=video)
+
+    assert len(video.frames) == result.steps == 4
+    assert video.frames[0][0] == (1, 2, 3)
+    assert video.frames[1][1]["forward"] == result.trace[1]["forward"]
