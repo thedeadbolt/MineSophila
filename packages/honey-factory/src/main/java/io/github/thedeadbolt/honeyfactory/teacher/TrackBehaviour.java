@@ -22,6 +22,11 @@ public final class TrackBehaviour {
 	/** Half the body's width, which must clear known blocks. */
 	static final double BODY_RADIUS = 0.3;
 	private static final double LINE_STEP = 0.25;
+	/**
+	 * How far below the honey a standing cell beside it may be: honey on a column up to two
+	 * blocks high is within reach from the floor (jumping), as raised honey is placed.
+	 */
+	static final int REACH_BELOW_BLOCKS = 2;
 
 	private TrackBehaviour() {
 	}
@@ -125,7 +130,8 @@ public final class TrackBehaviour {
 	/**
 	 * The shortest known path to a walkable cell from whose centre the honey at {@code target}
 	 * is within {@code reach} horizontally, or null. Such a cell may stand level with the
-	 * honey, one block below it or one block up on a block beside it.
+	 * honey, up to {@value #REACH_BELOW_BLOCKS} blocks below it (raised honey on its column) or
+	 * one block up on a block beside it.
 	 */
 	public static @Nullable List<int[]> pathBeside(WalkGraph graph, int[] feet, int[] target, double reach) {
 		List<int[]> goals = new ArrayList<>();
@@ -133,7 +139,7 @@ public final class TrackBehaviour {
 		for (int dx = -span; dx <= span; dx++) {
 			for (int dz = -span; dz <= span; dz++) {
 				if ((dx != 0 || dz != 0) && Math.hypot(dx, dz) <= reach) {
-					for (int dy = -1; dy <= 1; dy++) {
+					for (int dy = -REACH_BELOW_BLOCKS; dy <= 1; dy++) {
 						if (graph.walkable(target[0] + dx, target[1] + dy, target[2] + dz)) {
 							goals.add(new int[] {target[0] + dx, target[1] + dy, target[2] + dz});
 						}

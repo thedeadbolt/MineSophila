@@ -87,6 +87,23 @@ class TrackBehaviourTest {
 		assertTrue(limits[0], "every command kept within the motor limits");
 	}
 
+	/** Honey on a 1- or 2-block column, behind a wall: the floor beside the column is the goal. */
+	@Test
+	void reachesRaisedHoneyBehindAWall() {
+		for (int raise = 1; raise <= 2; raise++) {
+			Grids grid = new Grids(25, 7, 25);
+			for (int x = 6; x <= 18; x++) {
+				grid.wall(x, 12, 3);
+			}
+
+			int[] honey = {12, 1 + raise, 16};
+			grid.wall(honey[0], honey[2], 1 + raise);
+			boolean[] limits = {true};
+			int tick = run(grid, new CameraPose(12.5, 1.0, 6.5, 0.0f, 0.0f), honey, limits);
+			assertTrue(tick > 0, "the tracker went round the wall to honey raised " + raise);
+		}
+	}
+
 	@Test
 	void reachesHoneyBehindAWall() {
 		Grids grid = new Grids(25, 6, 25);
