@@ -236,6 +236,44 @@ class ReactiveTeacherTest {
 	}
 
 	@Test
+	void theHybridEscapesUShapedTrapsTheReactiveTeacherCannot() {
+		java.util.SplittableRandom random = new java.util.SplittableRandom(4242);
+		int reactive = 0;
+		int hybrid = 0;
+		int trials = 0;
+		while (trials < 30) {
+			// A U opening away from the honey: the body starts inside it, the honey lies behind its back wall.
+			Grids grid = new Grids(29, 6, 29);
+			int cx = random.nextInt(10, 19);
+			int half = random.nextInt(2, 5);
+			int depth = random.nextInt(3, 6);
+			int back = 16;
+			for (int x = cx - half; x <= cx + half; x++) {
+				grid.wall(x, back, 2);
+			}
+
+			for (int z = back - depth; z <= back; z++) {
+				grid.wall(cx - half, z, 2).wall(cx + half, z, 2);
+			}
+
+			int[] honey = {cx + random.nextInt(-1, 2), 1, back + random.nextInt(3, 7)};
+			grid.wall(honey[0], honey[2], 1);
+			CameraPose start = new CameraPose(cx + 0.5, 1.0, back - 1.5, 0.0f, 0.0f);
+			trials++;
+			if (sighted(grid, honey, start, 400, new ReactiveTeacher(60)).reachedTick() > 0) {
+				reactive++;
+			}
+
+			if (sighted(grid, honey, start, 400, new HybridTeacher(60)).reachedTick() > 0) {
+				hybrid++;
+			}
+		}
+
+		System.out.println("U traps: reactive " + reactive + "/" + trials + ", hybrid " + hybrid + "/" + trials);
+		assertTrue(hybrid >= trials * 9 / 10, "hybrid " + hybrid + "/" + trials);
+	}
+
+	@Test
 	void aDeadEndTurnsInPlaceWithoutWalking() {
 		// A pocket open behind the body: walls ahead, left and right within a block.
 		Grids grid = new Grids(25, 6, 25).wall(12, 14, 2).wall(11, 13, 2).wall(13, 13, 2).wall(11, 14, 2).wall(13, 14, 2);

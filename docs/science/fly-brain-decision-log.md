@@ -321,3 +321,32 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
 - **Regenerated data (400 clips):** detour 39/60, search 36/44, occlusion 56/67,
   approach 149/153.
 - **Limit:** U-shaped structures. See ADR 0034, "Results so far and known limits".
+
+## 2026-11-25: The hybrid teacher (issue #42) does not beat both teachers; keep the reactive data
+
+- **What was tried:** `HybridTeacher` steers locally like the reactive teacher. When it gets
+  no 0.5 blocks nearer for 25 ticks, it follows A* over the seen map until 2 blocks nearer
+  (or 80 ticks pass). It can optionally hand search over to the A* teacher's frontier search.
+- **Bench** (rebuilt level-3 evaluation scenes; hidden starts ×3):
+
+  | Variant | Evaluation scenes | Hidden starts (of 60) |
+  |---|---|---|
+  | Frontier search from the start | 17/20 | 41 |
+  | Frontier search after 30 ticks | 18/20 | 36 |
+  | Frontier search after 60 ticks | 18/20 | 31 |
+  | Trap escape only | 19/20 | 37 |
+  | Reactive | 19/20 | 37 |
+  | A* | 18/20 | 42 |
+
+  The spread is within the noise of 20 and 60 runs.
+- **Why the hybrid can't help much here:** the remaining misses are search, not traps.
+  - The search wanders far from the honey before seeing it: in one run it got from 11.7 to
+    36 blocks away before seeing the honey at tick 180, too late to walk back.
+  - In the regenerated data, failed detours do not grind (bump fraction 0.00). All 14
+    detour "teacher failures" are pure search that never saw the honey.
+  - The simulated U-traps were solved by both teachers (30/30).
+- **Decision:**
+  - Train the Slice 10b arms on the reactive level-3 data.
+  - Keep `HybridTeacher` (trap escape only by default) as tested code.
+  - The next lever is search: a search that stays near cover, or DAgger with the live
+    teacher on the fly's own states.

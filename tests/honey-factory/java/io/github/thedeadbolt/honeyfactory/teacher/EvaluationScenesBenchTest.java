@@ -148,12 +148,15 @@ class EvaluationScenesBenchTest {
 				SeenMap seen = new SeenMap(core);
 				HoneyMemory memory = new HoneyMemory();
 				boolean everSeen = false;
+				java.util.EnumMap<io.github.thedeadbolt.honeyfactory.contract.TeacherMode, Integer> modes = new java.util.EnumMap<>(io.github.thedeadbolt.honeyfactory.contract.TeacherMode.class);
+				int seenTicks = 0;
 				int sceneBumps = 0;
 				int tick = 1;
 				boolean done = false;
 				for (; tick <= TICKS; tick++) {
 					boolean visible = inSight(absolute, body.pose(), honey);
 					everSeen |= visible;
+					seenTicks += visible ? 1 : 0;
 					TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? 1000 : 0, context, seen, memory);
 					if (TrackBehaviour.reached(input.pose(), honey, context)) {
 						done = true;
@@ -161,6 +164,7 @@ class EvaluationScenesBenchTest {
 					}
 
 					Teacher.Decision decision = teacher.decide(input);
+					modes.merge(decision.mode(), 1, Integer::sum);
 					body.step(decision.command());
 					if (body.senses().bumped()) {
 						bumped++;
@@ -177,7 +181,8 @@ class EvaluationScenesBenchTest {
 				reached += done ? 1 : 0;
 				neverSeen += everSeen ? 0 : 1;
 				if (print) {
-					System.out.println("  seed " + seed + " scene " + index + ": " + (done ? "reached at " + tick : "missed") + (everSeen ? "" : ", never saw the honey") + ", bumped " + sceneBumps);
+					System.out.println("  seed " + seed + " scene " + index + ": " + (done ? "reached at " + tick : "missed") + (everSeen ? "" : ", never saw the honey") + ", bumped " + sceneBumps + ", seen " + seenTicks + " ticks, final distance "
+						+ String.format("%.1f", Math.hypot(honey[0] + 0.5 - body.pose().x(), honey[2] + 0.5 - body.pose().z())) + ", honey y-feet " + (honey[1] - (int) Math.floor(body.pose().y())) + " " + modes);
 				}
 			}
 		}
@@ -193,6 +198,26 @@ class EvaluationScenesBenchTest {
 		System.out.println("hidden starts, realizable (A*) teacher: " + realizable);
 		assertTrue(reactive.reached() >= realizable.reached() * 8 / 10, "the reactive teacher finds hidden honey at least 80% as often as the A* teacher");
 		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "and rarely grinds against a wall: " + reactive);
+	}
+
+	/**
+	 * Issue #42: the hybrid teacher (reactive steering, A* over the seen map when trapped,
+	 * optionally frontier search) against both teachers. On 2026-11-25 no handover timing beat
+	 * both clearly; the default (trap escape only) matches the reactive teacher.
+	 */
+	@Test
+	void theHybridTeacherMatchesTheReactiveTeacherAndRarelyGrinds() {
+		for (int wander : new int[] {0, 30, 60, -1}) {
+			System.out.println("hybrid wander " + wander + ": " + score(() -> new HybridTeacher(60, wander), false, false) + " | hidden " + score(() -> new HybridTeacher(60, wander), false, true));
+		}
+
+		Score hybrid = score(() -> new HybridTeacher(60), false, false);
+		Score hybridHidden = score(() -> new HybridTeacher(60), false, true);
+		Score reactive = score(() -> new ReactiveTeacher(60), false, false);
+		Score reactiveHidden = score(() -> new ReactiveTeacher(60), false, true);
+		assertTrue(hybrid.reached() >= reactive.reached() - 1, "hybrid " + hybrid + " vs reactive " + reactive);
+		assertTrue(hybridHidden.reached() >= reactiveHidden.reached() - 2, "hidden: hybrid " + hybridHidden + " vs reactive " + reactiveHidden);
+		assertTrue(hybrid.bumped() < 0.03 * hybrid.ticks() && hybridHidden.bumped() < 0.03 * hybridHidden.ticks(), "the hybrid rarely grinds");
 	}
 
 	@Test
