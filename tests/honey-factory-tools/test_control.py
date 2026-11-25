@@ -229,3 +229,13 @@ def test_a_privileged_reset_can_name_the_labelling_teacher(tmp_path: Path) -> No
     resets = [request for request in fake.requests if request["type"] == "reset"]
     assert resets[0]["teacher"] == "reactive"
     assert "teacher" not in resets[1]
+
+
+def test_a_reset_can_raise_the_honey(tmp_path: Path) -> None:
+    fake = FakeServer()
+    with control.ControlClient.connect(fake.connection_file(tmp_path)) as client:
+        client.reset(SCENE, seed=3, capture=CAPTURE, target={"height_blocks": [1, 3]})
+        client.reset(SCENE, seed=3, capture=CAPTURE)
+    resets = [request for request in fake.requests if request["type"] == "reset"]
+    assert resets[0]["target"] == {"height_blocks": [1, 3]}
+    assert "target" not in resets[1]

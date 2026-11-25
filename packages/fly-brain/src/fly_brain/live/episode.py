@@ -28,6 +28,7 @@ class Connection(Protocol):
         start: Any = None,
         scene_index: int = 0,
         teacher: str | None = None,
+        target: Any = None,
     ) -> Observation: ...
 
     def step(
@@ -249,6 +250,7 @@ def run_episode(
     reflex: AvoidanceReflex | None = None,
     teacher: str | None = None,
     video: VideoSink | None = None,
+    target: Mapping[str, Any] | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -264,7 +266,8 @@ def run_episode(
     ``teacher`` names the kind of teacher labelling a privileged episode ("reactive" to match
     reactive training data).
 
-    A ``video`` gets each frame the brain drives on, with that tick's trace row.
+    A ``video`` gets each frame the brain drives on, with that tick's trace row. ``target``
+    goes to the reset as is (``{"height_blocks": [1, 3]}`` raises the honey 1 to 3 blocks).
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -274,7 +277,12 @@ def run_episode(
         raise ValueError("turn_before_deg must lie within (-180, 180)")
     try:
         observation = connection.reset(
-            scene, seed, capture, scene_index=scene_index, teacher=teacher
+            scene,
+            seed,
+            capture,
+            scene_index=scene_index,
+            teacher=teacher,
+            target=dict(target) if target is not None else None,
         )
     except ControlError as error:
         # Some scenes refuse a reset (for example no placeable first viewpoint): skip them.

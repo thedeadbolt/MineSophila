@@ -43,8 +43,11 @@ class FakeConnection:
         start: Any = None,
         scene_index: int = 0,
         teacher: str | None = None,
+        target: dict[str, Any] | None = None,
     ) -> Observation:
-        self.resets.append({"scene": scene, "seed": seed, "scene_index": scene_index})
+        self.resets.append(
+            {"scene": scene, "seed": seed, "scene_index": scene_index, "target": target}
+        )
         return self._observation(0)
 
     def step(
@@ -113,7 +116,9 @@ def test_an_episode_reaches_the_honey_and_stops() -> None:
     assert result.failure is None
     assert result.min_distance == 1.0
     assert agent.resets == 1
-    assert connection.resets == [{"scene": {"preset": "level1"}, "seed": 7, "scene_index": 1}]
+    assert connection.resets == [
+        {"scene": {"preset": "level1"}, "seed": 7, "scene_index": 1, "target": None}
+    ]
     assert encoder.frames[0] == (1, 2, 3)  # rgb bytes decoded to (height, width, 3)
     assert connection.commands[0] == Command(forward=1.0, turn_rate=2.0)
 
@@ -285,6 +290,7 @@ class RefusingConnection(FakeConnection):
         start: Any = None,
         scene_index: int = 0,
         teacher: str | None = None,
+        target: dict[str, Any] | None = None,
     ) -> Observation:
         raise ControlError("INVALID_REQUEST", "the scene has no placeable first viewpoint")
 
@@ -352,3 +358,16 @@ def test_an_episode_hands_each_driven_frame_and_its_tick_to_a_video() -> None:
     assert len(video.frames) == result.steps == 4
     assert video.frames[0][0] == (1, 2, 3)
     assert video.frames[1][1]["forward"] == result.trace[1]["forward"]
+
+
+def test_an_episode_can_raise_the_honey_and_the_cli_reads_a_height_range() -> None:
+    from fly_brain.cli import _target_height  # pyright: ignore[reportPrivateUsage]
+
+    connection = FakeConnection(10.0)
+    episode(connection, FakeAgent(1.0), max_steps=1, target={"height_blocks": [1, 3]})
+    episode(connection, FakeAgent(1.0), max_steps=1)
+    assert connection.resets[0]["target"] == {"height_blocks": [1, 3]}
+    assert connection.resets[1]["target"] is None
+    assert _target_height("1-3") == {"height_blocks": [1, 3]}
+    assert _target_height("2") == {"height_blocks": 2}
+    assert _target_height("0") is None

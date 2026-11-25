@@ -116,9 +116,11 @@ class ControlClient:
         start: Json | None = None,
         scene_index: int = 0,
         teacher: str | None = None,
+        target: Json | None = None,
     ) -> Observation:
         """Start an episode. On a privileged connection, ``teacher`` names the teacher kind that
-        labels it ("realizable", the default, or "reactive"; ADR 0034)."""
+        labels it ("realizable", the default, or "reactive"; ADR 0034). ``target`` can raise the
+        honey: ``{"height_blocks": [1, 3]}`` puts it 1 to 3 blocks up, drawn per scene."""
         request: Json = {
             "type": "reset",
             "scene": scene,
@@ -130,6 +132,8 @@ class ControlClient:
             request["start"] = start
         if teacher is not None:
             request["teacher"] = teacher
+        if target is not None:
+            request["target"] = target
         return self._observation(request)
 
     def step(

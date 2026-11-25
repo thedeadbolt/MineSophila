@@ -370,6 +370,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
     live.add_argument(
+        "--target-height",
+        default="0",
+        help="honey height above the floor in blocks, a number or a MIN-MAX range drawn per"
+        " scene (for example 1-3); default 0, on the floor",
+    )
+    live.add_argument(
         "--video",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -3015,6 +3021,16 @@ def _trace_circuits(args: argparse.Namespace) -> int:
     return 0
 
 
+def _target_height(text: str) -> dict[str, Any] | None:
+    """``--target-height``: "1-3" raises the honey 1 to 3 blocks (drawn per scene), "2" two
+    blocks; "0" leaves it on the floor (no ``target`` in the reset)."""
+    low, _, high = text.partition("-")
+    bounds = [int(low), int(high or low)]
+    if bounds == [0, 0]:
+        return None
+    return {"height_blocks": bounds if bounds[0] != bounds[1] else bounds[0]}
+
+
 def _turn_sign(seed: int, scene_index: int) -> float:
     """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
@@ -3118,6 +3134,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 reflex=reflex,
                 teacher=args.teacher_kind,
                 video=video,
+                target=_target_height(args.target_height),
             )
             if video is not None:
                 video.close()
@@ -3140,6 +3157,7 @@ def _run_live(args: argparse.Namespace) -> int:
         "run_dir": str(args.run_dir),
         "policy": args.control_policy,
         "turn_before_deg": args.turn_before_deg,
+        "target_height": args.target_height,
         "pitch_limits": _pitch_limits(args.pitch_limits),
         "turn_toward_fraction": _mean_or_none([r["turn_toward_fraction"] for r in results]),
         "scene": scene,
