@@ -465,8 +465,12 @@ def _parser() -> argparse.ArgumentParser:
         help="replay a live run's recorded inputs into per-episode brain traces for the viewer",
     )
     trace_live.add_argument("out_dir", type=Path, help="a run-live --out-dir with inputs/")
-    trace_live.add_argument("--layout-cache", required=True, type=Path)
-    trace_live.add_argument("--connectome-root", required=True, type=Path)
+    trace_live.add_argument(
+        "--layout-cache", type=Path, help="default: the one the run recorded with its inputs"
+    )
+    trace_live.add_argument(
+        "--connectome-root", type=Path, help="default: the one the run recorded with its inputs"
+    )
     trace_live.add_argument(
         "--episodes", nargs="*", default=None, help="input names such as s778-scene3; default all"
     )
@@ -2774,6 +2778,26 @@ def _trace_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+def _trace_live_sources(
+    args: argparse.Namespace, header: Mapping[str, Any]
+) -> tuple[Path, Path, Path]:
+    """The model run, layout cache and connectome root for trace-live: given on the command
+    line, or as recorded in a live episode's inputs header."""
+    episode = cast(Mapping[str, Any], header.get("episode") or {})
+    found: list[Path] = []
+    for name, given in (
+        ("run_dir", None),
+        ("layout_cache", args.layout_cache),
+        ("connectome_root", args.connectome_root),
+    ):
+        value = given or episode.get(name)
+        if not value:
+            label = name.replace("_", " ")
+            raise ValueError(f"no {label}: pass --{name.replace('_', '-')} (older live runs)")
+        found.append(Path(value))
+    return found[0], found[1], found[2]
+
+
 def _trace_live(args: argparse.Namespace) -> int:
     """Write OUT_DIR/traces/<episode>.trace.npz (fly-brain-clip-trace-v1, ``source`` "live") for
     each recorded episode: the run's brain replayed on the recorded port values, the episode's
@@ -2782,14 +2806,16 @@ def _trace_live(args: argparse.Namespace) -> int:
     names = args.episodes or sorted(path.stem for path in (out_dir / "inputs").glob("*.npz"))
     if not names:
         raise ValueError(f"{out_dir} has no recorded inputs (run-live --inputs)")
-    # The run's model, from the first episode's inputs: a run still going has no summary yet.
+    # The run's model and caches, from the first episode's inputs: a run still going has no
+    # summary yet.
     first = np.load(out_dir / "inputs" / f"{names[0]}.npz")
-    run_dir = Path(json.loads(str(first["header"]))["episode"]["run_dir"])
-    model_config, transitions, _ = _load_connectome_clip_config(run_dir / "config.json")
-    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
-    graph, _, components, _, compiler = _build_connectome(
-        layout, args.connectome_root, model_config
+    run_dir, layout_cache, connectome_root = _trace_live_sources(
+        args, json.loads(str(first["header"]))
     )
+    args.connectome_root = connectome_root
+    model_config, transitions, _ = _load_connectome_clip_config(run_dir / "config.json")
+    layout = _cached_sensor_layout([CachedStillDataset.load(layout_cache)])
+    graph, _, components, _, compiler = _build_connectome(layout, connectome_root, model_config)
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
@@ -3288,7 +3314,12 @@ def _run_live(args: argparse.Namespace) -> int:
             if inputs is not None:
                 inputs.save(
                     args.out_dir / "inputs" / f"s{args.seed}-scene{scene_index}.npz",
-                    {**summary, "run_dir": str(args.run_dir)},
+                    {
+                        **summary,
+                        "run_dir": str(args.run_dir),
+                        "layout_cache": str(args.layout_cache),
+                        "connectome_root": str(args.connectome_root),
+                    },
                 )
             results.append(summary)
             with episodes_path.open("a") as stream:

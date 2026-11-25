@@ -408,3 +408,17 @@ def test_trace_rows_become_per_step_columns_for_a_live_trace() -> None:
     assert np.isnan(columns["live_bumped"][0])
     assert columns["visible"].tolist() == [False, True]
     assert "live_step" not in columns
+
+
+def test_trace_live_takes_its_caches_from_the_recorded_inputs_unless_given() -> None:
+    from pathlib import Path
+
+    from fly_brain.cli import _parser, _trace_live_sources  # pyright: ignore[reportPrivateUsage]
+
+    header = {"episode": {"run_dir": "/r", "layout_cache": "/l.npz", "connectome_root": "/c"}}
+    bare = _parser().parse_args(["trace-live", "out"])
+    assert _trace_live_sources(bare, header) == (Path("/r"), Path("/l.npz"), Path("/c"))
+    given = _parser().parse_args(["trace-live", "out", "--layout-cache", "/x.npz"])
+    assert _trace_live_sources(given, header)[1] == Path("/x.npz")
+    with pytest.raises(ValueError, match="layout"):
+        _trace_live_sources(bare, {"episode": {"run_dir": "/r"}})
