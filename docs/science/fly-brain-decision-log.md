@@ -350,3 +350,17 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - Keep `HybridTeacher` (trap escape only by default) as tested code.
   - The next lever is search: a search that stays near cover, or DAgger with the live
     teacher on the fly's own states.
+
+## 2026-11-25: live evaluation starts turned 90 degrees, and every episode is filmed
+
+- **Decision:** `run-live` now turns the body 90 degrees before the brain drives, by default.
+  The side is left or right, fixed by seed and scene, so every arm gets the same starts.
+  `--turn-before-deg 0` gives the old viewpoint start. Earlier results at 0 degrees stay
+  labelled as such.
+- **Evidence:** from the viewpoint, which mostly faces the honey, a blind walker that sends
+  the teacher's mean command every tick reached 11 of 20 level-3 scenes (seeds 778 and 779).
+  Every brain arm reached 0 to 8. The viewpoint start rewards walking ahead, not finding.
+- **Also:** each live episode now writes `videos/s<seed>-scene<index>.mp4` (the fly's camera
+  frame with a status strip for forward, turn, bumps and touch), to diagnose wall pushing.
+- **Requested by the user.** The turned-start lanes for all arms are queued
+  (`turned90.sh`), followed by DAgger on P1v, which collects with turned starts too.
