@@ -3,6 +3,9 @@
 Per dataset, and in total:
 
 - clip types, and fallbacks (a detour, search or occlusion clip that became an approach);
+- the mix: per type, clips requested (delivered or not, including clips skipped after all their
+  attempts, from ``counts.clip_redraws``), delivered and skipped; ``mix_shortfalls`` flags types
+  delivered short of their request (dataset bias 9);
 - planned approach clips (not fallbacks, whose start may hide the honey) that reached the
   honey, of those with a way to it (an `unreachable` miss is the start's fault, not the
   teacher's), and of those without drift; reach by type, fallbacks included, for approach,
@@ -144,10 +147,25 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
         if manifest.get("completed_at_utc")
         else 0.0
     )
+    skipped: Counter[str] = Counter()
+    for key, number in manifest["counts"].get("clip_redraws", {}).items():
+        reason, _, clip_type = key.partition("/")
+        if reason == "skipped":
+            skipped[clip_type] += number
+    requested = Counter(clip["requested_type"] for clip in clips) + skipped
+    mix = {
+        clip_type: {
+            "requested": requested[clip_type],
+            "delivered": types[clip_type],
+            "skipped": skipped[clip_type],
+        }
+        for clip_type in sorted(set(requested) | set(types))
+    }
     return {
         "dataset": manifest["dataset_id"],
         "level": manifest["difficulty"],
         "directory": str(path),
+        "mix": mix,
         "clips": len(clips),
         "frames": frames_total,
         "types": dict(types),
@@ -183,6 +201,22 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
         "raw_ratio": raw_bytes / video_bytes if video_bytes else None,
         "codec": manifest["generator"]["clips"]["codec"]["name"],
     }
+
+
+def mix_shortfalls(result: Record, max_share: float) -> list[str]:
+    """Clip types delivered short of their request by more than ``max_share`` (0 to 1)."""
+    problems: list[str] = []
+    for dataset in result["datasets"]:
+        name = Path(dataset["directory"]).name
+        for clip_type, counts in dataset["mix"].items():
+            wanted = counts["requested"]
+            short = (wanted - counts["delivered"]) / wanted if wanted else 0.0
+            if short > max_share:
+                problems.append(
+                    f"{name}: {clip_type} clips delivered {counts['delivered']} of {wanted}"
+                    f" requested (short by {short:.0%})"
+                )
+    return problems
 
 
 def table(result: Record) -> str:

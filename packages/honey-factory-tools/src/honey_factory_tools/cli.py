@@ -113,6 +113,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--schemas", type=Path, help="schema directory for one contract version"
     )
     clip_metrics.add_argument("--output", type=Path, help="also write the report as JSON here")
+    clip_metrics.add_argument(
+        "--max-mix-shortfall",
+        type=float,
+        help="fail (exit 1) when a clip type is delivered short of its request by more than"
+        " this share, 0 to 1 (dataset bias 9)",
+    )
     clip_metrics.add_argument("datasets", nargs="+", type=Path, help="clip dataset directories")
     run = commands.add_parser(
         "generate", help="generate a dataset on several game instances and merge their slices"
@@ -186,7 +192,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             output = cast(Path, args.output)
             output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(clip_report.table(result))
-        return 0
+        limit = cast(float | None, args.max_mix_shortfall)
+        problems = [] if limit is None else clip_report.mix_shortfalls(result, limit)
+        for problem in problems:
+            print(f"mix shortfall: {problem}", file=sys.stderr)
+        return 1 if problems else 0
     if args.command == "merge-slices":
         try:
             merged = merge.merge(cast(list[Path], args.slices), cast(Path, args.output), schemas)

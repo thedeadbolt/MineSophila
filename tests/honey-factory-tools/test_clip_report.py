@@ -127,3 +127,33 @@ def test_gate_reach_leaves_out_fallbacks(
     assert dataset["fallbacks"] == {"detour->approach": 1}
     assert dataset["approach"]["clips"] == 1
     assert dataset["reach"]["approach"]["clips"] == 2
+
+
+def test_the_mix_compares_requested_and_delivered_clips_and_checks_shortfalls(
+    contract_dir: Path, schemas: Schemas, tmp_path: Path
+) -> None:
+    # Dataset bias 9: clip types silently fall back to approach, or are skipped; the report
+    # counts both against the requested mix and can fail a dataset that falls too far short.
+    import shutil
+
+    from honey_factory_tools import clip_report
+
+    copy = tmp_path / "clips"
+    shutil.copytree(contract_dir / "clips", copy)
+    index = copy / "clips.jsonl"
+    clips = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
+    next(clip for clip in clips if clip["clip_type"] == "approach")["requested_type"] = "detour"
+    index.write_text("".join(json.dumps(clip) + "\n" for clip in clips), encoding="utf-8")
+    manifest = json.loads((copy / "dataset.json").read_text(encoding="utf-8"))
+    manifest["counts"]["clip_redraws"] = {"skipped/detour": 1, "no_start/detour": 7}
+    (copy / "dataset.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    dataset = report([copy], schemas)["datasets"][0]
+    assert dataset["mix"]["detour"] == {"requested": 2, "delivered": 0, "skipped": 1}
+    assert dataset["mix"]["approach"] == {"requested": 1, "delivered": 2, "skipped": 0}
+    result = report([copy], schemas)
+    assert clip_report.mix_shortfalls(result, 0.5) == [
+        f"{copy.name}: detour clips delivered 0 of 2 requested (short by 100%)"
+    ]
+    assert clip_report.mix_shortfalls(result, 1.0) == []
+    assert main(["clip-report", str(copy), "--max-mix-shortfall", "0.5"]) == 1
