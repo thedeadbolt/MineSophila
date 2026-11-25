@@ -68,6 +68,10 @@ public record ClipSettings(
 	public static final String STUDENT = "student";
 	/** The teacher member naming its kind (ADR 0034); written only for a non-default teacher. */
 	public static final String TEACHER_KIND = "kind";
+	/** {@code clips.teacher} member: the angle the honey must span to count as seen; absent in datasets made before it existed (0). */
+	public static final String MIN_VISIBLE_DEGREES = "min_visible_degrees";
+	/** The default minimum angle: about half the fly's ommatidial spacing (5.4 degrees). */
+	public static final double DEFAULT_MIN_VISIBLE_DEGREES = 2.5;
 
 	/** Clip types a target-present scene draws from, in mix order. */
 	public static final List<ClipType> PRESENT_TYPES = List.of(ClipType.APPROACH, ClipType.PASS_BY, ClipType.SCAN, ClipType.OCCLUSION, ClipType.DETOUR, ClipType.SEARCH);
@@ -78,8 +82,12 @@ public record ClipSettings(
 	 */
 	static final int DEFAULT_CRF = 18;
 
-	/** A search's default length: time to find the honey, then walk to it. */
-	static final int SEARCH_TICKS = 200;
+	/**
+	 * A search's default length: time to find the honey, then walk to it. At 200 ticks every
+	 * teacher on the level-3 bench missed about 30% of hidden starts, A* included; at 400 the
+	 * misses fell to 3 or 4 of 57, so 200 cut searches short rather than measuring them.
+	 */
+	static final int SEARCH_TICKS = 400;
 	/**
 	 * An occlusion's default length: the walk to cover takes about 50 ticks, and the third
 	 * pilot's teacher still needed up to 50 more after 100 to walk back to the honey.
@@ -115,11 +123,24 @@ public record ClipSettings(
 	 * @param minVisiblePixels the visible target pixels at or above which the teacher sees the honey
 	 * @param reacquireTicks how long the teacher searches around the last sighting once back there (or, with no known way back, after losing the honey) before it searches everywhere
 	 * @param reachDistanceBlocks how close, horizontally from the eye, counts as reaching the honey
+	 * @param minVisibleDegrees the angle the honey's visible part must span, as well, to count as
+	 *     seen (dataset issue 13): the side of a square with its visible pixels' solid angle; 0 for none
 	 */
-	public record Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks, TeacherKind kind) {
-		/** The realizable (A*) teacher, as before ADR 0034. */
+	public record Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks, TeacherKind kind, double minVisibleDegrees) {
+		public Teacher {
+			if (!(minVisibleDegrees >= 0.0 && minVisibleDegrees < 180.0)) {
+				throw new IllegalArgumentException("minVisibleDegrees must be in [0, 180), got " + minVisibleDegrees);
+			}
+		}
+
+		/** The realizable (A*) teacher, as before ADR 0034, with no minimum angle. */
 		public Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks) {
-			this(minVisiblePixels, reacquireTicks, reachDistanceBlocks, TeacherKind.REALIZABLE);
+			this(minVisiblePixels, reacquireTicks, reachDistanceBlocks, TeacherKind.REALIZABLE, 0.0);
+		}
+
+		/** A teacher with no minimum angle, as datasets made before it had. */
+		public Teacher(int minVisiblePixels, int reacquireTicks, double reachDistanceBlocks, TeacherKind kind) {
+			this(minVisiblePixels, reacquireTicks, reachDistanceBlocks, kind, 0.0);
 		}
 	}
 
@@ -147,6 +168,8 @@ public record ClipSettings(
 				case SEARCH -> SEARCH_TICKS;
 				case OCCLUSION -> OCCLUSION_TICKS;
 				case APPROACH, DETOUR -> APPROACH_TICKS;
+				// Long enough to scan a full turn and then search the arena (no-honey clips were 32 ticks).
+				case NO_HONEY -> SEARCH_TICKS;
 				default -> 32;
 			});
 		}
@@ -159,7 +182,7 @@ public record ClipSettings(
 		mix.put(ClipType.OCCLUSION, 0.10);
 		mix.put(ClipType.DETOUR, 0.15);
 		mix.put(ClipType.SEARCH, 0.15);
-		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false,
+		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5, TeacherKind.REALIZABLE, DEFAULT_MIN_VISIBLE_DEGREES), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false,
 			DEFAULT_TURNED_START_FRACTION, null);
 	}
 
@@ -199,6 +222,10 @@ public record ClipSettings(
 		teacher.addProperty("reach_distance_blocks", this.teacher.reachDistanceBlocks());
 		if (this.teacher.kind() != TeacherKind.REALIZABLE) {
 			teacher.addProperty(TEACHER_KIND, this.teacher.kind().jsonName());
+		}
+
+		if (this.teacher.minVisibleDegrees() > 0.0) {
+			teacher.addProperty(MIN_VISIBLE_DEGREES, this.teacher.minVisibleDegrees());
 		}
 
 		json.add("teacher", teacher);
@@ -272,7 +299,8 @@ public record ClipSettings(
 			new Drift(drift.decimal("rate", 0.0, Math.nextDown(1.0)), drift.decimal("mean_ticks", 1.0, 1.0e6), drift.decimal("max_turn_rate", 0.0, 1.0e6), drift.decimal("max_forward", 0.0, 1.0),
 				drift.decimal("hazard_fraction", 0.0, 1.0)),
 			new Teacher(teacher.integer32("min_visible_pixels", 0, Integer.MAX_VALUE), teacher.integer32("reacquire_ticks", 0, 100_000), teacher.decimal("reach_distance_blocks", tiny, 1.0e6),
-				teacher.has(TEACHER_KIND) ? teacher.enumValue(TEACHER_KIND, TeacherKind::fromJson) : TeacherKind.REALIZABLE),
+				teacher.has(TEACHER_KIND) ? teacher.enumValue(TEACHER_KIND, TeacherKind::fromJson) : TeacherKind.REALIZABLE,
+				teacher.has(MIN_VISIBLE_DEGREES) ? teacher.decimal(MIN_VISIBLE_DEGREES, 0.0, Math.nextDown(180.0)) : 0.0),
 			new MotorLimits(motor.decimal("max_turn_rate", tiny, 1.0e6), motor.decimal("max_turn_accel", tiny, 1.0e6), motor.decimal("max_pitch_rate", tiny, 1.0e6), motor.decimal("max_pitch_accel", tiny, 1.0e6)),
 			codec,
 			clips.bool(STUDENT, false),

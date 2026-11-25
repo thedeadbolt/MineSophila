@@ -80,7 +80,7 @@ class ClipRecordTest {
 		assertEquals(200, defaults.ticks(ClipType.APPROACH), "the fifth pilot's teacher was still closing in at 160");
 		assertEquals(200, defaults.ticks(ClipType.DETOUR));
 		assertEquals(160, defaults.ticks(ClipType.OCCLUSION), "long enough to walk to cover and back to the honey");
-		assertEquals(200, defaults.ticks(ClipType.SEARCH), "long enough to find the honey and walk to it");
+		assertEquals(400, defaults.ticks(ClipType.SEARCH), "long enough to find the honey and walk to it");
 	}
 
 	@Test

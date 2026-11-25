@@ -114,4 +114,17 @@ class PerspectiveProjectionTest {
 		assertFalse(projection.contains(SOUTH, new double[] {8, 65, 8}, new double[] {9, 66, 9}, 2.0), "across the left edge");
 		assertFalse(projection.contains(SOUTH, new double[] {0, 65, 0}, new double[] {1, 66, 1}, 2.0), "around the eye");
 	}
+
+	/** Teacher visibility (dataset issue 13): 1/f^2 on the axis, cos^3 of the off-axis angle times that elsewhere. */
+	@Test
+	void aPixelsSolidAngleIsLargestOnTheAxis() {
+		PerspectiveProjection projection = new PerspectiveProjection(64, 64);
+		CameraFrame camera = CameraFrame.of(new CameraPose(0.5, 0.0, 0.5, 0.0f, 0.0f), 1.62);
+		double[] eye = camera.eye();
+		assertEquals(1.0 / (32.0 * 32.0), projection.pixelSolidAngle(camera, new double[] {eye[0], eye[1], eye[2] + 10.0}), 1e-15);
+		double cos = Math.cos(Math.toRadians(30.0));
+		double[] off = {eye[0], eye[1] + 10.0 * Math.tan(Math.toRadians(30.0)), eye[2] + 10.0};
+		assertEquals(cos * cos * cos / (32.0 * 32.0), projection.pixelSolidAngle(camera, off), 1e-15);
+		assertTrue(Double.isNaN(projection.pixelSolidAngle(camera, new double[] {eye[0], eye[1], eye[2] - 10.0})), "behind the camera");
+	}
 }

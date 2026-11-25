@@ -331,6 +331,18 @@ public record DatasetManifest(
 		return capture().get("height").getAsInt();
 	}
 
+	/** The capture's projection, as the generator used it. */
+	public io.github.thedeadbolt.honeyfactory.capture.CaptureProjection captureProjection() {
+		JsonObject projection = capture().getAsJsonObject("projection");
+		Integer face = projection != null && projection.has("cube_face_size") ? projection.get("cube_face_size").getAsInt() : null;
+		return io.github.thedeadbolt.honeyfactory.capture.CaptureProjection.of(captureMode(), captureWidth(), captureHeight(), face);
+	}
+
+	/** The camera's eye height above the feet, in blocks. */
+	public double eyeHeightBlocks() {
+		return capture().getAsJsonObject("viewpoints").get("eye_height_blocks").getAsDouble();
+	}
+
 	/** The level's visibility rule with its inclusive ratio bounds, null where unbounded. */
 	public record Visibility(VisibilityRule rule, @Nullable Double minRatio, @Nullable Double maxRatio) {
 		public boolean accepts(TargetStatus status, @Nullable Double ratio) {

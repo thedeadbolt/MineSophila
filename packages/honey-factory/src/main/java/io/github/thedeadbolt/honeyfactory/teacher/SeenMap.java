@@ -21,7 +21,9 @@ import java.util.Set;
  * converted with the core's minimum corner.
  *
  * <p>This is the teacher's only knowledge of the scene's layout: it plans through blocks it
- * has seen, and searches towards the edge of what it has seen.
+ * has seen, and searches towards the edge of what it has searched: cells seen from within a
+ * search range ({@link #searchRange}), near enough that honey there would have been seen.
+ * By default the search range is the seen range, so the two are the same.
  */
 public final class SeenMap {
 	static final double RANGE_BLOCKS = 32.0;
@@ -35,21 +37,45 @@ public final class SeenMap {
 	private final int height;
 	private final int length;
 	private final boolean[] seen;
+	private final boolean[] searched;
+	private final double searchRange;
 	private int count;
 
 	/** An empty map of {@code core}, the arena's core in absolute coordinates. */
 	public SeenMap(BlockBox core) {
+		this(core, RANGE_BLOCKS);
+	}
+
+	/** An empty map of {@code core} that counts cells seen from within {@code searchRange} blocks as searched. */
+	public SeenMap(BlockBox core, double searchRange) {
+		if (!(searchRange > 0.0)) {
+			throw new IllegalArgumentException("searchRange must be positive, got " + searchRange);
+		}
+
 		this.origin = core.min();
 		this.width = core.maxX() - core.minX() + 1;
 		this.height = core.maxY() - core.minY() + 1;
 		this.length = core.maxZ() - core.minZ() + 1;
 		this.seen = new boolean[this.width * this.height * this.length];
+		this.searched = new boolean[this.seen.length];
+		this.searchRange = Math.min(searchRange, RANGE_BLOCKS);
+	}
+
+	/**
+	 * How far ground counts as searched when the honey must span {@code minVisibleDegrees} to
+	 * be seen: a one-block face spans about {@code 1 / d} radians at {@code d} blocks, so
+	 * {@code 1 / radians(minVisibleDegrees)} (about 23 blocks at 2.5 degrees), at most
+	 * {@value #RANGE_BLOCKS}; the seen range when there is no minimum angle.
+	 */
+	public static double searchRange(double minVisibleDegrees) {
+		return minVisibleDegrees > 0.0 ? Math.min(RANGE_BLOCKS, 1.0 / Math.toRadians(minVisibleDegrees)) : RANGE_BLOCKS;
 	}
 
 	/** A map with every cell seen: the true layout, for the generator's own planning, never the teacher's. */
 	public static SeenMap everything(BlockBox core) {
 		SeenMap map = new SeenMap(core);
 		java.util.Arrays.fill(map.seen, true);
+		java.util.Arrays.fill(map.searched, true);
 		map.count = map.seen.length;
 		return map;
 	}
@@ -71,26 +97,32 @@ public final class SeenMap {
 		int minZ = Math.max(0, (int) Math.floor(eye[2]) - reach);
 		int maxZ = Math.min(this.length - 1, (int) Math.floor(eye[2]) + reach);
 		double range = RANGE_BLOCKS * RANGE_BLOCKS;
+		double searchRange = this.searchRange * this.searchRange;
 		for (int y = minY; y <= maxY; y++) {
 			for (int z = minZ; z <= maxZ; z++) {
 				for (int x = minX; x <= maxX; x++) {
 					int index = index(x, y, z);
-					if (this.seen[index]) {
+					if (this.searched[index]) {
 						continue;
 					}
 
 					double dx = x + 0.5 - eye[0];
 					double dy = y + 0.5 - eye[1];
 					double dz = z + 0.5 - eye[2];
-					if (dx * dx + dy * dy + dz * dz > range) {
+					double squared = dx * dx + dy * dy + dz * dz;
+					if (squared > range || this.seen[index] && squared > searchRange) {
 						continue;
 					}
 
 					BlockBox cell = BlockBox.cell(new int[] {x + this.origin[0], y + this.origin[1], z + this.origin[2]});
 					int[] relative = {x, y, z};
 					if (projection.intersects(camera, cell) && (SightLines.sees(grid, eye, relative) || grid.solid(x, y, z) && SightLines.seesSurface(grid, eye, relative))) {
-						this.seen[index] = true;
-						this.count++;
+						if (!this.seen[index]) {
+							this.seen[index] = true;
+							this.count++;
+						}
+
+						this.searched[index] = squared <= searchRange;
 					}
 				}
 			}
@@ -102,6 +134,16 @@ public final class SeenMap {
 		return inside(x, y, z) && this.seen[index(x, y, z)];
 	}
 
+	/** Whether arena-relative cell {@code (x, y, z)} has been in view from within the search range. */
+	public boolean searched(int x, int y, int z) {
+		return inside(x, y, z) && this.searched[index(x, y, z)];
+	}
+
+	/** The share of {@code reachable} cells searched so far, in [0, 1]; 0 when none is reachable. */
+	public double searchedCoverage(Set<Long> reachable) {
+		return coverage(this.searched, reachable);
+	}
+
 	/** Cells seen so far. */
 	public int count() {
 		return this.count;
@@ -109,6 +151,10 @@ public final class SeenMap {
 
 	/** The share of {@code reachable} cells seen so far, in [0, 1]; 0 when none is reachable. */
 	public double coverage(Set<Long> reachable) {
+		return coverage(this.seen, reachable);
+	}
+
+	private double coverage(boolean[] layer, Set<Long> reachable) {
 		if (reachable.isEmpty()) {
 			return 0.0;
 		}
@@ -117,7 +163,7 @@ public final class SeenMap {
 		for (int y = 0; y < this.height; y++) {
 			for (int z = 0; z < this.length; z++) {
 				for (int x = 0; x < this.width; x++) {
-					if (this.seen[index(x, y, z)] && reachable.contains(key(x, y, z))) {
+					if (layer[index(x, y, z)] && reachable.contains(key(x, y, z))) {
 						seen++;
 					}
 				}
@@ -133,18 +179,27 @@ public final class SeenMap {
 	 * Whether an unseen cell is walkable is unknown, so any unseen neighbour counts.
 	 */
 	public List<int[]> frontiers(WalkGraph graph) {
+		return frontiers(this.seen, graph);
+	}
+
+	/** Like {@link #frontiers}, on the searched cells: where the search has yet to look closely. */
+	public List<int[]> searchFrontiers(WalkGraph graph) {
+		return frontiers(this.searched, graph);
+	}
+
+	private List<int[]> frontiers(boolean[] layer, WalkGraph graph) {
 		List<int[]> frontiers = new ArrayList<>();
 		for (int y = 0; y < this.height; y++) {
 			for (int z = 0; z < this.length; z++) {
 				for (int x = 0; x < this.width; x++) {
-					if (!this.seen[index(x, y, z)] || !graph.walkable(x, y, z)) {
+					if (!layer[index(x, y, z)] || !graph.walkable(x, y, z)) {
 						continue;
 					}
 
 					for (int[] side : SIDES) {
 						int nx = x + side[0];
 						int nz = z + side[1];
-						if (inside(nx, y, nz) && !this.seen[index(nx, y, nz)]) {
+						if (inside(nx, y, nz) && !layer[index(nx, y, nz)]) {
 							frontiers.add(new int[] {x, y, z});
 							break;
 						}

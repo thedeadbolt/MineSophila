@@ -15,7 +15,16 @@ import org.jspecify.annotations.Nullable;
  * seen and unseen space, that best trades path length against the unseen cells near it. On
  * arrival it scans in place, turning towards the most unseen space nearby, then picks the
  * next. Without frontiers it scans in place.
- * Search may be held to the area around a point, as re-acquiring does.
+ * Search may be held to the area around a point, as re-acquiring does. Frontiers are the
+ * edge of what has been searched ({@link SeenMap#searchFrontiers}), which is what has been
+ * seen unless the map has a shorter search range.
+ *
+ * <p>A search that {@linkplain #SearchBehaviour(boolean) scans first} begins by scanning in
+ * place, turning towards the most unseen ground nearby, so the camera's blind sector has
+ * been in view before it walks anywhere. Through the 310-degree panorama that is about a
+ * quarter turn; a full turn re-looked at what the camera already saw, cost about 30 more
+ * ticks and found honey less often on the level-3 bench (37 against 40 of 57 hidden starts
+ * at 200 ticks). {@link #exhausted} tells when nothing is left to search.
  */
 public final class SearchBehaviour {
 	/** Cells around a frontier whose unseen share makes it worth visiting. */
@@ -38,15 +47,36 @@ public final class SearchBehaviour {
 	private double scanYaw = Double.NaN;
 	private int stuck;
 	private final Set<Long> abandoned = new HashSet<>();
+	private final boolean scanFirst;
+	private boolean started;
+	private boolean exhausted;
 
-	/** Forgets the goal and any abandoned frontiers, for a new clip. */
+	/** A search that walks to the first frontier at once. */
+	public SearchBehaviour() {
+		this(false);
+	}
+
+	/** @param scanFirst whether the search begins with a full turn in place */
+	public SearchBehaviour(boolean scanFirst) {
+		this.scanFirst = scanFirst;
+	}
+
+	/** Forgets the goal and any abandoned frontiers, for a new clip or a new search. */
 	public void reset() {
 		this.goal = null;
 		this.scanLeft = 0;
 		this.scanYaw = Double.NaN;
 		this.stuck = 0;
 		this.abandoned.clear();
+		this.started = false;
+		this.exhausted = false;
 	}
+
+	/** Whether the last decision found no frontier left to search, and so only scanned in place. */
+	public boolean exhausted() {
+		return this.exhausted;
+	}
+
 
 	/**
 	 * The search command for this tick.
@@ -55,6 +85,13 @@ public final class SearchBehaviour {
 	 * @param radius how far from {@code focus} frontiers count, in blocks
 	 */
 	public MotorCommand decide(TeacherInput input, TeacherContext context, int @Nullable [] focus, double radius) {
+		this.exhausted = false;
+		if (this.scanFirst && !this.started) {
+			this.started = true;
+			return startScan(input, context);
+		}
+
+		this.started = true;
 		if (this.scanLeft > 0) {
 			this.scanLeft--;
 			if (Double.isNaN(this.scanYaw) || Math.abs(Steering.wrap(this.scanYaw - input.pose().yawDegrees())) > SCAN_DONE_DEGREES) {
@@ -92,6 +129,7 @@ public final class SearchBehaviour {
 			}
 
 			if (path == null) {
+				this.exhausted = true;
 				return startScan(input, context);
 			}
 
@@ -110,7 +148,7 @@ public final class SearchBehaviour {
 	/** The path to the best frontier, or null when there is none worth going to. */
 	private @Nullable List<int[]> choose(TeacherInput input, TeacherContext context, WalkGraph graph, int[] feet, int @Nullable [] focus, double radius) {
 		List<int[]> frontiers = new ArrayList<>();
-		for (int[] frontier : input.seen().frontiers(graph)) {
+		for (int[] frontier : input.seen().searchFrontiers(graph)) {
 			if (arrived(feet, frontier) || this.abandoned.contains(SeenMap.key(frontier[0], frontier[1], frontier[2]))) {
 				continue;
 			}
@@ -152,7 +190,7 @@ public final class SearchBehaviour {
 			for (int dx = -GAIN_RADIUS; dx <= GAIN_RADIUS; dx++) {
 				int x = cell[0] + dx;
 				int z = cell[2] + dz;
-				if (inside(context, x, z) && !seen.seen(x, cell[1], z)) {
+				if (inside(context, x, z) && !seen.searched(x, cell[1], z)) {
 					count++;
 				}
 			}
@@ -193,7 +231,7 @@ public final class SearchBehaviour {
 			for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
 				int x = feetX + dx;
 				int z = feetZ + dz;
-				if ((dx != 0 || dz != 0) && inside(context, x, z) && !input.seen().seen(x, feetY, z)) {
+				if ((dx != 0 || dz != 0) && inside(context, x, z) && !input.seen().searched(x, feetY, z)) {
 					double length = Math.hypot(dx, dz);
 					sumX += dx / length;
 					sumZ += dz / length;

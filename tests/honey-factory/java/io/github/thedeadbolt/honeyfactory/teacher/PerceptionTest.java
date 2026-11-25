@@ -72,4 +72,21 @@ class PerceptionTest {
 		Perception.perceive(1, POSE, senses(), HONEY, 0, context(grid), seen, new HoneyMemory());
 		assertEquals(true, seen.seen(8, 1, 10));
 	}
+
+	/**
+	 * Dataset issue 13: 50 pixels of a 2480-wide panorama is under a degree; the honey counts
+	 * as seen only once its visible part spans the configured angle (the side of a square of
+	 * the same solid angle). At the horizon a pixel is 0.125 degrees, so 2.5 degrees is 400 pixels.
+	 */
+	@Test
+	void honeyNarrowerThanTheMinimumAngleIsNotSeen() {
+		Grids grid = new Grids(17, 6, 17);
+		CaptureProjection panorama = CaptureProjection.of(CaptureMode.PANORAMA_310, 2480, 1280, 1024);
+		TeacherContext context = new TeacherContext(grid, grid.core, MotorLimits.DEFAULT, 50, 1.62, panorama, 1.5, 2.5);
+		CameraPose level = new CameraPose(8.5, 1.5 - 1.62, 2.5, 0.0f, 0.0f);
+		HoneyMemory memory = new HoneyMemory();
+		assertNull(Perception.perceive(1, level, senses(), HONEY, 399, context, new SeenMap(grid.core), memory).honeySeen());
+		assertArrayEquals(HONEY, Perception.perceive(2, level, senses(), HONEY, 401, context, new SeenMap(grid.core), memory).honeySeen());
+		assertEquals(2.5, Perception.visibleDegrees(400, context, level, HONEY), 1e-9);
+	}
 }

@@ -116,4 +116,20 @@ class SeenMapTest {
 		double coverage = seen.coverage(SeenMap.reachable(grid, grid.core, new int[] {8, 1, 8}));
 		assertTrue(coverage > 0.5 && coverage < 1.0, "a panorama from the middle sees most of an open floor, not all: " + coverage);
 	}
+
+	/**
+	 * Search counts ground as searched only within the distance at which a block of honey there
+	 * would still span the teacher's minimum angle, so far ground stays to be searched.
+	 */
+	@Test
+	void groundBeyondTheSearchRangeIsSeenButNotSearched() {
+		Grids open = new Grids(40, 6, 40);
+		SeenMap seen = new SeenMap(open.core, 10.0);
+		seen.observe(new CameraPose(2.5, 1.0, 2.5, 0.0f, 0.0f), EYE, PANORAMA, open);
+		assertTrue(seen.seen(2, 1, 9) && seen.searched(2, 1, 9), "7 blocks ahead");
+		assertTrue(seen.seen(2, 1, 30), "28 blocks ahead is in view");
+		assertFalse(seen.searched(2, 1, 30), "but too far to have shown honey");
+		assertEquals(10.0, SeenMap.searchRange(5.729577951308232), 1e-9);
+		assertEquals(SeenMap.RANGE_BLOCKS, SeenMap.searchRange(0.0));
+	}
 }

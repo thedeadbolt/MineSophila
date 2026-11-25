@@ -592,7 +592,7 @@ public final class ClipGenerator implements Generator {
 		private final int ticks;
 		private final int framesPerTick;
 		private final Teacher teacher = Teachers.of(ClipGenerator.this.clips.teacher());
-		private final SeenMap seen = new SeenMap(ClipGenerator.this.arena.core());
+		private final SeenMap seen = new SeenMap(ClipGenerator.this.arena.core(), SeenMap.searchRange(ClipGenerator.this.clips.teacher().minVisibleDegrees()));
 		private final HoneyMemory memory = new HoneyMemory();
 		private @Nullable TeacherContext context;
 		private final Map<TeacherMode, Integer> modes = new EnumMap<>(TeacherMode.class);
@@ -640,7 +640,8 @@ public final class ClipGenerator implements Generator {
 				new Drift(this.seeds.drift(), ClipGenerator.this.clips.drift(), ClipGenerator.this.clips.motor(), pose -> this.guard.hazardBearing(pose, EdgeGuard.HAZARD_REACH)),
 				this.guard, this.ticks * WALK_BLOCKS_PER_TICK);
 			this.context = new TeacherContext(this.scene.grid, ClipGenerator.this.arena.core(), ClipGenerator.this.clips.motor(), ClipGenerator.this.clips.teacher().minVisiblePixels(),
-				ClipGenerator.this.config.viewpoints().eyeHeightBlocks(), ClipGenerator.this.projection, ClipGenerator.this.clips.teacher().reachDistanceBlocks());
+				ClipGenerator.this.config.viewpoints().eyeHeightBlocks(), ClipGenerator.this.projection, ClipGenerator.this.clips.teacher().reachDistanceBlocks(),
+				ClipGenerator.this.clips.teacher().minVisibleDegrees());
 			this.teacher.reset(this.context);
 			int[] origin = ClipGenerator.this.arena.core().min();
 			CameraPose start = this.start.pose();

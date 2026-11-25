@@ -58,6 +58,19 @@ public record PerspectiveProjection(int width, int height) implements CapturePro
 		return views.getFirst();
 	}
 
+	/** {@code cos^3} of the angle off the optical axis over {@code f^2}; NaN behind the near plane. */
+	@Override
+	public double pixelSolidAngle(CameraFrame camera, double[] point) {
+		double[] local = camera.toCamera(point);
+		if (local[2] < NEAR_PLANE_BLOCKS) {
+			return Double.NaN;
+		}
+
+		double cos = local[2] / Math.sqrt(local[0] * local[0] + local[1] * local[1] + local[2] * local[2]);
+		double focal = focalLengthPx();
+		return cos * cos * cos / (focal * focal);
+	}
+
 	/** Continuous pixel coordinates of a world point, or null when it is not in front of the near plane. */
 	@Override
 	public double @Nullable [] project(CameraFrame camera, double[] point) {

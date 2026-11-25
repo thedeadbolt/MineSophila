@@ -29,10 +29,15 @@ class EvaluationScenesBenchTest {
 		           {"type": "scattered_blocks", "count": [2, 6], "clearance": 3}],
 		 "sight": "partly_hidden", "lighting": {"time_of_day_ticks": 6000, "weathers": ["clear"]}}
 		""";
-	static final int TICKS = 200;
+	/** As a search clip: see ClipSettings.SEARCH_TICKS. */
+	static final int TICKS = 400;
 	/** Hidden starts per scene. */
 	static final int HIDDEN_STARTS = 3;
+	/** As new datasets' teachers (dataset issue 13). */
+	static final double MIN_VISIBLE_DEGREES = 2.5;
 	private static final CaptureProjection PANORAMA = CaptureProjection.of(CaptureMode.PANORAMA_310, 248, 128, 64);
+	/** The clips' capture, for the honey's pixel count and the angle it spans. */
+	private static final CaptureProjection CAPTURE = CaptureProjection.of(CaptureMode.PANORAMA_310, 2480, 1280, 1024);
 
 	/** The arena's arena-relative grid seen in absolute coordinates, for the body and sight lines. */
 	record Absolute(SightGrid grid, int[] origin) implements SightGrid {
@@ -177,7 +182,7 @@ class EvaluationScenesBenchTest {
 				SightGrid grid = SolidGrid.of(preview.scene().plan());
 				BlockBox core = preview.arena().core();
 				Absolute absolute = new Absolute(grid, core.min());
-				TeacherContext context = new TeacherContext(grid, core, MotorLimits.DEFAULT, 50, 1.62, PANORAMA, 1.5);
+				TeacherContext context = new TeacherContext(grid, core, MotorLimits.DEFAULT, 50, 1.62, CAPTURE, 1.5, MIN_VISIBLE_DEGREES);
 				Teacher teacher = teachers.get();
 				teacher.reset(context);
 				CameraPose start = hidden ? hiddenStart(absolute, core, honey, seed * 1000 + run) : preview.viewpoint().pose(preview.arena());
@@ -187,7 +192,7 @@ class EvaluationScenesBenchTest {
 				}
 
 				BodySim body = new BodySim(absolute, start);
-				SeenMap seen = new SeenMap(core);
+				SeenMap seen = new SeenMap(core, context.searchRangeBlocks());
 				HoneyMemory memory = new HoneyMemory();
 				boolean everSeen = false;
 				java.util.EnumMap<io.github.thedeadbolt.honeyfactory.contract.TeacherMode, Integer> modes = new java.util.EnumMap<>(io.github.thedeadbolt.honeyfactory.contract.TeacherMode.class);
@@ -199,7 +204,7 @@ class EvaluationScenesBenchTest {
 					boolean visible = inSight(absolute, body.pose(), honey);
 					everSeen |= visible;
 					seenTicks += visible ? 1 : 0;
-					TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? 1000 : 0, context, seen, memory);
+					TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? pixels(body.pose(), honey) : 0, context, seen, memory);
 					if (TrackBehaviour.reached(input.pose(), honey, context)) {
 						done = true;
 						break;
@@ -236,6 +241,19 @@ class EvaluationScenesBenchTest {
 		return new Score(reached, scenes, bumped, ticks, neverSeen);
 	}
 
+	/**
+	 * The pixels a fully visible block of honey covers: a one-block face spans about
+	 * {@code 1 / d^2} steradians at {@code d} blocks from the eye, divided by a pixel's solid
+	 * angle there. It stands in for the frame's count, so the minimum angle applies as in the game.
+	 */
+	static int pixels(CameraPose pose, int[] honey) {
+		io.github.thedeadbolt.honeyfactory.capture.CameraFrame camera = io.github.thedeadbolt.honeyfactory.capture.CameraFrame.of(pose, 1.62);
+		double[] centre = {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
+		double[] eye = camera.eye();
+		double squared = Math.pow(centre[0] - eye[0], 2) + Math.pow(centre[1] - eye[1], 2) + Math.pow(centre[2] - eye[2], 2);
+		return (int) Math.round(1.0 / squared / CAPTURE.pixelSolidAngle(camera, centre));
+	}
+
 	@Test
 	void bothTeachersFromStartsWhereTheHoneyIsHidden() {
 		Score reactive = score(() -> new ReactiveTeacher(60), System.getProperty("bench.debug") != null, true);
@@ -247,9 +265,10 @@ class EvaluationScenesBenchTest {
 	}
 
 	/**
-	 * Issue #42: the hybrid teacher (reactive steering, A* over the seen map when trapped,
-	 * optionally frontier search) against both teachers. On 2026-11-25 no handover timing beat
-	 * both clearly; the default (trap escape only) matches the reactive teacher.
+	 * Issue #42: the hybrid teacher (reactive steering, A* over the seen map when trapped) against
+	 * both teachers. Its default searches by scanning and then walking to unsearched ground
+	 * (wander 0); -1 only wanders. With the 2.5-degree rule on 2026-11-25, at 400 ticks: scan and
+	 * search 18/19 and 53/57 hidden, wandering 19/19 and 54/57; at 200 ticks both found 40/57.
 	 */
 	@Test
 	void theHybridTeacherMatchesTheReactiveTeacherAndRarelyGrinds() {

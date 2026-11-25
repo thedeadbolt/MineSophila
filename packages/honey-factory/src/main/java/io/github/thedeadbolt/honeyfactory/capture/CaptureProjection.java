@@ -53,6 +53,13 @@ public sealed interface CaptureProjection permits PerspectiveProjection, Panoram
 	 */
 	double @Nullable [] orientationPlacing(double[] direction, double px, double py);
 
+	/**
+	 * The solid angle, in steradians, of one output pixel where world point {@code point}
+	 * appears, or NaN when no pixel can show it. Visible pixels times this is the solid angle
+	 * a target's visible part spans.
+	 */
+	double pixelSolidAngle(CameraFrame camera, double[] point);
+
 	/** Whether every corner of the axis-aligned box projects at least {@code marginPx} inside the output image. */
 	default boolean contains(CameraFrame camera, double[] boxMin, double[] boxMax, double marginPx) {
 		for (int i = 0; i < 8; i++) {

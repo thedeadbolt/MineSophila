@@ -58,6 +58,20 @@ public final class PanoramicProjection implements CaptureProjection {
 		this.faceSize = faceSize;
 	}
 
+	/**
+	 * A pixel spans {@code 310 / width} degrees of longitude and {@code 160 / height} of
+	 * elevation; its solid angle is their product times the cosine of the point's elevation.
+	 */
+	@Override
+	public double pixelSolidAngle(CameraFrame camera, double[] point) {
+		double[] eye = camera.eye();
+		double dx = point[0] - eye[0];
+		double dy = point[1] - eye[1];
+		double dz = point[2] - eye[2];
+		double elevation = Math.atan2(dy, Math.hypot(dx, dz));
+		return Math.toRadians(2 * LONGITUDE_MAX_DEGREES / this.width) * Math.toRadians((ELEVATION_MAX_DEGREES - ELEVATION_MIN_DEGREES) / this.height) * Math.cos(elevation);
+	}
+
 	@Override
 	public CaptureMode mode() {
 		return CaptureMode.PANORAMA_310;

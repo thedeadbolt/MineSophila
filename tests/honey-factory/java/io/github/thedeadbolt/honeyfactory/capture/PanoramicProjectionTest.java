@@ -220,4 +220,16 @@ class PanoramicProjectionTest {
 		assertFalse(DEFAULT.contains(camera, new double[] {0, 60, 0}, new double[] {1, 61, 1}, 2.0), "underfoot");
 		assertFalse(DEFAULT.contains(camera, new double[] {0, 70, 0}, new double[] {1, 71, 1}, 2.0), "overhead, around every longitude");
 	}
+
+	/** Teacher visibility (dataset issue 13): a pixel's solid angle, smaller towards the poles of the equirectangular image. */
+	@Test
+	void aPixelsSolidAngleShrinksWithElevation() {
+		PanoramicProjection projection = new PanoramicProjection(2480, 1280, 1024);
+		CameraFrame camera = CameraFrame.of(new CameraPose(0.5, 0.0, 0.5, 30.0f, 0.0f), 1.62);
+		double[] eye = camera.eye();
+		double side = Math.toRadians(0.125);
+		assertEquals(side * side, projection.pixelSolidAngle(camera, new double[] {eye[0] + 3.0, eye[1], eye[2] + 10.0}), 1e-15);
+		double up = 10.0 * Math.tan(Math.toRadians(60.0));
+		assertEquals(side * side * 0.5, projection.pixelSolidAngle(camera, new double[] {eye[0], eye[1] + up, eye[2] + 10.0}), 1e-15);
+	}
 }

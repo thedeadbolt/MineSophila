@@ -122,4 +122,30 @@ class ClipValidatorTest {
 		List<String> errors = ClipValidator.validate(root).errors();
 		assertTrue(errors.stream().anyMatch(error -> error.contains("no clip references")), errors.toString());
 	}
+
+	/** Dataset issue 13: a sighting must also span the teacher's minimum angle. */
+	@Test
+	void honeySeenNarrowerThanTheMinimumAngleIsReported() throws IOException {
+		Path root = copy();
+		Path manifest = root.resolve("dataset.json");
+		JsonObject json = Fixtures.json(manifest).getAsJsonObject();
+		json.getAsJsonObject("generator").getAsJsonObject("clips").getAsJsonObject("teacher").addProperty("min_visible_degrees", 170.0);
+		Files.writeString(manifest, json.toString(), StandardCharsets.UTF_8);
+		// The configuration hash is over the members as the validator reads them back.
+		JsonObject written = Fixtures.json(manifest);
+		JsonObject configuration = new JsonObject();
+		for (String member : List.of("difficulty", "target", "generator", "capture", "splits")) {
+			configuration.add(member, written.get(member).deepCopy());
+		}
+
+		configuration.getAsJsonObject("splits").remove("counts");
+
+		String sha = io.github.thedeadbolt.honeyfactory.contract.CanonicalJson.sha256(configuration);
+		String id = written.get("dataset_id").getAsString();
+		written.addProperty("resolved_config_sha256", sha);
+		written.addProperty("dataset_id", id.substring(0, id.length() - 12) + sha.substring(0, 12));
+		Files.writeString(manifest, written.toString(), StandardCharsets.UTF_8);
+		List<String> errors = ClipValidator.validate(root).errors();
+		assertTrue(errors.stream().anyMatch(error -> error.contains("of the 170.0 degrees needed")), errors.toString());
+	}
 }

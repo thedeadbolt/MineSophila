@@ -15,9 +15,15 @@ import org.jspecify.annotations.Nullable;
  *       {@value #TRAP_TICKS} ticks (a U-shaped trap, a dead end), it follows A* over the seen
  *       map ({@link TrackBehaviour#approach}). It hands back once {@value #ESCAPE_BLOCKS} blocks
  *       nearer than where it was trapped, or after {@value #MAX_PLAN_TICKS} ticks.
- *   <li><b>Searching</b>, it wanders as the reactive teacher does for {@code wanderTicks}
- *       ticks (or always, by default), then searches frontiers of the seen map ({@link SearchBehaviour}).
+ *   <li><b>Searching</b>, it scans and then searches (by default): one full turn in place,
+ *       then it walks to the nearest ground not yet searched and scans again
+ *       ({@link SearchBehaviour}, on the seen map's search range). Once nothing is left to
+ *       search it wanders as the reactive teacher does. With {@code wanderTicks} it wanders
+ *       that many ticks first, or only wanders when negative.
  * </ul>
+ *
+ * <p>Wandering alone walked to the most open direction near straight ahead until the edge
+ * stopped it, never turning to look around, so the data taught "nothing seen, walk ahead".
  *
  * Everything it uses was in view at some point; nothing hidden is read. The {@link EdgeBrake}
  * has the last word.
@@ -31,7 +37,7 @@ public final class HybridTeacher implements Teacher {
 	/** Ticks of reactive wandering before frontier search, or -1 to wander only. */
 	private final int wanderTicks;
 	private final ReactiveTeacher reactive;
-	private final SearchBehaviour search = new SearchBehaviour();
+	private final SearchBehaviour search = new SearchBehaviour(true);
 	private @Nullable TeacherContext context;
 	private int @Nullable [] goal;
 	private double best = Double.POSITIVE_INFINITY;
@@ -40,10 +46,12 @@ public final class HybridTeacher implements Teacher {
 	private int planningSince = -1;
 	private double trappedAt;
 	private int searchingSince = -1;
+	/** Whether this search has found nothing left to search, and wanders instead. */
+	private boolean searchDone;
 
-	/** Wanders only (no frontier search): on the level-3 bench the handover did not pay (issue #42). */
+	/** Scans and searches as soon as the honey is out of mind. */
 	public HybridTeacher(int reacquireTicks) {
-		this(reacquireTicks, -1);
+		this(reacquireTicks, 0);
 	}
 
 	public HybridTeacher(int reacquireTicks, int wanderTicks) {
@@ -60,6 +68,7 @@ public final class HybridTeacher implements Teacher {
 		this.best = Double.POSITIVE_INFINITY;
 		this.planningSince = -1;
 		this.searchingSince = -1;
+		this.searchDone = false;
 	}
 
 	@Override
@@ -77,13 +86,20 @@ public final class HybridTeacher implements Teacher {
 			if (this.searchingSince < 0) {
 				this.searchingSince = tick;
 				this.search.reset();
+				this.searchDone = false;
 			}
 
-			if (this.wanderTicks < 0 || tick - this.searchingSince < this.wanderTicks) {
+			if (this.searchDone || this.wanderTicks < 0 || tick - this.searchingSince < this.wanderTicks) {
 				return local;
 			}
 
-			return braked(this.search.decide(input, context, null, 0.0), local, input, context);
+			MotorCommand command = this.search.decide(input, context, null, 0.0);
+			if (this.search.exhausted()) {
+				this.searchDone = true;
+				return local;
+			}
+
+			return braked(command, local, input, context);
 		}
 
 		this.searchingSince = -1;

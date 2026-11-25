@@ -12,6 +12,7 @@ import io.github.thedeadbolt.honeyfactory.contract.Driver;
 import io.github.thedeadbolt.honeyfactory.contract.TeacherMode;
 import io.github.thedeadbolt.honeyfactory.control.MotorCommand;
 import io.github.thedeadbolt.honeyfactory.control.MotorLimits;
+import io.github.thedeadbolt.honeyfactory.teacher.Perception;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -173,6 +174,15 @@ public final class ClipConsistency {
 
 				if (shown < settings.teacher().minVisiblePixels()) {
 					errors.add(label + "tick " + tick + ": honey seen while the observed frame showed " + shown + " of the " + settings.teacher().minVisiblePixels() + " pixels needed");
+				}
+
+				double minDegrees = settings.teacher().minVisibleDegrees();
+				if (minDegrees > 0.0 && observed != null && honey != null) {
+					double degrees = Perception.visibleDegrees(shown, manifest.captureProjection(), manifest.eyeHeightBlocks(), observed.pose(), honey);
+					if (!(degrees >= minDegrees)) {
+						errors.add(label + "tick " + tick + ": honey seen while the observed frame showed it across " + String.format(java.util.Locale.ROOT, "%.2f", degrees) + " of the "
+							+ minDegrees + " degrees needed");
+					}
 				}
 
 				lastSeen = belief.position();

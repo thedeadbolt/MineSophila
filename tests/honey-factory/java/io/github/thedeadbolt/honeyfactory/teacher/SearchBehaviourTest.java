@@ -99,4 +99,39 @@ class SearchBehaviourTest {
 			assertTrue(search >= MIN_ADVANTAGE * wander || search >= 0.95, "layout " + seed + ": search " + search + " against wandering " + wander + " at tick 200");
 		}
 	}
+
+	/**
+	 * Without honey in sight the hybrid teacher scans and then searches: it first turns in
+	 * place towards the camera's blind sector (the panorama already sees 310 degrees), then
+	 * walks to ground it has not yet searched (within the 2.5-degree range, about 23 blocks)
+	 * and scans again. From a corner of an open 33-block floor that searches nearly all of it
+	 * within 200 ticks.
+	 */
+	@Test
+	void theHybridTeacherScansThenSearchesTheArena() {
+		Grids open = new Grids(33, 6, 33);
+		TeacherContext context = new TeacherContext(open, open.core, MotorLimits.DEFAULT, 50, 1.62, PANORAMA, 1.5, 2.5);
+		HybridTeacher teacher = new HybridTeacher(60);
+		teacher.reset(context);
+		BodySim body = new BodySim(open, new CameraPose(2.5, 1.0, 2.5, 180.0f, 0.0f));
+		Set<Long> reachable = SeenMap.reachable(open, open.core, new int[] {2, 1, 2});
+		SeenMap seen = new SeenMap(open.core, context.searchRangeBlocks());
+		HoneyMemory memory = new HoneyMemory();
+		double turned = 0.0;
+		boolean scanning = true;
+		for (int tick = 1; tick <= 200; tick++) {
+			MotorCommand command = teacher.decide(Perception.perceive(tick, body.pose(), body.senses(), null, 0, context, seen, memory)).command();
+			if (scanning && command.forward() == 0.0) {
+				turned += Math.abs(command.turnRate());
+			} else {
+				scanning = false;
+			}
+
+			body.step(command);
+		}
+
+		assertTrue(turned >= 45.0, "it scans in place before walking, turned " + turned);
+		double searched = seen.searchedCoverage(reachable);
+		assertTrue(searched >= 0.9, "searched " + searched + " of the floor by tick 200");
+	}
 }
