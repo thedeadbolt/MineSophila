@@ -509,3 +509,20 @@ def honey_heights(scenes: list[Record]) -> dict[str, int]:
         height = str(int(layout.get("target_height_blocks", 0)))
         heights[height] = heights.get(height, 0) + 1
     return dict(sorted(heights.items(), key=lambda item: int(item[0])))
+
+
+#: Distance bands in blocks, as fly-brain reports results (dataset bias 6).
+DISTANCE_BANDS: tuple[tuple[str, float, float], ...] = (
+    ("0-6", 0.0, 6.0),
+    ("6-10", 6.0, 10.0),
+    ("10-16", 10.0, 16.0),
+    ("16+", 16.0, math.inf),
+)
+
+
+def distance_band(distance: float) -> str:
+    """The label of the band holding ``distance`` blocks."""
+    for label, low, high in DISTANCE_BANDS:
+        if low <= distance < high:
+            return label
+    raise ValueError(f"distance {distance} is negative")

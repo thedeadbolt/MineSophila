@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from honey_factory_tools import clip_dataset, records
+from honey_factory_tools import report as report_module
 from honey_factory_tools.schemas import Schemas
 
 type Record = dict[str, Any]
@@ -92,6 +93,7 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
     guarded = 0
     reach: dict[str, Counter[str]] = {}
     misses: Counter[str] = Counter()
+    starts: dict[str, list[float]] = {}
     frames_total = 0
     video_bytes = 0
     raw_bytes = 0
@@ -106,6 +108,9 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
             .splitlines()
         ]
         frames_total += len(frames)
+        start_distance = frames[0]["target"].get("distance_blocks") if frames else None
+        if frames and frames[0]["target"]["target_present"] and start_distance is not None:
+            starts.setdefault(clip["clip_type"], []).append(float(start_distance))
         for key in ("rgb", "visible_mask"):
             video_bytes += clip["files"][key]["bytes"]
         raw_bytes += (
@@ -167,6 +172,11 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
         "directory": str(path),
         "mix": mix,
         "honey_heights": records.honey_heights(list(scenes.values())),
+        # Dataset bias 7: how far each clip type starts from the honey.
+        "start_distance_blocks": {
+            clip_type: report_module.distribution(values)
+            for clip_type, values in sorted(starts.items())
+        },
         "clips": len(clips),
         "frames": frames_total,
         "types": dict(types),

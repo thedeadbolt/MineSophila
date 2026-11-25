@@ -180,3 +180,13 @@ def test_reports_count_honey_present_scenes_by_honey_height(
     index.write_text("".join(json.dumps(scene) + "\n" for scene in scenes), encoding="utf-8")
     dataset = report([copy], schemas)["datasets"][0]
     assert dataset["honey_heights"] == honey_heights(scenes)
+
+
+def test_reports_the_start_distance_of_each_clip_type(contract_dir: Path, schemas: Schemas) -> None:
+    # Dataset bias 7: starts are 3-16 blocks from the honey, skewed near the arena's edge.
+    dataset = report([contract_dir / "clips"], schemas)["datasets"][0]
+
+    approach = dataset["start_distance_blocks"]["approach"]
+    assert approach["count"] == 2
+    assert 0 < approach["min"] <= approach["max"]
+    assert "no_honey" not in dataset["start_distance_blocks"]

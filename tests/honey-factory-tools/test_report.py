@@ -122,3 +122,14 @@ def test_cli_writes_markdown_and_json(acceptance: Path, schema_dir: Path, tmp_pa
     )
     assert (tmp_path / "report.md").read_text(encoding="utf-8").startswith("# Acceptance report")
     assert json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))["passed"] is True
+
+
+def test_reports_the_distance_to_the_honey(acceptance: Path, schemas: Schemas) -> None:
+    # Dataset bias 6 and 7: how far the accepted views are, overall and by band.
+    [only] = report.build(acceptance, schemas)
+
+    distances = only.facts["honey_distance_blocks"]
+    bands = only.facts["honey_distance_bands"]
+    assert distances["count"] == sum(bands.values())
+    assert distances["count"] > 0
+    assert set(bands) == {"0-6", "6-10", "10-16", "16+"}

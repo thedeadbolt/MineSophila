@@ -123,6 +123,11 @@ def _dataset(
     report.metrics = metrics.get(manifest["dataset_id"])
     scenes, samples = result.scenes, result.samples
     present = sum(1 for scene in scenes if scene["target"]["present"])
+    present_distances = [
+        float(s["target"]["distance_blocks"])
+        for s in samples
+        if s["target"]["target_present"] and s["target"].get("distance_blocks") is not None
+    ]
     target = manifest["target"]
     report.facts = {
         "dataset_id": manifest["dataset_id"],
@@ -137,6 +142,12 @@ def _dataset(
         "samples": len(samples),
         "present_scenes": present,
         "honey_heights": records.honey_heights(scenes),
+        # Dataset bias 6 and 7: how far the accepted views are from the honey.
+        "honey_distance_blocks": distribution(present_distances),
+        "honey_distance_bands": {
+            label: sum(1 for d in present_distances if records.distance_band(d) == label)
+            for label, _, _ in records.DISTANCE_BANDS
+        },
         "absent_scenes": len(scenes) - present,
         "quotas": [target["target_present_scenes"], target["target_absent_scenes"]],
         "quotas_met": [present, len(scenes) - present]
