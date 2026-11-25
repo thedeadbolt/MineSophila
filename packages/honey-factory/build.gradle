@@ -138,6 +138,12 @@ test {
 	inputs.dir("${repoRoot}/schemas/honey-factory").withPropertyName("contractSchemas")
 	inputs.dir("${repoRoot}/tests/integration/fixtures/honey-factory").withPropertyName("contractFixtures")
 	systemProperty "honeyfactory.repoRoot", repoRoot
+	// -Dbench.debug=1 prints the teacher benches scene by scene.
+	for (String name : ["bench.debug", "bench.trace"]) {
+		if (System.getProperty(name) != null) {
+			systemProperty name, System.getProperty(name)
+		}
+	}
 	systemProperty "honeyfactory.regenerateFixtures", providers.systemProperty("honeyfactory.regenerateFixtures").getOrElse("false")
 }
 

@@ -65,15 +65,53 @@ class EvaluationScenesBenchTest {
 		}
 	}
 
+	/**
+	 * Whether any part of the honey block is in clear view of the eye: a line to its centre, a
+	 * face centre or an inset corner passes no other solid block. The game counts the honey as
+	 * seen from 50 visible pixels of a 2480-wide panorama, a sliver of the block, so one clear
+	 * line is the closer stand-in.
+	 */
 	static boolean inSight(SightGrid absolute, CameraPose pose, int[] honey) {
 		double[] eye = {pose.x(), pose.y() + 1.62, pose.z()};
-		double[] centre = {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
-		double length = Math.sqrt(Math.pow(centre[0] - eye[0], 2) + Math.pow(centre[1] - eye[1], 2) + Math.pow(centre[2] - eye[2], 2));
-		for (double t = 0.1; t < length - 0.6; t += 0.1) {
-			int x = (int) Math.floor(eye[0] + (centre[0] - eye[0]) * t / length);
-			int y = (int) Math.floor(eye[1] + (centre[1] - eye[1]) * t / length);
-			int z = (int) Math.floor(eye[2] + (centre[2] - eye[2]) * t / length);
-			if (absolute.solid(x, y, z) && !(x == honey[0] && y == honey[1] && z == honey[2])) {
+		double inset = 0.15;
+		java.util.List<double[]> points = new java.util.ArrayList<>();
+		points.add(new double[] {0.5, 0.5, 0.5});
+		for (int axis = 0; axis < 3; axis++) {
+			for (double side : new double[] {inset, 1 - inset}) {
+				double[] face = {0.5, 0.5, 0.5};
+				face[axis] = side;
+				points.add(face);
+			}
+		}
+
+		for (double x : new double[] {inset, 1 - inset}) {
+			for (double y : new double[] {inset, 1 - inset}) {
+				for (double z : new double[] {inset, 1 - inset}) {
+					points.add(new double[] {x, y, z});
+				}
+			}
+		}
+
+		for (double[] point : points) {
+			if (clearLine(absolute, eye, new double[] {honey[0] + point[0], honey[1] + point[1], honey[2] + point[2]}, honey)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean clearLine(SightGrid absolute, double[] eye, double[] target, int[] honey) {
+		double length = Math.sqrt(Math.pow(target[0] - eye[0], 2) + Math.pow(target[1] - eye[1], 2) + Math.pow(target[2] - eye[2], 2));
+		for (double t = 0.1; t < length; t += 0.1) {
+			int x = (int) Math.floor(eye[0] + (target[0] - eye[0]) * t / length);
+			int y = (int) Math.floor(eye[1] + (target[1] - eye[1]) * t / length);
+			int z = (int) Math.floor(eye[2] + (target[2] - eye[2]) * t / length);
+			if (x == honey[0] && y == honey[1] && z == honey[2]) {
+				return true;
+			}
+
+			if (absolute.solid(x, y, z)) {
 				return false;
 			}
 		}
@@ -168,6 +206,10 @@ class EvaluationScenesBenchTest {
 					}
 
 					Teacher.Decision decision = teacher.decide(input);
+					if (print && ("" + seed + "/" + index).equals(System.getProperty("bench.trace")) && tick % 5 == 0) {
+						System.out.printf("    t%d %s fwd %.2f turn %.1f at (%.2f, %.2f) yaw %.0f%n", tick, decision.mode(), decision.command().forward(), decision.command().turnRate(),
+							body.pose().x(), body.pose().z(), body.pose().yawDegrees());
+					}
 					modes.merge(decision.mode(), 1, Integer::sum);
 					body.step(decision.command());
 					if (body.senses().bumped()) {
@@ -247,6 +289,9 @@ class EvaluationScenesBenchTest {
 		Score realizable = score(() -> new RealizableTeacher(60), false, false, raised);
 		System.out.println("raised honey, reactive teacher: " + reactive + " | hidden " + reactiveHidden);
 		System.out.println("raised honey, realizable (A*) teacher: " + realizable);
+		Score hybrid = score(() -> new HybridTeacher(60), false, false, raised);
+		Score hybridHidden = score(() -> new HybridTeacher(60), false, true, raised);
+		System.out.println("raised honey, hybrid teacher: " + hybrid + " | hidden " + hybridHidden);
 		assertTrue(reactive.scenes() >= 15, "most raised scenes rebuild");
 		assertTrue(reactive.reached() >= realizable.reached() - 1, "raised: reactive " + reactive + " vs A* " + realizable);
 		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "and rarely grinds: " + reactive);

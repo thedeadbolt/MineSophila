@@ -1,6 +1,7 @@
 package io.github.thedeadbolt.honeyfactory.scene;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Estimates how much of a block cell an eye can see through a {@link SolidGrid}, so
@@ -68,6 +69,44 @@ public final class SightLines {
 		}
 
 		return false;
+	}
+
+	/**
+	 * The mean of the clear samples on the faces of {@code cell} turned towards {@code eye}:
+	 * the middle of the part of the block in view, where to look at and head for when the block
+	 * is partly hidden or embedded. Null when no sample is clear.
+	 */
+	public static double @Nullable [] visibleCentre(SightGrid grid, double[] eye, int[] cell) {
+		double[] sum = new double[3];
+		int clear = 0;
+		for (int axis = 0; axis < 3; axis++) {
+			for (int side = 0; side < 2; side++) {
+				boolean facing = side == 1 ? eye[axis] > cell[axis] + 1 : eye[axis] < cell[axis];
+				if (!facing) {
+					continue;
+				}
+
+				int u = (axis + 1) % 3;
+				int v = (axis + 2) % 3;
+				for (double a : OFFSETS) {
+					for (double b : OFFSETS) {
+						double[] point = new double[3];
+						point[axis] = cell[axis] + side + (side == 1 ? -INSET : INSET);
+						point[u] = cell[u] + a;
+						point[v] = cell[v] + b;
+						if (reach(grid, eye, point, cell) != BLOCKED) {
+							for (int k = 0; k < 3; k++) {
+								sum[k] += point[k];
+							}
+
+							clear++;
+						}
+					}
+				}
+			}
+		}
+
+		return clear == 0 ? null : new double[] {sum[0] / clear, sum[1] / clear, sum[2] / clear};
 	}
 
 	/** Both fractions; each is 0 when the eye is inside the cell. */

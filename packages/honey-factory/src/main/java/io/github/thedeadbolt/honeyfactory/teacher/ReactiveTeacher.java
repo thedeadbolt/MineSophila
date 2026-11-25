@@ -36,6 +36,8 @@ public final class ReactiveTeacher implements Teacher {
 	/** Room ahead, in blocks, below which forward speed falls off. */
 	static final double SLOW_BLOCKS = 2.0;
 	private static final int AHEAD = 4;
+	/** Extra free distance asked of a ray that would bring the body within reach. */
+	static final double REACH_MARGIN_BLOCKS = 0.3;
 
 	private final int reacquireTicks;
 	private @Nullable TeacherContext context;
@@ -86,7 +88,8 @@ public final class ReactiveTeacher implements Teacher {
 	/** Toward the goal cell {@code goal} (absolute) through free space. */
 	private MotorCommand toward(TeacherInput input, int[] goal, TeacherContext context) {
 		CameraPose pose = input.pose();
-		double[] centre = {goal[0] + 0.5, goal[1] + 0.5, goal[2] + 0.5};
+		// Look at and head for the part of the honey in view (its centre when hidden).
+		double[] centre = TrackBehaviour.aimPoint(pose, goal, context);
 		MotorCommand look = Steering.toward(pose, input.senses(), centre, context.eyeHeight(), context.limits(), false, true);
 		if (TrackBehaviour.reached(pose, goal, context)) {
 			this.side = 0;
@@ -95,9 +98,12 @@ public final class ReactiveTeacher implements Teacher {
 
 		double dx = centre[0] - pose.x();
 		double dz = centre[2] - pose.z();
-		double distance = Math.hypot(dx, dz);
+		// Reach is measured to the block's centre, as {@link TrackBehaviour#reached} does.
+		double distance = Math.hypot(goal[0] + 0.5 - pose.x(), goal[2] + 0.5 - pose.z());
 		double error = Steering.wrap(Math.toDegrees(Math.atan2(-dx, dz)) - pose.yawDegrees());
-		double needed = Math.max(0.0, distance - context.reachDistanceBlocks());
+		// The way still to walk to come within reach, plus a body width: a block beside the
+		// honey (or its column) can stop the body just short of reach on a straight line.
+		double needed = Math.max(0.0, distance - context.reachDistanceBlocks()) + REACH_MARGIN_BLOCKS;
 		double[] offsets = ClearanceRays.OFFSETS_DEGREES;
 		boolean[] admissible = new boolean[offsets.length];
 		double[] free = new double[offsets.length];

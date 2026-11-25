@@ -4,6 +4,7 @@ import io.github.thedeadbolt.honeyfactory.contract.FrameRecord;
 import io.github.thedeadbolt.honeyfactory.contract.TeacherMode;
 import io.github.thedeadbolt.honeyfactory.control.MotorCommand;
 import io.github.thedeadbolt.honeyfactory.environment.CameraPose;
+import io.github.thedeadbolt.honeyfactory.scene.SightLines;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +37,23 @@ public final class TrackBehaviour {
 		return Math.hypot(honey[0] + 0.5 - pose.x(), honey[2] + 0.5 - pose.z()) <= context.reachDistanceBlocks();
 	}
 
+	/**
+	 * Where to look at and head for the honey at absolute cell {@code honey}: the middle of the
+	 * part of it in view from the eye ({@link SightLines#visibleCentre}), so half-embedded honey
+	 * is aimed at where it shows, or its centre when none of it is in view. Absolute coordinates.
+	 */
+	public static double[] aimPoint(CameraPose pose, int[] honey, TeacherContext context) {
+		int[] origin = context.walkable().min();
+		double[] eye = {pose.x() - origin[0], pose.y() + context.eyeHeight() - origin[1], pose.z() - origin[2]};
+		int[] cell = {honey[0] - origin[0], honey[1] - origin[1], honey[2] - origin[2]};
+		double[] visible = SightLines.visibleCentre(context.grid(), eye, cell);
+		if (visible == null) {
+			return new double[] {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
+		}
+
+		return new double[] {visible[0] + origin[0], visible[1] + origin[1], visible[2] + origin[2]};
+	}
+
 	/** Tracks the visible honey; {@code input.honeySeen()} must be set. */
 	public static Teacher.Decision decide(TeacherInput input, TeacherContext context) {
 		int[] honey = input.honeySeen();
@@ -49,7 +67,7 @@ public final class TrackBehaviour {
 	/** The command that approaches the honey at absolute cell {@code honey}, by what the teacher knows. */
 	static MotorCommand approach(TeacherInput input, int[] honey, TeacherContext context) {
 		CameraPose pose = input.pose();
-		double[] centre = {honey[0] + 0.5, honey[1] + 0.5, honey[2] + 0.5};
+		double[] centre = aimPoint(pose, honey, context);
 		if (reached(pose, honey, context)) {
 			return Steering.toward(pose, input.senses(), centre, context.eyeHeight(), context.limits(), false, true);
 		}

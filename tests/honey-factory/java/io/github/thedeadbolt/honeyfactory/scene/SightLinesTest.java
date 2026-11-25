@@ -37,6 +37,31 @@ class SightLinesTest {
 		assertTrue(clear > 0.0 && clear < 1.0, "clear fraction " + clear);
 	}
 
+	/** A teacher aims at the part of half-embedded honey it can see, not at the block's centre. */
+	@Test
+	void theVisibleCentreMovesToThePartInView() {
+		double[] open = SightLines.visibleCentre(grid(), EYE, TARGET);
+		double[] lowWall = SightLines.visibleCentre(grid(new Placement(8, 1, 9, "minecraft:stone")), EYE, TARGET);
+		assertTrue(open != null && lowWall != null);
+		assertTrue(lowWall[1] > open[1] + 0.1, "above a low wall, only the top shows: " + lowWall[1] + " vs " + open[1]);
+		// From the south-west, a block in front of the right half leaves the left half and the west face.
+		double[] eye = {6.5, 1.5, 14.5};
+		double[] side = SightLines.visibleCentre(grid(new Placement(8, 1, 9, "minecraft:stone")), eye, TARGET);
+		assertTrue(side != null && side[0] < 8.3, "the visible part lies to the left: " + (side == null ? null : side[0]));
+	}
+
+	@Test
+	void hiddenHoneyHasNoVisibleCentre() {
+		List<Placement> wall = new ArrayList<>();
+		for (int x = 6; x <= 10; x++) {
+			for (int y = 1; y <= 3; y++) {
+				wall.add(new Placement(x, y, 10, "minecraft:stone"));
+			}
+		}
+
+		assertEquals(null, SightLines.visibleCentre(grid(wall.toArray(Placement[]::new)), EYE, TARGET));
+	}
+
 	@Test
 	void blocksBehindTheTargetDoNotCount() {
 		assertEquals(1.0, SightLines.clearFraction(grid(new Placement(8, 1, 7, "minecraft:stone"), new Placement(8, 2, 8, "minecraft:stone")), new double[] {8.5, 1.5, 14.5}, TARGET));

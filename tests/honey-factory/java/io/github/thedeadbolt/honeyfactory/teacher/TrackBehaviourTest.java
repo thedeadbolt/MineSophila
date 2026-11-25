@@ -87,6 +87,22 @@ class TrackBehaviourTest {
 		assertTrue(limits[0], "every command kept within the motor limits");
 	}
 
+	/** Honey with its front hidden by a block: the teacher aims at its visible side, not its centre. */
+	@Test
+	void aimsAtTheVisiblePartOfEmbeddedHoney() {
+		Grids grid = new Grids(25, 6, 25);
+		int[] honey = {12, 1, 16};
+		grid.wall(honey[0], honey[2], 1).wall(12, 15, 1);
+		TeacherContext context = new TeacherContext(grid, grid.core, MotorLimits.DEFAULT, 50, EYE, PANORAMA, REACH);
+		double[] aim = TrackBehaviour.aimPoint(new CameraPose(9.5, 1.0, 10.5, 0.0f, 0.0f), honey, context);
+		assertTrue(aim[0] < 12.4, "the west face and part of the top are in view: x " + aim[0]);
+		double[] open = TrackBehaviour.aimPoint(new CameraPose(12.5, 1.0, 6.5, 0.0f, 0.0f), new int[] {20, 1, 20}, context);
+		assertTrue(Math.abs(open[0] - 20.5) < 0.2, "honey in the open is aimed at about its middle");
+		grid.wall(12, 14, 3).wall(11, 14, 3).wall(10, 15, 3).wall(10, 16, 3).wall(11, 16, 3).wall(11, 15, 3);
+		double[] hidden = TrackBehaviour.aimPoint(new CameraPose(9.5, 1.0, 10.5, 0.0f, 0.0f), honey, context);
+		assertEquals(12.5, hidden[0], 1e-9, "hidden honey falls back to its centre");
+	}
+
 	/** Honey on a 1- or 2-block column, behind a wall: the floor beside the column is the goal. */
 	@Test
 	void reachesRaisedHoneyBehindAWall() {
