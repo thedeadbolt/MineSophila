@@ -2575,28 +2575,21 @@ def _compass_operating_point(
     )
 
 
-def _trace_clip(args: argparse.Namespace) -> int:
-    """Write a fly-brain-clip-trace-v1 npz for one clip (see the plan's trace-clip section)."""
-    model_config, transitions, _ = _load_connectome_clip_config(args.config)
-    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
-    graph, _, components, _, compiler = _build_connectome(
-        layout, args.connectome_root, model_config
-    )
-    brain = compiler.compile()
-    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
-    values, _ = load_checkpoint(args.checkpoint)
-    parameters = BrainParameters(**cast(Any, values))
-    dataset = CachedClipDataset.load(args.cache)
-    if args.clip_id not in dataset.clip_ids:
-        raise ValueError(f"clip {args.clip_id!r} is not in the cache")
-    clip_index = dataset.clip_ids.index(args.clip_id)
-    split = dataset.splits[clip_index]
-    row = [i for i, name in enumerate(dataset.splits) if name == split].index(clip_index)
-    batch = _connectome_clip_batch(dataset, split, model_config, graph, components)
-    context = dataset.batch(split, include_context=True)
-    length = int(batch.time_mask[row].sum())
-    port_values = batch.features[row : row + 1, :length]
-    mask = batch.time_mask[row : row + 1, :length]
+def _brain_trace(
+    model: ConnectomeClipModel,
+    model_config: ConnectomeModelConfig,
+    graph: ConnectomeGraph,
+    components: dict[str, NetworkComponent],
+    parameters: BrainParameters,
+    port_values: NDArray[np.float32],
+    mask: NDArray[np.bool_],
+    connectome_root: Path,
+) -> tuple[dict[str, NDArray[Any]], list[str]]:
+    """One clip's (``port_values`` (1, T, W)) per-frame brain arrays for a
+    fly-brain-clip-trace-v1 file, and the component names; shared by trace-clip and
+    trace-live."""
+    brain = model.brain
+    length = int(mask.sum())
     every = np.arange(brain.neuron_ids.size)
     # The model's own probe gives the trained readout (state or release, as configured) and the
     # plastic weights; release uses the learned thresholds.
@@ -2632,7 +2625,7 @@ def _trace_clip(args: argparse.Namespace) -> int:
         if selected.any():
             component_activity[:, position] = activity[:, selected].mean(axis=1)
             component_release[:, position] = release[:, selected].mean(axis=1)
-    angles = _heading_angles(brain, graph, args.connectome_root)
+    angles = _heading_angles(brain, graph, connectome_root)
     outputs = output_angles(
         brain.source_indexes,
         brain.target_indexes,
@@ -2657,6 +2650,63 @@ def _trace_clip(args: argparse.Namespace) -> int:
         goal_phase, goal_strength = goal_phase_strength(activity[:, fc2], angles[fc2])
         goal["goal_phase"] = goal_phase.astype(np.float32)
         goal["goal_strength"] = goal_strength.astype(np.float32)
+    arrays: dict[str, NDArray[Any]] = {
+        "activity": activity.astype(np.float16),
+        "body_id": brain.neuron_ids,
+        "cell_type": types.astype(str),
+        "side": neurons.sides[order].astype(str),
+        "pb_angle": angles.astype(np.float32),
+        "output_angle": outputs.astype(np.float32),
+        "stage": np.array([names[i] if i >= 0 else "" for i in component_index]),
+        "readout": readout.astype(np.float32),
+        "presence_prob": presence_prob.astype(np.float32),
+        "bearing_azimuth_deg": azimuth.astype(np.float32),
+        "bearing_elevation_deg": elevation.astype(np.float32),
+        "bump_phase": bump_phase.astype(np.float32),
+        "bump_strength": bump_strength.astype(np.float32),
+        **goal,
+        "component_activity": component_activity,
+        "component_release": component_release,
+        "component_flow": flow,
+        "edge_gain_pairs": np.array(_type_pair_names(brain, types)),
+        "edge_gain": gains.astype(np.float32),
+    }
+    return arrays, list(names)
+
+
+def _trace_clip(args: argparse.Namespace) -> int:
+    """Write a fly-brain-clip-trace-v1 npz for one clip (see the plan's trace-clip section)."""
+    model_config, transitions, _ = _load_connectome_clip_config(args.config)
+    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    graph, _, components, _, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    brain = compiler.compile()
+    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
+    values, _ = load_checkpoint(args.checkpoint)
+    parameters = BrainParameters(**cast(Any, values))
+    dataset = CachedClipDataset.load(args.cache)
+    if args.clip_id not in dataset.clip_ids:
+        raise ValueError(f"clip {args.clip_id!r} is not in the cache")
+    clip_index = dataset.clip_ids.index(args.clip_id)
+    split = dataset.splits[clip_index]
+    row = [i for i, name in enumerate(dataset.splits) if name == split].index(clip_index)
+    batch = _connectome_clip_batch(dataset, split, model_config, graph, components)
+    context = dataset.batch(split, include_context=True)
+    length = int(batch.time_mask[row].sum())
+    port_values = batch.features[row : row + 1, :length]
+    mask = batch.time_mask[row : row + 1, :length]
+    arrays, names = _brain_trace(
+        model,
+        model_config,
+        graph,
+        components,
+        parameters,
+        port_values,
+        mask,
+        args.connectome_root,
+    )
+    length = int(mask.sum())
     start = int(dataset.offsets[clip_index])
     stop = start + length
     width = context.features.shape[2] - dataset.motion_context.shape[1]
@@ -2690,33 +2740,19 @@ def _trace_clip(args: argparse.Namespace) -> int:
         args.out,
         header=np.array(json.dumps(header)),
         frames=np.arange(length, dtype=np.int64),
-        activity=activity.astype(np.float16),
-        body_id=brain.neuron_ids,
-        cell_type=types.astype(str),
-        side=neurons.sides[order].astype(str),
-        pb_angle=angles.astype(np.float32),
-        output_angle=outputs.astype(np.float32),
-        stage=np.array([names[i] if i >= 0 else "" for i in component_index]),
         yaw=context.features[row, :length, width + YAW_CONTEXT_INDEX],
         presence=dataset.presence[start:stop],
         direction=dataset.direction[start:stop],
         visible=dataset.visible[start:stop],
         teacher_actions=dataset.teacher_actions[start:stop],
         teacher_action_mask=dataset.teacher_action_mask[start:stop],
-        readout=readout.astype(np.float32),
-        presence_prob=presence_prob.astype(np.float32),
-        bearing_azimuth_deg=azimuth.astype(np.float32),
-        bearing_elevation_deg=elevation.astype(np.float32),
-        bump_phase=bump_phase.astype(np.float32),
-        bump_strength=bump_strength.astype(np.float32),
-        **goal,  # pyright: ignore[reportArgumentType]
-        component_activity=component_activity,
-        component_release=component_release,
-        component_flow=flow,
-        edge_gain_pairs=np.array(_type_pair_names(brain, types)),
-        edge_gain=gains.astype(np.float32),
+        **arrays,  # pyright: ignore[reportArgumentType]
     )
-    print(json.dumps({"out": str(args.out), "frames": length, "neurons": int(types.size)}))
+    print(
+        json.dumps(
+            {"out": str(args.out), "frames": length, "neurons": int(arrays["cell_type"].size)}
+        )
+    )
     return 0
 
 
