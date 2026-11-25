@@ -24,4 +24,13 @@ public interface SceneGenerator {
 	 * recipe's own rule: clip starts that need the honey hidden pass {@link SightRule#ANY}.
 	 */
 	ViewpointCandidate viewpoint(GeneratedScene scene, int viewpointIndex, int attemptIndex, SightRule sight);
+
+	/**
+	 * As {@link #viewpoint(GeneratedScene, int, int, SightRule)}, with the camera's distance
+	 * from the aim drawn from {@code distanceRange} ({@code [min, max]} blocks) instead of the
+	 * configured range when it is not null. Generators that place cameras otherwise ignore it.
+	 */
+	default ViewpointCandidate viewpoint(GeneratedScene scene, int viewpointIndex, int attemptIndex, SightRule sight, double @org.jspecify.annotations.Nullable [] distanceRange) {
+		return viewpoint(scene, viewpointIndex, attemptIndex, sight);
+	}
 }

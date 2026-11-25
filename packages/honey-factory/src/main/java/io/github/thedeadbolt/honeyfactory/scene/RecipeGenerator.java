@@ -162,9 +162,14 @@ public final class RecipeGenerator implements SceneGenerator {
 
 	@Override
 	public ViewpointCandidate viewpoint(GeneratedScene scene, int viewpointIndex, int attemptIndex, SightRule sight) {
+		return viewpoint(scene, viewpointIndex, attemptIndex, sight, null);
+	}
+
+	@Override
+	public ViewpointCandidate viewpoint(GeneratedScene scene, int viewpointIndex, int attemptIndex, SightRule sight, double @org.jspecify.annotations.Nullable [] distanceRange) {
 		ResolvedConfig.Viewpoints settings = this.viewpoints;
 		SeededRandom random = random("viewpoint/" + scene.seeds().viewpoint() + "/" + viewpointIndex + "/" + attemptIndex);
-		double distance = random.uniform(settings.distanceMinBlocks(), settings.distanceMaxBlocks());
+		double distance = distanceRange == null ? random.uniform(settings.distanceMinBlocks(), settings.distanceMaxBlocks()) : random.uniform(distanceRange[0], distanceRange[1]);
 		double azimuth = Math.toRadians(random.uniform(0.0, 360.0));
 		double yawJitter = random.uniform(-settings.yawJitterDegrees(), settings.yawJitterDegrees());
 		double pitchJitter = random.uniform(-settings.pitchJitterDegrees(), settings.pitchJitterDegrees());

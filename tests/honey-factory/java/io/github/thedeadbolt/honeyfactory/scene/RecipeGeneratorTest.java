@@ -503,6 +503,26 @@ class RecipeGeneratorTest {
 		}
 	}
 
+	/** Dataset bias 7: hidden-start clips can draw their start from a wider distance range. */
+	@Test
+	void aViewpointDrawCanUseItsOwnDistanceRange() {
+		RecipeGenerator generator = generator(1);
+		int placed = 0;
+		for (int index = 0; index < 20; index++) {
+			GeneratedScene scene = generator.scene(SceneSeeds.derive(42, index, 0), true);
+			int[] aim = scene.aimBlock();
+			for (int attempt = 0; attempt < 10; attempt++) {
+				if (generator.viewpoint(scene, 0, attempt, SightRule.ANY, new double[] {14.0, 22.0}) instanceof ViewpointCandidate.Placeable placeable) {
+					double distance = Math.hypot(placeable.plan().x() - (aim[0] + 0.5), placeable.plan().z() - (aim[2] + 0.5));
+					assertTrue(distance >= 14.0 - 1e-9 && distance <= 22.0 + 1e-9, "distance " + distance);
+					placed++;
+				}
+			}
+		}
+
+		assertTrue(placed > 20, "far starts are placeable in a 32-block arena: " + placed);
+	}
+
 	@Test
 	void floorHoneyIsUnchangedByTheHeightOption() {
 		RecipeGenerator plain = generator("{}");

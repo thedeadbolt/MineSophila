@@ -548,7 +548,7 @@ public final class ClipGenerator implements Generator {
 		private ClipStarts.@Nullable Start start(int index, int attempt, ClipType type, ClipSeeds seeds) {
 			int perAttempt = ClipGenerator.this.config.viewpoints().attemptsPerViewpoint();
 			boolean hidden = ClipStarts.hidesHoney(type);
-			return ClipStarts.choose(type, draw -> (hidden ? ClipGenerator.this.generator.viewpoint(this.scene, index, draw, SightRule.ANY)
+			return ClipStarts.choose(type, draw -> (hidden ? ClipGenerator.this.generator.viewpoint(this.scene, index, draw, SightRule.ANY, ClipGenerator.this.clips.hiddenStartDistanceBlocks())
 					: ClipGenerator.this.generator.viewpoint(this.scene, index, draw)) instanceof ViewpointCandidate.Placeable placeable
 					? placeable.plan().pose(ClipGenerator.this.arena) : null,
 				attempt * perAttempt, perAttempt, this.grid, ClipGenerator.this.arena.core(), this.target, seeds.start(),

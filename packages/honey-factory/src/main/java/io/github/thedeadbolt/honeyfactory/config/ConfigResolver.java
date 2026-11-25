@@ -303,6 +303,7 @@ public final class ConfigResolver {
 		JsonObject merged = ClipSettings.defaults().toJson();
 		Set<String> known = new HashSet<>(merged.keySet());
 		known.add(ClipSettings.STUDENT);
+		known.add(ClipSettings.HIDDEN_START_DISTANCE);
 		clips.rejectUnknown(known);
 		for (String member : clips.raw().keySet()) {
 			JsonObject defaults = merged.has(member) && merged.get(member).isJsonObject() ? merged.getAsJsonObject(member) : null;

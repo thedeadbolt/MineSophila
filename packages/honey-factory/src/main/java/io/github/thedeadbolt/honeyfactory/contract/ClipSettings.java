@@ -7,6 +7,7 @@ import io.github.thedeadbolt.honeyfactory.control.MotorLimits;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A clip dataset's {@code generator.clips} (M12-2): how clips are driven, labelled and
@@ -34,8 +35,30 @@ public record ClipSettings(
 	 * The share of approach and pass-by clips that start facing a random way instead of the
 	 * honey (dataset bias 1); 0 in configurations written before it existed.
 	 */
-	double turnedStartFraction
+	double turnedStartFraction,
+	/**
+	 * The distance range detour and search clips draw their start from, or null for the
+	 * viewpoints' range (dataset bias 7: still viewpoints span only 3–16 blocks).
+	 */
+	@Nullable DistanceRange hiddenStartDistance
 ) {
+	/** A distance range in blocks. */
+	public record DistanceRange(double min, double max) {
+		public DistanceRange {
+			if (!(min >= 0.0 && min <= max && Double.isFinite(max))) {
+				throw new IllegalArgumentException("a distance range needs 0 <= min <= max");
+			}
+		}
+	}
+
+	/** The settings key of {@link #hiddenStartDistance}. */
+	public static final String HIDDEN_START_DISTANCE = "hidden_start_distance_blocks";
+
+	/** {@link #hiddenStartDistance} as {@code [min, max]}, or null. */
+	public double @Nullable [] hiddenStartDistanceBlocks() {
+		return this.hiddenStartDistance == null ? null : new double[] {this.hiddenStartDistance.min(), this.hiddenStartDistance.max()};
+	}
+
 	/** The settings key of {@link #turnedStartFraction}. */
 	public static final String TURNED_START_FRACTION = "turned_start_fraction";
 	/** Half of approach and pass-by starts face away, so turning to the honey is taught too. */
@@ -137,7 +160,7 @@ public record ClipSettings(
 		mix.put(ClipType.DETOUR, 0.15);
 		mix.put(ClipType.SEARCH, 0.15);
 		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false,
-			DEFAULT_TURNED_START_FRACTION);
+			DEFAULT_TURNED_START_FRACTION, null);
 	}
 
 	/** The ticks a clip of {@code type} may run. */
@@ -191,6 +214,10 @@ public record ClipSettings(
 		}
 
 		json.addProperty(TURNED_START_FRACTION, this.turnedStartFraction);
+		if (this.hiddenStartDistance != null) {
+			json.add(HIDDEN_START_DISTANCE, JsonWrite.array(this.hiddenStartDistance.min(), this.hiddenStartDistance.max()));
+		}
+
 		return json;
 	}
 
@@ -249,7 +276,21 @@ public record ClipSettings(
 			new MotorLimits(motor.decimal("max_turn_rate", tiny, 1.0e6), motor.decimal("max_turn_accel", tiny, 1.0e6), motor.decimal("max_pitch_rate", tiny, 1.0e6), motor.decimal("max_pitch_accel", tiny, 1.0e6)),
 			codec,
 			clips.bool(STUDENT, false),
-			clips.has(TURNED_START_FRACTION) ? clips.decimal(TURNED_START_FRACTION, 0.0, 1.0) : 0.0
+			clips.has(TURNED_START_FRACTION) ? clips.decimal(TURNED_START_FRACTION, 0.0, 1.0) : 0.0,
+			hiddenStartDistance(clips)
 		);
+	}
+
+	private static @Nullable DistanceRange hiddenStartDistance(JsonFields clips) {
+		if (!clips.has(HIDDEN_START_DISTANCE)) {
+			return null;
+		}
+
+		double[] bounds = clips.decimals(HIDDEN_START_DISTANCE, 2);
+		try {
+			return new DistanceRange(bounds[0], bounds[1]);
+		} catch (IllegalArgumentException e) {
+			throw clips.error(HIDDEN_START_DISTANCE, e.getMessage());
+		}
 	}
 }
