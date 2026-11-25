@@ -423,3 +423,33 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
     - a receptor-GRU action config.
   - The hybrid teacher's search can still miss honey that stays hidden for 200 ticks; search
     clips carry that label noise.
+
+## 2026-11-25: Where raw vision breaks: receptors, distance, or the connectome (proposed)
+
+- **Question:** the fly brain should find the honey from raw receptor responses. Before training
+  steering, find out where that can break:
+  1. **In the eye model:** fly-vision's receptor responses lose the honey.
+  2. **At distance:** far honey covers too few ommatidia (about 5° each) to see. The user's
+     hypothesis; if true, a second sense (smell) is the remedy.
+  3. **In the connectome:** the information is there, but the compiled optic lobe cannot
+     extract it.
+- **What is already known (no new run):**
+  - The spatial-coverage model takes the same raw receptor responses (1,726 ommatidia × R1–6,
+    R7, R8) and reaches 97.5% presence and 3.5° bearing on level-1 test stills
+    (`first-connectome-model.md`). On average the honey is in the receptor signal.
+  - A plain MLP on raw receptors reached 58% and 61° (Slice 5, `localisation-baseline-results.md`):
+    an unsuitable or overfitted model, not missing information.
+  - The connectome on raw receptors reached 47% and 66° (Slice 7), with a model much older than
+    today's.
+- **Check A, distance (now):** score the receptor-level spatial model on the level-1 test stills
+  by distance to the honey and by its visible pixels.
+- **Check B, connectome (after A):** train today's connectome on raw receptors for level-1
+  localisation only, and score it the same way.
+- **Outcomes and consequences:**
+
+  | Check A at range | Check B | Meaning | Next |
+  |---|---|---|---|
+  | holds | works | the honest pipeline works | level-1 steering on hybrid-teacher data |
+  | holds | fails | the eye is fine; the optic-lobe model is the bottleneck | work on the optic lobe only |
+  | fails far, fine near | — | resolution limits far honey | add smell (or another long-range cue) for far honey; vision for near |
+  | fails everywhere | — | the receptor model loses the honey | fix fly-vision first |
