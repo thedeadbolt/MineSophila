@@ -15,7 +15,8 @@ import java.util.List;
  * parts around it, and viewpoints standing on the floor aimed at the target cell.
  *
  * <ul>
- *   <li>Target cell, from the target seed: uniform over the footprint, on the floor. The
+ *   <li>Target cell, from the target seed: uniform over the footprint, on the floor or
+ *       raised on a support column that stands in target-absent scenes too. The
  *       allowed block state is drawn uniformly from the configured list. Target-absent
  *       scenes draw the same cell as the aim point and leave it empty; the layout around
  *       it is the same in both classes.</li>
@@ -99,7 +100,9 @@ public final class RecipeGenerator implements SceneGenerator {
 		int z = random.nextInt(this.arena.length());
 		String state = this.targetStates.get(random.nextInt(this.targetStates.size()));
 		// Drawn from its own stream, so floor-only datasets keep their exact draws.
-		int height = this.target.heightBlocks().draw(random("target-height/" + seeds.target()));
+		SeededRandom heightRandom = random("target-height/" + seeds.target());
+		int height = this.target.heightBlocks().draw(heightRandom);
+		String support = this.target.supportBlock() != null ? this.target.supportBlock() : BlockPalettes.pick(heightRandom, BlockPalettes.SUPPORTS);
 		int[] aim = {x, GROUND_Y + height, z};
 		LayoutBuilder layout = new LayoutBuilder(this.arena.width(), this.arena.length(), this.arena.height(), aim);
 		JsonArray drawnParts = new JsonArray();
@@ -118,14 +121,16 @@ public final class RecipeGenerator implements SceneGenerator {
 		parameters.addProperty("blocks", delta.size());
 		if (this.target.raised()) {
 			parameters.addProperty("target_height_blocks", height);
+			parameters.addProperty("target_support_block", support);
+		}
+
+		// The column stands whether or not the honey does, so it never marks honey (bias 2).
+		for (int y = GROUND_Y; y < GROUND_Y + height; y++) {
+			delta.add(new Placement(x, y, z, support));
 		}
 
 		Placement target = null;
 		if (targetPresent) {
-			for (int y = GROUND_Y; y < GROUND_Y + height; y++) {
-				delta.add(new Placement(x, y, z, this.target.supportBlock()));
-			}
-
 			target = new Placement(x, GROUND_Y + height, z, state);
 			delta.add(target);
 		}

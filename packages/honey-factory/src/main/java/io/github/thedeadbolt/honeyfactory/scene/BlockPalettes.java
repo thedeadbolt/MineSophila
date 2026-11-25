@@ -23,6 +23,21 @@ public final class BlockPalettes {
 		"minecraft:gold_block"
 	);
 
+	/**
+	 * Materials of the column raised honey stands on, drawn per scene so a column's material
+	 * says nothing about honey (dataset bias 2). No look-alikes: a support never resembles honey.
+	 */
+	public static final List<String> SUPPORTS = List.of(
+		"minecraft:oak_planks",
+		"minecraft:spruce_planks",
+		"minecraft:stone_bricks",
+		"minecraft:cobblestone",
+		"minecraft:bricks",
+		"minecraft:andesite",
+		"minecraft:smooth_stone",
+		"minecraft:deepslate_bricks"
+	);
+
 	/** Other concrete colours. */
 	public static final List<String> CONCRETE = List.of(
 		"minecraft:white_concrete",

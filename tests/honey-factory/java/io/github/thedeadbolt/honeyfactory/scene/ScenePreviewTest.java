@@ -24,7 +24,7 @@ class ScenePreviewTest {
 		assertEquals(floor.y() + 2, honey.y());
 		for (int y = floor.y(); y < honey.y(); y++) {
 			int level = y;
-			assertTrue(raised.scene().plan().delta().stream().anyMatch(p -> p.x() == honey.x() && p.z() == honey.z() && p.y() == level && p.state().equals(ResolvedConfig.Target.DEFAULT_SUPPORT)),
+			assertTrue(raised.scene().plan().delta().stream().anyMatch(p -> p.x() == honey.x() && p.z() == honey.z() && p.y() == level && BlockPalettes.SUPPORTS.contains(p.state())),
 				"a support block under the honey at y " + y);
 		}
 	}

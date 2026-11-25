@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  * <pre>
  * dataset        name (required), difficulty (required, 1-5), seed (drawn at random when absent)
  * target         block_id, allowed_block_states, present_fraction, height_blocks (how far
- *                above the floor the honey may sit, default 0), support_block (its column)
+ *                above the floor the honey may sit, default 0), support_block (its column;
+ *                default: drawn per scene, and standing in honey-absent scenes too)
  * arena          width, length, height, margin (platform bases only)
  * viewpoints     count, distance_min_blocks, distance_max_blocks, aim (target_jitter or
  *                image_uniform), yaw_jitter_degrees, pitch_jitter_degrees (target_jitter
@@ -236,8 +237,8 @@ public final class ConfigResolver {
 		}
 
 		IntRange height = IntRange.read(target, "height_blocks", 0, MAX_TARGET_HEIGHT, ResolvedConfig.Target.FLOOR);
-		String support = target.string("support_block", ResolvedConfig.Target.DEFAULT_SUPPORT);
-		if (!Ids.NAMESPACED_ID.matcher(support).matches()) {
+		String support = target.has("support_block") ? target.string("support_block", "") : ResolvedConfig.Target.DEFAULT_SUPPORT;
+		if (support != null && !Ids.NAMESPACED_ID.matcher(support).matches()) {
 			throw target.error("support_block", "must be a namespaced block ID such as minecraft:oak_planks");
 		}
 

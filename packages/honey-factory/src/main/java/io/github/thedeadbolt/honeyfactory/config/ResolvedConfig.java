@@ -58,11 +58,14 @@ public record ResolvedConfig(
 
 	/**
 	 * The target block. {@code heightBlocks} is how far above the floor the honey may sit, on a
-	 * column of {@code supportBlock}; {@code [0, 0]}, the default, keeps it on the floor.
+	 * column of {@code supportBlock}, or of a material drawn per scene from
+	 * {@link io.github.thedeadbolt.honeyfactory.scene.BlockPalettes#SUPPORTS} when it is null
+	 * (the default); {@code [0, 0]}, the default, keeps it on the floor.
 	 */
-	public record Target(String blockId, List<String> allowedBlockStates, double presentFraction, IntRange heightBlocks, String supportBlock) {
+	public record Target(String blockId, List<String> allowedBlockStates, double presentFraction, IntRange heightBlocks, @Nullable String supportBlock) {
 		public static final IntRange FLOOR = IntRange.of(0);
-		public static final String DEFAULT_SUPPORT = "minecraft:oak_planks";
+		/** No fixed support: each scene draws its column's material (dataset bias 2). */
+		public static final @Nullable String DEFAULT_SUPPORT = null;
 
 		public Target(String blockId, List<String> allowedBlockStates, double presentFraction) {
 			this(blockId, allowedBlockStates, presentFraction, FLOOR, DEFAULT_SUPPORT);
@@ -168,7 +171,9 @@ public record ResolvedConfig(
 		target.addProperty("present_fraction", this.target.presentFraction());
 		if (this.target.raised()) {
 			target.add("height_blocks", this.target.heightBlocks().toJson());
-			target.addProperty("support_block", this.target.supportBlock());
+			if (this.target.supportBlock() != null) {
+				target.addProperty("support_block", this.target.supportBlock());
+			}
 		}
 
 		target.addProperty("target_present_scenes", this.quotas.targetPresentScenes());

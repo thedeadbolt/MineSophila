@@ -423,6 +423,42 @@ class RecipeGeneratorTest {
 		assertEquals(java.util.Set.of(2, 3), heights);
 	}
 
+	/** Dataset bias 2: a column must not mean honey, so honey-absent scenes keep it. */
+	@Test
+	void honeyAbsentScenesKeepTheSameSupportColumn() {
+		RecipeGenerator generator = generator("{\"height_blocks\": [1, 2]}");
+		for (int index = 0; index < 30; index++) {
+			SceneSeeds seeds = SceneSeeds.derive(42, index, 0);
+			GeneratedScene present = generator.scene(seeds, true);
+			GeneratedScene absent = generator.scene(seeds, false);
+			Placement honey = present.plan().target();
+			assertNotNull(honey);
+			java.util.List<Placement> withoutHoney = new java.util.ArrayList<>(present.plan().delta());
+			withoutHoney.remove(honey);
+			assertEquals(withoutHoney, absent.plan().delta(), "scene " + index + ": the same blocks but the honey");
+			assertTrue(absent.plan().delta().stream().anyMatch(p -> p.x() == honey.x() && p.z() == honey.z() && p.y() == LayoutBuilder.GROUND_Y),
+				"scene " + index + ": the column stands without honey");
+		}
+	}
+
+	/** Dataset bias 2: without a configured support block, the column's material varies by scene. */
+	@Test
+	void theSupportMaterialIsDrawnPerSceneUnlessConfigured() {
+		RecipeGenerator generator = generator("{\"height_blocks\": [1, 2]}");
+		java.util.Set<String> materials = new java.util.HashSet<>();
+		for (int index = 0; index < 40; index++) {
+			GeneratedScene scene = generator.scene(SceneSeeds.derive(42, index, 0), true);
+			String material = scene.layoutParameters().get("target_support_block").getAsString();
+			assertTrue(BlockPalettes.SUPPORTS.contains(material), material);
+			Placement honey = scene.plan().target();
+			assertTrue(scene.plan().delta().contains(new Placement(honey.x(), LayoutBuilder.GROUND_Y, honey.z(), material)));
+			materials.add(material);
+		}
+
+		assertTrue(materials.size() >= 4, "materials " + materials);
+		assertTrue(BlockPalettes.SUPPORTS.stream().noneMatch(BlockPalettes.DISTRACTORS::contains), "no look-alike supports");
+	}
+
 	@Test
 	void floorHoneyIsUnchangedByTheHeightOption() {
 		RecipeGenerator plain = generator("{}");

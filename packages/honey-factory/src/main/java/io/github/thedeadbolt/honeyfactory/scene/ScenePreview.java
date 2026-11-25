@@ -29,7 +29,7 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 
 	/**
 	 * A platform recipe's preview with the honey {@code heightBlocks} above the floor on a column
-	 * of the default support block, drawn as a dataset with that target height range would.
+	 * whose material is drawn per scene, as a dataset with that target height range would.
 	 */
 	public static ScenePreview of(SceneSpec spec, IntRange heightBlocks, long seed, int index) {
 		ResolvedConfig.Target defaults = DEFAULTS.target();
