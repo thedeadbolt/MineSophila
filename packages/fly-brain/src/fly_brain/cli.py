@@ -3306,6 +3306,7 @@ def _run_live(args: argparse.Namespace) -> int:
         "policy": args.control_policy,
         "turn_before_deg": args.turn_before_deg,
         "target_height": args.target_height,
+        "capture": {"width": args.width, "height": args.height},
         "pitch_limits": _pitch_limits(args.pitch_limits),
         "turn_toward_fraction": _mean_or_none([r["turn_toward_fraction"] for r in results]),
         "scene": scene,
