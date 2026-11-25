@@ -387,8 +387,10 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument(
         "--turn-before-deg",
         type=float,
-        default=0.0,
-        help="turn the body this far, left or right at random per episode, before the brain drives",
+        default=90.0,
+        help="turn the body this far, left or right at random per episode (fixed by seed and"
+        " scene), before the brain drives; the standard is 90, so honey ahead of the viewpoint"
+        " gives a blind walker no free run; 0 starts at the scene's viewpoint",
     )
     live.add_argument("--mod-dir", type=Path, default=Path("packages/honey-factory"))
     live.add_argument(

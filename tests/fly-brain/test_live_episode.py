@@ -322,3 +322,15 @@ def test_episode_counts_touch_ticks() -> None:
     summary = result.summary()
     assert summary["touch_ticks"] == 2
     assert summary["min_wall_ahead_blocks"] == pytest.approx(1.5)
+
+
+def test_live_runs_start_turned_90_degrees_by_default() -> None:
+    """The standard live evaluation turns the body 90 degrees before the brain drives, so a
+    blind walker gets no free run at honey ahead of the viewpoint; 0 restores the old start."""
+    from fly_brain.cli import _parser  # pyright: ignore[reportPrivateUsage]
+
+    required = ["run-live", "--seed", "778", "--out-dir", "o", "--run-dir", "r"]
+    required += ["--layout-cache", "l"]
+    required += ["--connectome-root", "c", "--frontend-checkpoint", "f", "--matrix-cache", "m"]
+    assert _parser().parse_args(required).turn_before_deg == 90.0
+    assert _parser().parse_args([*required, "--turn-before-deg", "0"]).turn_before_deg == 0.0
