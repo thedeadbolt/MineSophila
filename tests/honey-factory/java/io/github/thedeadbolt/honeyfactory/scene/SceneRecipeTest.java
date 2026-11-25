@@ -28,8 +28,8 @@ class SceneRecipeTest {
 		recipe.addPart(NearAimBlocksPart.DEFAULT).lighting(18000, Weather.RAIN).sight(SightRule.SOME_CLEAR);
 		recipe.parts().removeFirst();
 		SceneSpec after = recipe.build();
-		assertEquals(List.of(ClutterPart.DEFAULT), before.parts(), "a built spec ignores later edits");
-		assertEquals(List.of(NearAimBlocksPart.DEFAULT), after.parts());
+		assertEquals(List.of(ClutterPart.DEFAULT, NearLookalikesPart.DEFAULT), before.parts(), "a built spec ignores later edits");
+		assertEquals(List.of(NearLookalikesPart.DEFAULT, NearAimBlocksPart.DEFAULT), after.parts());
 		assertEquals(Lighting.fixed(18000, Weather.RAIN), after.lighting());
 		assertEquals(SightRule.SOME_CLEAR, after.sight());
 		assertEquals("level2", after.preset());

@@ -129,7 +129,12 @@ class RecipeGeneratorTest {
 		for (int index = 0; index < SCENES; index++) {
 			GeneratedScene scene = generator.scene(SceneSeeds.derive(42, index, 0), false);
 			assertTrue(scene.plan().delta().size() >= 6, "level 2 places clutter");
+			Set<java.util.List<Integer>> lookalikes = lookalikeColumns(scene);
 			for (Placement block : scene.plan().delta()) {
+				if (lookalikes.contains(java.util.List.of(block.x(), block.z()))) {
+					continue; // near_lookalikes puts look-alikes beside the target on purpose (bias 4)
+				}
+
 				assertTrue(chebyshev(block, scene.aimBlock()) >= ClutterPart.DEFAULT.clearance(), "clutter beside the target: " + block);
 				assertTrue(block.y() <= 2, "piles are at most two blocks tall");
 				assertTrue(BlockPalettes.DISTRACTORS.contains(block.state()) || BlockPalettes.CONCRETE.contains(block.state()) || BlockPalettes.TEXTURED.contains(block.state()));
@@ -147,7 +152,12 @@ class RecipeGeneratorTest {
 			kinds.add(hiding.get("structure").getAsString());
 			String material = hiding.get("structure_material").getAsString();
 			boolean hidden = false;
+			Set<java.util.List<Integer>> lookalikes = lookalikeColumns(scene);
 			for (Placement block : scene.plan().delta()) {
+				if (lookalikes.contains(java.util.List.of(block.x(), block.z()))) {
+					continue; // near_lookalikes puts look-alikes beside the target on purpose (bias 4)
+				}
+
 				int distance = chebyshev(block, scene.aimBlock());
 				hidden |= distance <= 1;
 				assertTrue(distance >= BackgroundStructuresPart.DEFAULT.clearance() || block.state().equals(material), "only the hiding structure comes close: " + block);
@@ -318,7 +328,7 @@ class RecipeGeneratorTest {
 			""",
 		2, """
 			cf69c1ee6cbe7ace572a386d4b3330184d632e1df3fde39ff4531327d8f6e30b
-			{"preset":"level2","parts":[{"type":"clutter","items":6,"piles":1,"distractor_items":1}],"blocks":8}
+			{"preset":"level2","parts":[{"type":"clutter","items":6,"piles":1,"distractor_items":1},{"type":"near_lookalikes","lookalikes":[]}],"blocks":8}
 			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
 			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
 			Placeable[plan=ViewpointPlan[x=17.000432405890244, y=1.0, z=31.54896375502363, yawDegrees=-142.2740478515625, pitchDegrees=9.12411880493164]]
@@ -326,7 +336,7 @@ class RecipeGeneratorTest {
 			""",
 		3, """
 			4c4686c2b5c2dd047f51a2b2ded14e7ef3bb04ae4d2a7cc3de87b5405da13179
-			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"corner","structure_side":3,"structure_material":"minecraft:andesite","structure_height":1},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6}],"blocks":29}
+			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"corner","structure_side":3,"structure_material":"minecraft:andesite","structure_height":1},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6},{"type":"near_lookalikes","lookalikes":[]}],"blocks":29}
 			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
 			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
 			Rejected[reason=target_not_partially_hidden]
@@ -394,6 +404,23 @@ class RecipeGeneratorTest {
 		}
 
 		return state;
+	}
+
+	/** The (x, z) columns the scene's near_lookalikes part filled, from its recorded draws. */
+	private static Set<java.util.List<Integer>> lookalikeColumns(GeneratedScene scene) {
+		Set<java.util.List<Integer>> columns = new HashSet<>();
+		int[] aim = scene.aimBlock();
+		for (var part : scene.layoutParameters().getAsJsonArray("parts")) {
+			JsonObject drawn = part.getAsJsonObject();
+			if (drawn.get("type").getAsString().equals(NearLookalikesPart.TYPE)) {
+				for (var one : drawn.getAsJsonArray("lookalikes")) {
+					JsonObject placed = one.getAsJsonObject();
+					columns.add(java.util.List.of(aim[0] + placed.get("dx").getAsInt(), aim[2] + placed.get("dz").getAsInt()));
+				}
+			}
+		}
+
+		return columns;
 	}
 
 	private static RecipeGenerator generator(String target) {

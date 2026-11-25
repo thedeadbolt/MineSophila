@@ -22,6 +22,7 @@ public final class LayoutParts {
 		register(ConstructedSettingPart.TYPE, ConstructedSettingPart::read);
 		register(NearAimBlocksPart.TYPE, NearAimBlocksPart::read);
 		register(ScatteredItemsPart.TYPE, ScatteredItemsPart::read);
+		register(NearLookalikesPart.TYPE, NearLookalikesPart::read);
 	}
 
 	private LayoutParts() {

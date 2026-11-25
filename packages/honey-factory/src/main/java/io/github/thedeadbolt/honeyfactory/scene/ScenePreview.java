@@ -22,6 +22,11 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 		{"dataset": {"name": "preview", "seed": 0, "difficulty": 1}, "output": {"root": "/honey-factory-preview"}}
 		""");
 
+	/** The default arena, target, viewpoint and projection settings previews use. */
+	static ResolvedConfig defaults() {
+		return DEFAULTS;
+	}
+
 	/** A platform recipe's preview; see {@link #of(SceneSpec, PreparedPatch, long, int)} for natural ones. */
 	public static ScenePreview of(SceneSpec spec, long seed, int index) {
 		return of(spec, ResolvedConfig.Target.FLOOR, seed, index);
