@@ -486,6 +486,22 @@ class RecipeGeneratorTest {
 		assertTrue(BlockPalettes.SUPPORTS.stream().noneMatch(BlockPalettes.DISTRACTORS::contains), "no look-alike supports");
 	}
 
+	/** Dataset bias 8: the level-3 hiding structure reaches up to raised honey. */
+	@Test
+	void hidingStructuresRiseWithRaisedHoney() {
+		RecipeGenerator generator = generator("{\"height_blocks\": 2}");
+		for (int index = 0; index < 30; index++) {
+			GeneratedScene scene = generator.scene(SceneSeeds.derive(42, index, 0), true);
+			Placement honey = scene.plan().target();
+			JsonObject hiding = scene.layoutParameters().getAsJsonArray("parts").get(0).getAsJsonObject();
+			String material = hiding.get("structure_material").getAsString();
+			boolean level = scene.plan().delta().stream().anyMatch(p -> p.state().equals(material) && p.y() == honey.y()
+				&& Math.max(Math.abs(p.x() - honey.x()), Math.abs(p.z() - honey.z())) == 1);
+			boolean edge = honey.x() == 0 || honey.z() == 0 || honey.x() == 31 || honey.z() == 31;
+			assertTrue(level || edge, "scene " + index + ": the " + hiding.get("structure").getAsString() + " reaches the honey's height");
+		}
+	}
+
 	@Test
 	void floorHoneyIsUnchangedByTheHeightOption() {
 		RecipeGenerator plain = generator("{}");

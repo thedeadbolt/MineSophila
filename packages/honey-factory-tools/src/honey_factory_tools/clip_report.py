@@ -29,7 +29,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from honey_factory_tools import clip_dataset
+from honey_factory_tools import clip_dataset, records
 from honey_factory_tools.schemas import Schemas
 
 type Record = dict[str, Any]
@@ -166,6 +166,7 @@ def _dataset(path: Path, schemas: Schemas) -> Record:
         "level": manifest["difficulty"],
         "directory": str(path),
         "mix": mix,
+        "honey_heights": records.honey_heights(list(scenes.values())),
         "clips": len(clips),
         "frames": frames_total,
         "types": dict(types),

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
-from honey_factory_tools import dataset, selection
+from honey_factory_tools import dataset, records, selection
 from honey_factory_tools.catalog import Catalog
 from honey_factory_tools.reviews import ReviewStore
 from honey_factory_tools.schemas import Schemas
@@ -136,6 +136,7 @@ def _dataset(
         "scenes": len(scenes),
         "samples": len(samples),
         "present_scenes": present,
+        "honey_heights": records.honey_heights(scenes),
         "absent_scenes": len(scenes) - present,
         "quotas": [target["target_present_scenes"], target["target_absent_scenes"]],
         "quotas_met": [present, len(scenes) - present]

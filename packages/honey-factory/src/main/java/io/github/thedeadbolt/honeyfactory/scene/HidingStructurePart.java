@@ -11,6 +11,9 @@ import java.util.Set;
  * A structure of full blocks built against the aim cell to hide part of the target
  * ({@code hiding_structure}, the first level-3 part).
  *
+ * <p>Heights below are for honey on the floor; raised honey adds its height above the floor
+ * to every column, so the structure reaches it (dataset bias 8).
+ *
  * <p>Draws a material from {@link BlockPalettes#STRUCTURES}, a kind from {@code kinds} and a
  * side {@code s = nextInt(4)} (+X, +Z, -X, -Z), then builds in the cells next to the aim:
  *
@@ -63,6 +66,9 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 	 */
 	static void around(LayoutBuilder layout, SeededRandom random, int[] centre, String kind, int side, String material, JsonObject drawn) {
 		int[] aim = centre;
+		// Raised honey sits above the floor; structures rise with it so they can still hide it
+		// (dataset bias 8). Zero for honey on the floor and for decoys.
+		int raise = Math.max(0, aim[1] - LayoutBuilder.GROUND_Y);
 		int[] out = SIDES[side];
 		int[] along = SIDES[(side + 1) % 4];
 		int x = aim[0];
@@ -73,7 +79,7 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 				int start = -random.nextInt(length);
 				int height = 1 + random.nextInt(2);
 				for (int i = start; i < start + length; i++) {
-					layout.column(x + out[0] + along[0] * i, z + out[1] + along[1] * i, height, material);
+					layout.column(x + out[0] + along[0] * i, z + out[1] + along[1] * i, height + raise, material);
 				}
 
 				drawn.addProperty("structure_length", length);
@@ -81,9 +87,9 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 			}
 			case "corner" -> {
 				int height = 1 + random.nextInt(2);
-				layout.column(x + out[0], z + out[1], height, material);
-				layout.column(x + along[0], z + along[1], height, material);
-				layout.column(x + out[0] + along[0], z + out[1] + along[1], height, material);
+				layout.column(x + out[0], z + out[1], height + raise, material);
+				layout.column(x + along[0], z + along[1], height + raise, material);
+				layout.column(x + out[0] + along[0], z + out[1] + along[1], height + raise, material);
 				drawn.addProperty("structure_height", height);
 			}
 			case "recess" -> {
@@ -91,7 +97,7 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 					for (int dz = -1; dz <= 1; dz++) {
 						boolean openSide = dx * out[0] + dz * out[1] == 1;
 						if ((dx != 0 || dz != 0) && !openSide) {
-							layout.column(x + dx, z + dz, 2, material);
+							layout.column(x + dx, z + dz, 2 + raise, material);
 						}
 					}
 				}
@@ -116,7 +122,7 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 				int count = 2 + random.nextInt(2);
 				for (int i = 0; i < count; i++) {
 					int[] offset = neighbours.remove(random.nextInt(neighbours.size()));
-					layout.column(x + offset[0], z + offset[1], 2 + random.nextInt(2), material);
+					layout.column(x + offset[0], z + offset[1], 2 + random.nextInt(2) + raise, material);
 				}
 
 				drawn.addProperty("structure_count", count);

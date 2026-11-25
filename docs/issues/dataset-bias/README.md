@@ -19,7 +19,7 @@ opened.
 | [5](05.md) | The level-3 hiding structure always hugs the honey, and nothing else | high | fixed | #46 |
 | [6](06.md) | Report every result by distance: the honey drops below one ommatidium beyond about 10 blocks | high | open | not yet |
 | [7](07.md) | Camera distance and direction are skewed for honey near the arena edge | medium | open | not yet |
-| [8](08.md) | Hiding structures ignore raised honey | medium | open | not yet |
+| [8](08.md) | Hiding structures ignore raised honey | medium | fixed | not yet |
 | [9](09.md) | Clip types silently fall back to approach | medium | fixed | not yet |
 | [10](10.md) | Approach clips keep running while the teacher stands at the honey | medium | open | #47 |
 | [11](11.md) | One lighting condition and one floor for levels 1–4 | medium | open | not yet |

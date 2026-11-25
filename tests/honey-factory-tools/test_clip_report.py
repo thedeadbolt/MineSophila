@@ -157,3 +157,26 @@ def test_the_mix_compares_requested_and_delivered_clips_and_checks_shortfalls(
     ]
     assert clip_report.mix_shortfalls(result, 1.0) == []
     assert main(["clip-report", str(copy), "--max-mix-shortfall", "0.5"]) == 1
+
+
+def test_reports_count_honey_present_scenes_by_honey_height(
+    contract_dir: Path, schemas: Schemas, tmp_path: Path
+) -> None:
+    # Dataset bias 8: viewpoint rejection can skew which honey heights a dataset keeps.
+    import shutil
+
+    from honey_factory_tools.records import honey_heights
+
+    copy = tmp_path / "clips"
+    shutil.copytree(contract_dir / "clips", copy)
+    index = copy / "scenes.jsonl"
+    scenes = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
+    present = [scene for scene in scenes if scene["target"]["present"]]
+    assert present
+    present[0]["generation"]["parameters"]["layout"]["target_height_blocks"] = 2
+    assert (
+        honey_heights(scenes) == {"0": len(present) - 1, "2": 1} if len(present) > 1 else {"2": 1}
+    )
+    index.write_text("".join(json.dumps(scene) + "\n" for scene in scenes), encoding="utf-8")
+    dataset = report([copy], schemas)["datasets"][0]
+    assert dataset["honey_heights"] == honey_heights(scenes)

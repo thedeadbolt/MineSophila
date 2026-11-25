@@ -495,3 +495,17 @@ def frame_errors(frame: Record) -> list[str]:
     if target["target_present"] == (frame["bearing"] is None):
         errors.append("/bearing: is null exactly when the target is absent")
     return errors + _target_errors(target, 65536, 65536)
+
+
+def honey_heights(scenes: list[Record]) -> dict[str, int]:
+    """Honey-present scenes by the honey's height above the floor in blocks (from
+    ``generation.parameters.layout.target_height_blocks``, 0 when absent), as kept after
+    viewpoint rejection, which can skew the requested heights (dataset bias 8)."""
+    heights: dict[str, int] = {}
+    for scene in scenes:
+        if not scene["target"]["present"]:
+            continue
+        layout = cast(Record, scene["generation"]["parameters"].get("layout") or {})
+        height = str(int(layout.get("target_height_blocks", 0)))
+        heights[height] = heights.get(height, 0) + 1
+    return dict(sorted(heights.items(), key=lambda item: int(item[0])))
