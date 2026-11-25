@@ -17,8 +17,8 @@
   "target": {
     "present_fraction": 0.85,
     "height_blocks": [
-      1,
-      3
+      0,
+      2
     ]
   },
   "splits": {

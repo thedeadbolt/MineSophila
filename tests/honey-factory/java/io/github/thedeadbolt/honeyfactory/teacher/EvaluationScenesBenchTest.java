@@ -235,10 +235,13 @@ class EvaluationScenesBenchTest {
 		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "the reactive teacher rarely grinds against a wall: " + reactive);
 	}
 
-	/** Honey raised 1 to 3 blocks on a column, so the fly must look up as well as down. */
+	/**
+	 * Honey on the floor or raised 1 or 2 blocks on a column (its top 1 to 3 blocks up), so the
+	 * fly looks up as well as down; higher would be out of reach even jumping.
+	 */
 	@Test
 	void theReactiveTeacherReachesRaisedHoney() {
-		io.github.thedeadbolt.honeyfactory.scene.IntRange raised = new io.github.thedeadbolt.honeyfactory.scene.IntRange(1, 3);
+		io.github.thedeadbolt.honeyfactory.scene.IntRange raised = new io.github.thedeadbolt.honeyfactory.scene.IntRange(0, 2);
 		Score reactive = score(() -> new ReactiveTeacher(60), System.getProperty("bench.debug") != null, false, raised);
 		Score reactiveHidden = score(() -> new ReactiveTeacher(60), false, true, raised);
 		Score realizable = score(() -> new RealizableTeacher(60), false, false, raised);
