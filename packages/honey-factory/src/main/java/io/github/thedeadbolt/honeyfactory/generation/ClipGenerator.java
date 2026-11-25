@@ -549,7 +549,8 @@ public final class ClipGenerator implements Generator {
 					: ClipGenerator.this.generator.viewpoint(this.scene, index, draw)) instanceof ViewpointCandidate.Placeable placeable
 					? placeable.plan().pose(ClipGenerator.this.arena) : null,
 				attempt * perAttempt, perAttempt, this.grid, ClipGenerator.this.arena.core(), this.target, seeds.start(),
-				ClipGenerator.this.config.viewpoints().eyeHeightBlocks(), ClipGenerator.this.clips.teacher().reachDistanceBlocks());
+				ClipGenerator.this.config.viewpoints().eyeHeightBlocks(), ClipGenerator.this.clips.teacher().reachDistanceBlocks(),
+				ClipGenerator.this.clips.turnedStartFraction());
 		}
 	}
 

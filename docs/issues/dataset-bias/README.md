@@ -12,7 +12,7 @@ opened.
 
 | # | Issue | Severity | Status | GitHub |
 |---|---|---|---|---|
-| [1](01.md) | Start poses always face the honey | high | open | #43 |
+| [1](01.md) | Start poses always face the honey | high | fixed | #43 |
 | [2](02.md) | Raised honey always stands on an oak-plank column that honey-absent scenes never have | high | fixed | #44 |
 | [3](03.md) | Level 1 holds nothing but the honey: presence is 'anything not grey' | high | open | #45 |
 | [4](04.md) | Look-alike blocks are never near the honey | high | open | not yet |

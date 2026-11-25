@@ -121,7 +121,8 @@
             "teacher": {"type": "object", "required": ["min_visible_pixels", "reacquire_ticks", "reach_distance_blocks"], "properties": {"kind": {"description": "The reactive teacher of ADR 0034, or the hybrid (reactive with A* over the seen map when stuck, issue #42); absent for the default realizable teacher.", "enum": ["reactive", "hybrid"]}}, "additionalProperties": {"type": "number", "minimum": 0}},
             "motor": {"type": "object", "required": ["max_turn_rate", "max_turn_accel", "max_pitch_rate", "max_pitch_accel"], "additionalProperties": {"type": "number", "exclusiveMinimum": 0}},
             "codec": {"$ref": "clip.schema.json#/$defs/codec"},
-            "student": {"description": "An external student drives the teacher's ticks (ADR 0033); absent when false.", "const": true}
+            "student": {"description": "An external student drives the teacher's ticks (ADR 0033); absent when false.", "const": true},
+            "turned_start_fraction": {"description": "Share of approach and pass-by clips that start facing a random way instead of the honey; detour and search starts always do. Absent in datasets made before it existed (0).", "type": "number", "minimum": 0, "maximum": 1}
           }
         },
         "algorithms": {

@@ -68,6 +68,43 @@ class ClipStartsTest {
 		};
 	}
 
+	/** Dataset bias 1: a hidden-honey start must not face the honey, or walking ahead leads to it. */
+	@Test
+	void detourAndSearchStartsDoNotFaceTheHoney() {
+		SightGrid grid = walled(true);
+		Set<Integer> octants = new HashSet<>();
+		for (long seed = 1; seed <= 40; seed++) {
+			for (ClipType type : new ClipType[] {ClipType.DETOUR, ClipType.SEARCH}) {
+				ClipStarts.Start start = ClipStarts.choose(type, draws(1), 0, 60, grid, CORE, new int[] {16, 1, 22}, seed, EYE, REACH);
+				assertNotNull(start);
+				octants.add((int) Math.floor((start.pose().yawDegrees() + 180.0) / 45.0));
+			}
+		}
+
+		// The test's draws all face yaw 0; turned starts spread round the circle.
+		assertEquals(8, octants.size(), "start yaws cover every direction: " + octants);
+	}
+
+	/** Dataset bias 1: a configured share of approach and pass-by starts face a random way. */
+	@Test
+	void approachStartsTurnWithTheConfiguredShare() {
+		SightGrid grid = walled(false);
+		for (ClipType type : new ClipType[] {ClipType.APPROACH, ClipType.PASS_BY}) {
+			int turned0 = 0;
+			int turnedHalf = 0;
+			int turnedAll = 0;
+			for (long seed = 1; seed <= 200; seed++) {
+				turned0 += ClipStarts.choose(type, draws(3), 0, 30, grid, CORE, new int[] {16, 1, 22}, seed, EYE, REACH, 0.0).pose().yawDegrees() != 0.0f ? 1 : 0;
+				turnedHalf += ClipStarts.choose(type, draws(3), 0, 30, grid, CORE, new int[] {16, 1, 22}, seed, EYE, REACH, 0.5).pose().yawDegrees() != 0.0f ? 1 : 0;
+				turnedAll += ClipStarts.choose(type, draws(3), 0, 30, grid, CORE, new int[] {16, 1, 22}, seed, EYE, REACH, 1.0).pose().yawDegrees() != 0.0f ? 1 : 0;
+			}
+
+			assertEquals(0, turned0, type + " with no turned share keeps the draw's aim");
+			assertTrue(turnedHalf > 70 && turnedHalf < 130, type + " turned " + turnedHalf + " of 200 at a half share");
+			assertEquals(200, turnedAll, type + " all turned");
+		}
+	}
+
 	@Test
 	void detourStartIsBlockedAndLonger() {
 		SightGrid grid = walled(true);

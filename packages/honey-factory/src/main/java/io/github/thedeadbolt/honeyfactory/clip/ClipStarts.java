@@ -28,6 +28,12 @@ import org.jspecify.annotations.Nullable;
  *   <li>otherwise the first placeable draw.
  * </ul>
  *
+ * Viewpoint draws aim the camera at the honey. Detour and search starts therefore always face
+ * a random way, or walking straight ahead would lead to the hidden honey. Approach and pass-by
+ * starts face a random way with probability {@code turnedFraction}, so clips also teach
+ * turning to honey beside or behind (dataset bias 1). Occlusion starts keep facing the honey,
+ * which they must start seeing.
+ *
  * A detour, search or occlusion with no qualifying start in its draws falls back to approach.
  * Detour and search draws skip the level's sight rule (see {@link #hidesHoney}).
  */
@@ -70,6 +76,33 @@ public final class ClipStarts {
 	 * @return the start, or null when no draw is placeable
 	 */
 	public static @Nullable Start choose(ClipType requested, IntFunction<@Nullable CameraPose> draws, int firstDraw, int maxDraws, SightGrid grid, BlockBox core, int @Nullable [] honey,
+		long startSeed, double eyeHeight, double reach) {
+		return choose(requested, draws, firstDraw, maxDraws, grid, core, honey, startSeed, eyeHeight, reach, 0.0);
+	}
+
+	/** As {@link #choose}, turning that share of approach and pass-by starts to a random yaw. */
+	public static @Nullable Start choose(ClipType requested, IntFunction<@Nullable CameraPose> draws, int firstDraw, int maxDraws, SightGrid grid, BlockBox core, int @Nullable [] honey,
+		long startSeed, double eyeHeight, double reach, double turnedFraction) {
+		Start start = chooseFacing(requested, draws, firstDraw, maxDraws, grid, core, honey, startSeed, eyeHeight, reach);
+		if (start == null) {
+			return null;
+		}
+
+		CameraPose pose = switch (start.type()) {
+			case DETOUR, SEARCH -> turned(start.pose(), startSeed);
+			case APPROACH, PASS_BY -> {
+				SplittableRandom random = new SplittableRandom(startSeed ^ TURN_SALT);
+				yield random.nextDouble() < turnedFraction ? turned(start.pose(), random.nextLong()) : start.pose();
+			}
+			default -> start.pose();
+		};
+		return new Start(start.type(), pose, start.draw(), start.waypoint(), start.pathRatio(), start.hiddenTicks());
+	}
+
+	/** Mixed into the start seed for the approach turn, so it is independent of scan turns. */
+	private static final long TURN_SALT = 0x7A11E5_5EEDL;
+
+	private static @Nullable Start chooseFacing(ClipType requested, IntFunction<@Nullable CameraPose> draws, int firstDraw, int maxDraws, SightGrid grid, BlockBox core, int @Nullable [] honey,
 		long startSeed, double eyeHeight, double reach) {
 		int first = -1;
 		CameraPose firstPose = null;

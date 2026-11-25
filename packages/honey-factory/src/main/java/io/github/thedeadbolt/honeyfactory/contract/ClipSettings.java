@@ -29,8 +29,18 @@ public record ClipSettings(
 	MotorLimits motor,
 	ClipCodec codec,
 	/** Whether an external student drives the teacher's ticks (ADR 0033); written only when true. */
-	boolean student
+	boolean student,
+	/**
+	 * The share of approach and pass-by clips that start facing a random way instead of the
+	 * honey (dataset bias 1); 0 in configurations written before it existed.
+	 */
+	double turnedStartFraction
 ) {
+	/** The settings key of {@link #turnedStartFraction}. */
+	public static final String TURNED_START_FRACTION = "turned_start_fraction";
+	/** Half of approach and pass-by starts face away, so turning to the honey is taught too. */
+	static final double DEFAULT_TURNED_START_FRACTION = 0.5;
+
 	/** The optional settings key that turns on student driving. */
 	public static final String STUDENT = "student";
 	/** The teacher member naming its kind (ADR 0034); written only for a non-default teacher. */
@@ -126,7 +136,8 @@ public record ClipSettings(
 		mix.put(ClipType.OCCLUSION, 0.10);
 		mix.put(ClipType.DETOUR, 0.15);
 		mix.put(ClipType.SEARCH, 0.15);
-		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false);
+		return new ClipSettings(3, 4, 20, ticks, 8, mix, new Drift(0.10, 6.0, 6.0, 0.5, 0.3), new Teacher(50, 60, 1.5), MotorLimits.DEFAULT, new ClipCodec.H264Lossy(DEFAULT_CRF), false,
+			DEFAULT_TURNED_START_FRACTION);
 	}
 
 	/** The ticks a clip of {@code type} may run. */
@@ -179,6 +190,7 @@ public record ClipSettings(
 			json.addProperty(STUDENT, true);
 		}
 
+		json.addProperty(TURNED_START_FRACTION, this.turnedStartFraction);
 		return json;
 	}
 
@@ -236,7 +248,8 @@ public record ClipSettings(
 				teacher.has(TEACHER_KIND) ? teacher.enumValue(TEACHER_KIND, TeacherKind::fromJson) : TeacherKind.REALIZABLE),
 			new MotorLimits(motor.decimal("max_turn_rate", tiny, 1.0e6), motor.decimal("max_turn_accel", tiny, 1.0e6), motor.decimal("max_pitch_rate", tiny, 1.0e6), motor.decimal("max_pitch_accel", tiny, 1.0e6)),
 			codec,
-			clips.bool(STUDENT, false)
+			clips.bool(STUDENT, false),
+			clips.has(TURNED_START_FRACTION) ? clips.decimal(TURNED_START_FRACTION, 0.0, 1.0) : 0.0
 		);
 	}
 }
