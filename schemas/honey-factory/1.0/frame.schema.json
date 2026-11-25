@@ -73,6 +73,7 @@
         "drifting": {"type": "boolean"},
         "driver": {"oneOf": [{"type": "null"}, {"$ref": "clip.schema.json#/$defs/driver"}]},
         "guarded": {"description": "Whether the edge guard stopped the executed command's walk short of a ledge; the teacher's command is unchanged.", "type": "boolean"},
+        "linger": {"description": "Present and true on ticks after the clip reached the honey: an approach runs on a few ticks standing at it, which a trainer should not imitate as stopping. Absent otherwise and in frames written before it existed.", "const": true},
         "coverage": {"type": "number", "minimum": 0, "maximum": 1},
         "clearance": {
           "description": "Privileged truth (ADR 0034): distances in blocks from the body's surface to the first wall and the first drop along nine rays off the body's yaw, at most 6; labels and scoring only.",

@@ -315,3 +315,35 @@ def test_an_old_cache_loads_with_unknown_distances(tmp_path: Path) -> None:
     assert loaded.distance.shape == (5,)
     assert np.isnan(loaded.distance).all()
     assert not loaded.distance_band_mask("test", 0.0, 100.0).any()
+
+
+def test_labelled_linger_frames_are_masked_out_of_imitation_by_default(tmp_path: Path) -> None:
+    # Dataset bias 10: frames after the honey was reached teach "stop when it looks near".
+    actions = np.ones((5, 6), dtype=np.float32)
+    linger = np.array([False, False, False, True, True])
+    labelled = replace(
+        dataset(),
+        teacher_actions=actions,
+        teacher_action_mask=np.ones(5, dtype=np.bool_),
+        linger=linger,
+        metadata={**dataset().metadata, "linger_labels": True},
+    )
+    path = tmp_path / "clips.npz"
+    labelled.save(path)
+    loaded = CachedClipDataset.load(path)
+
+    masked = loaded.action_targets("test", include_hidden=True)
+    kept = loaded.action_targets("test", include_hidden=True, mask_linger=False)
+
+    assert loaded.linger.tolist() == linger.tolist()
+    assert masked.mask.tolist() == [[True, False, False]]
+    assert kept.mask.tolist() == [[True, True, True]]
+
+
+def test_caches_without_linger_labels_keep_every_frame() -> None:
+    unlabelled = replace(
+        dataset(), teacher_actions=np.ones((5, 6), np.float32), teacher_action_mask=np.ones(5, bool)
+    )
+
+    assert not unlabelled.linger.any()
+    assert unlabelled.action_targets("test", include_hidden=True).mask.tolist() == [[True] * 3]

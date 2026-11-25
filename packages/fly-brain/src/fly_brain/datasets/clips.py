@@ -77,6 +77,9 @@ class CachedClipDataset:
     # (frames,): blocks from the eye to the honey, NaN without honey or in older caches
     # (dataset bias 6: results are broken down by distance).
     distance: NDArray[np.float32] = dataclass_field(default_factory=_no_distance)
+    # (frames,): ticks after the clip reached the honey (dataset bias 10); all False without
+    # labels. ``metadata["linger_labels"]`` is true when the source labelled them.
+    linger: NDArray[np.bool_] = dataclass_field(default_factory=_no_clearance_mask)
 
     def __post_init__(self) -> None:
         sensory = np.asarray(self.sensory_features, dtype=np.float32)
@@ -116,6 +119,13 @@ class CachedClipDataset:
             raise ValueError("cached clip actions must have shape (frames, A)")
         if clearance.shape != (frames, 2 * CLEARANCE_RAYS) or clearance_mask.shape != (frames,):
             raise ValueError("cached clip clearance must have shape (frames, 18) with a mask")
+        linger = (
+            np.zeros(frames, dtype=np.bool_)
+            if np.size(self.linger) == 0
+            else np.asarray(self.linger, dtype=np.bool_)
+        )
+        if linger.shape != (frames,):
+            raise ValueError("cached clip linger flags must name every frame")
         if distance.shape != (frames,) or np.any(distance[np.isfinite(distance)] < 0):
             raise ValueError("cached clip distances must name every frame and not be negative")
         numerical = (sensory, context, presence, direction, actions, clearance)
@@ -145,6 +155,7 @@ class CachedClipDataset:
             ("clearance", clearance),
             ("clearance_mask", clearance_mask),
             ("distance", distance),
+            ("linger", linger),
         ):
             object.__setattr__(self, name, readonly(value))
 
@@ -374,6 +385,7 @@ class CachedClipDataset:
         include_hidden: bool = True,
         still_weight: float | None = None,
         mask_final_linger: bool = False,
+        mask_linger: bool = True,
     ) -> ActionTargets:
         """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``.
 
@@ -381,7 +393,9 @@ class CachedClipDataset:
         is the teacher's most common act: ``still_weight`` scales frames where the teacher stands
         still without turning (forward < 0.1, |turn| < 1 degree/tick), and
         ``mask_final_linger`` drops the stand-still run that ends a clip (the teacher lingering
-        at the honey after reaching it).
+        at the honey after reaching it), a guess for caches without linger labels.
+        ``mask_linger`` (the default) leaves out the frames labelled as lingering (dataset
+        bias 10), which only caches built from labelled clips have.
         """
         selected = [index for index, value in enumerate(self.splits) if value == split]
         if not selected:
@@ -397,6 +411,8 @@ class CachedClipDataset:
             start, stop = self.offsets[clip_index : clip_index + 2]
             actions[row, :length] = self.teacher_actions[start:stop]
             mask[row, :length] = labelled[start:stop]
+            if mask_linger:
+                mask[row, :length] &= ~self.linger[start:stop]
         if still_weight is None and not mask_final_linger:
             return ActionTargets(actions, mask)
         weights = np.ones(mask.shape, dtype=np.float32)
@@ -426,6 +442,7 @@ class CachedClipDataset:
             clearance=self.clearance,
             clearance_mask=self.clearance_mask,
             distance=self.distance,
+            linger=self.linger,
             clip_ids=np.asarray(self.clip_ids),
             scene_ids=np.asarray(self.scene_ids),
             splits=np.asarray(self.splits),
@@ -457,6 +474,7 @@ class CachedClipDataset:
                     else _no_clearance_mask()
                 ),
                 distance=(values["distance"] if "distance" in values.files else _no_distance()),
+                linger=(values["linger"] if "linger" in values.files else _no_clearance_mask()),
             )
 
 
@@ -471,6 +489,7 @@ _ALIGNED_CLIP_FIELDS = (
     "clearance",
     "clearance_mask",
     "distance",
+    "linger",
     "clip_ids",
     "scene_ids",
     "splits",
@@ -548,6 +567,7 @@ def combine_clip_features(
         clearance=first.clearance,
         clearance_mask=first.clearance_mask,
         distance=first.distance,
+        linger=first.linger,
         clip_ids=first.clip_ids,
         scene_ids=first.scene_ids,
         splits=first.splits,
@@ -606,6 +626,7 @@ def convert_honey_factory_clips(
     context_rows: list[NDArray[np.float32]] = []
     presence_rows: list[NDArray[np.float32]] = []
     distance_rows: list[NDArray[np.float32]] = []
+    linger_rows: list[NDArray[np.bool_]] = []
     direction_rows: list[NDArray[np.float32]] = []
     visible_rows: list[NDArray[np.bool_]] = []
     action_rows: list[NDArray[np.float32]] = []
@@ -657,6 +678,7 @@ def convert_honey_factory_clips(
         context_rows.append(context.values)
         presence, direction, visible = _clip_localisation_targets(records)
         distance_rows.append(_clip_distances(records))
+        linger_rows.append(_clip_lingers(records))
         presence_rows.append(presence)
         direction_rows.append(direction)
         visible_rows.append(visible)
@@ -689,6 +711,7 @@ def convert_honey_factory_clips(
         clearance=np.concatenate(clearance_rows),
         clearance_mask=np.concatenate(clearance_mask_rows),
         distance=np.concatenate(distance_rows),
+        linger=np.concatenate(linger_rows),
         clip_ids=tuple(clip_ids),
         scene_ids=tuple(scene_ids),
         splits=tuple(splits),
@@ -707,10 +730,22 @@ def convert_honey_factory_clips(
             ),
             "frontend_checkpoint_sha256": frontend_checkpoint_sha256,
             "frame_selection": frame_selection,
+            "linger_labels": True,
         },
     )
     result.save(output_path)
     return result
+
+
+def _clip_lingers(records: list[dict[str, Any]]) -> NDArray[np.bool_]:
+    """Whether each frame's tick came after the clip reached the honey (``tick_labels.linger``)."""
+    return np.array(
+        [
+            bool(cast(dict[str, Any], record.get("tick_labels") or {}).get("linger"))
+            for record in records
+        ],
+        dtype=np.bool_,
+    )
 
 
 def _clip_distances(records: list[dict[str, Any]]) -> NDArray[np.float32]:

@@ -199,6 +199,7 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
         clearance=np.concatenate([d.clearance for d in datasets]),
         clearance_mask=np.concatenate([d.clearance_mask for d in datasets]),
         distance=np.concatenate([d.distance for d in datasets]),
+        linger=np.concatenate([d.linger for d in datasets]),
         clip_ids=tuple(c for d in datasets for c in d.clip_ids),
         scene_ids=tuple(c for d in datasets for c in d.scene_ids),
         splits=tuple(c for d in datasets for c in d.splits),

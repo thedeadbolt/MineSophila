@@ -72,12 +72,23 @@ public record FrameRecord(
 		@Nullable Driver driver,
 		boolean guarded,
 		double coverage,
-		@Nullable ClearanceRays clearance
+		@Nullable ClearanceRays clearance,
+		/**
+		 * Whether this tick comes after the clip reached the honey: an approach runs on a few
+		 * ticks standing at it (dataset bias 10), which trainers should not imitate as stopping.
+		 */
+		boolean linger
 	) {
 		/** Tick labels without clearance rays, as recorded before ADR 0034. */
 		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
 			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage) {
-			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, null);
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, null, false);
+		}
+
+		/** Tick labels before linger ticks were labelled. */
+		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
+			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage, @Nullable ClearanceRays clearance) {
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, clearance, false);
 		}
 	}
 
@@ -133,6 +144,10 @@ public record FrameRecord(
 			tick.addProperty("coverage", labels.coverage());
 			if (labels.clearance() != null) {
 				tick.add("clearance", labels.clearance().toJson());
+			}
+
+			if (labels.linger()) {
+				tick.addProperty("linger", true);
 			}
 
 			json.add("tick_labels", tick);
@@ -234,7 +249,8 @@ public record FrameRecord(
 		}
 
 		return new TickLabels(labels.integer("server_tick", 0, Long.MAX_VALUE), labels.decimals("velocity", 3), senses(labels.object("senses")), executed, teacher, mode, belief,
-			drifting, driver, guarded, labels.decimal("coverage", 0.0, 1.0), labels.has("clearance") ? ClearanceRays.fromJson(labels.object("clearance")) : null);
+			drifting, driver, guarded, labels.decimal("coverage", 0.0, 1.0), labels.has("clearance") ? ClearanceRays.fromJson(labels.object("clearance")) : null,
+			labels.bool("linger", false));
 	}
 
 	private static BodySenses senses(JsonFields senses) {

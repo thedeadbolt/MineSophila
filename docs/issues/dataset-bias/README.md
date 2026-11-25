@@ -21,6 +21,6 @@ opened.
 | [7](07.md) | Camera distance and direction are skewed for honey near the arena edge | medium | open | not yet |
 | [8](08.md) | Hiding structures ignore raised honey | medium | fixed | not yet |
 | [9](09.md) | Clip types silently fall back to approach | medium | fixed | not yet |
-| [10](10.md) | Approach clips keep running while the teacher stands at the honey | medium | open | #47 |
+| [10](10.md) | Approach clips keep running while the teacher stands at the honey | medium | fixed | #47 |
 | [11](11.md) | One lighting condition and one floor for levels 1–4 | medium | fixed | not yet |
 | [12](12.md) | Eight correlated viewpoints per scene: count scenes, not images | medium | fixed | #48 |

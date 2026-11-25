@@ -338,6 +338,38 @@ class ClipGeneratorTest {
 		assertTrue(approaches.stream().anyMatch(clip -> Boolean.TRUE.equals(clip.summary().reached())), "the teacher reaches the honey");
 	}
 
+	/** Dataset bias 10: the ticks an approach runs on after reaching the honey are labelled linger. */
+	@Test
+	void ticksAfterReachingTheHoneyAreLabelledLinger() throws IOException {
+		ScriptedClipEnvironment environment = new ScriptedClipEnvironment();
+		DatasetGenerator.Result result = run(new ClipGenerator(allTypes(this.temp.resolve("linger"), 1), environment, CLOCK, DISK), environment);
+		int checked = 0;
+		for (String line : lines(result.directory().resolve(DatasetWriter.CLIPS))) {
+			com.google.gson.JsonObject clip = JsonFields.parseObject(line);
+			boolean reached = clip.getAsJsonObject("summary").has("reached") && !clip.getAsJsonObject("summary").get("reached").isJsonNull()
+				&& clip.getAsJsonObject("summary").get("reached").getAsBoolean();
+			String path = clip.getAsJsonObject("files").getAsJsonObject("frames").get("path").getAsString();
+			java.util.List<Boolean> lingers = new java.util.ArrayList<>();
+			for (String frame : lines(result.directory().resolve(path))) {
+				com.google.gson.JsonObject labels = JsonFields.parseObject(frame).getAsJsonObject("tick_labels");
+				if (labels != null) {
+					lingers.add(labels.has("linger") && labels.get("linger").getAsBoolean());
+				}
+			}
+
+			long lingering = lingers.stream().filter(Boolean::booleanValue).count();
+			if (reached && clip.get("clip_type").getAsString().equals("approach")) {
+				assertEquals(4, lingering, clip.get("clip_id") + ": the configured linger ticks");
+				assertTrue(lingers.subList(lingers.size() - 4, lingers.size()).stream().allMatch(Boolean::booleanValue), "the last ticks linger");
+				checked++;
+			} else {
+				assertEquals(0, lingering, clip.get("clip_id") + " never lingers");
+			}
+		}
+
+		assertTrue(checked > 0, "some approach reached the honey");
+	}
+
 	@Test
 	void driftTicksAreRecordedOnEveryTick() throws IOException {
 		ScriptedClipEnvironment environment = new ScriptedClipEnvironment();
