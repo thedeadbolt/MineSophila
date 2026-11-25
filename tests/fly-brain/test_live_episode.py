@@ -1,3 +1,4 @@
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -279,6 +280,10 @@ def test_traces_keep_truth_and_senses_for_analysis() -> None:
     assert row["yaw"] == 0.0
     assert "visible_pixels" in row
     assert "bumped" in row
+    # Head pitch, feet height and the honey's centre, for viewers and the looking-down check.
+    assert row["pitch"] == 44.0
+    assert row["y"] == 65.0
+    assert (row["honey_x"], row["honey_y"], row["honey_z"]) == (10.0, 64.5, 0.0)
 
 
 class RefusingConnection(FakeConnection):
@@ -371,3 +376,19 @@ def test_an_episode_can_raise_the_honey_and_the_cli_reads_a_height_range() -> No
     assert _target_height("1-3") == {"height_blocks": [1, 3]}
     assert _target_height("2") == {"height_blocks": 2}
     assert _target_height("0") is None
+
+
+def test_an_episode_keeps_the_brains_inputs_and_outputs_for_a_later_trace(tmp_path: Any) -> None:
+    from fly_brain.live.inputs import EpisodeInputs
+
+    inputs = EpisodeInputs()
+    result = episode(FakeConnection(10.0), FakeAgent(1.0), max_steps=3, inputs=inputs)
+    path = inputs.save(tmp_path / "e.npz", {"seed": 7, "scene_index": 1})
+
+    assert path is not None
+    saved = np.load(path)
+    assert saved["port_values"].shape == (result.steps, 1)
+    assert saved["actions"].shape == (result.steps, 3)
+    assert saved["presence_prob"][0] == pytest.approx(0.9)
+    assert json.loads(str(saved["header"]))["episode"] == {"seed": 7, "scene_index": 1}
+    assert EpisodeInputs().save(tmp_path / "none.npz", {}) is None

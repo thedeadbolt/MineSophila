@@ -135,6 +135,7 @@ from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.live.agent import ConstantAgent
 from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
+from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.live.student import answer_student
@@ -374,6 +375,13 @@ def _parser() -> argparse.ArgumentParser:
         default="0",
         help="honey height above the floor in blocks, a number or a MIN-MAX range drawn per"
         " scene (for example 1-3); default 0, on the floor",
+    )
+    live.add_argument(
+        "--inputs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="keep each episode's port values and agent outputs in OUT_DIR/inputs/ for"
+        " trace-live (default on)",
     )
     live.add_argument(
         "--video",
@@ -3145,6 +3153,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 # Keep what is recorded so far, beside the final file, in case the run fails.
                 partial = cast(Path, args.record_dagger)
                 recorder.save(partial.with_name(partial.name + ".partial.npz"))
+            inputs = EpisodeInputs() if args.inputs else None
             video = (
                 EpisodeVideo(
                     args.out_dir / "videos" / f"s{args.seed}-scene{scene_index}.mp4",
@@ -3171,10 +3180,16 @@ def _run_live(args: argparse.Namespace) -> int:
                 teacher=args.teacher_kind,
                 video=video,
                 target=_target_height(args.target_height),
+                inputs=inputs,
             )
             if video is not None:
                 video.close()
             summary = result.summary()
+            if inputs is not None:
+                inputs.save(
+                    args.out_dir / "inputs" / f"s{args.seed}-scene{scene_index}.npz",
+                    {**summary, "run_dir": str(args.run_dir)},
+                )
             results.append(summary)
             with episodes_path.open("a") as stream:
                 stream.write(json.dumps({**summary, "trace": result.trace}) + "\n")

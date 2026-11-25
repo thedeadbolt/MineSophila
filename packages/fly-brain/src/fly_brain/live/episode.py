@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 from fly_brain.live.actions import ActionMapper
 from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
+from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.reflex import AvoidanceReflex
 from honey_factory_tools.control import Command, ControlError, Observation
 
@@ -203,6 +204,9 @@ def _scoring_fields(observation: Observation) -> dict[str, float | None]:
         if isinstance(touch, dict)
         else None
     )
+    pitch = observation.senses.get("pitch")
+    centre = truth.get("target_center")
+    honey = cast(list[float], centre) if isinstance(centre, list) else [None, None, None]
     clearance = truth.get("clearance")
     walls = (
         cast(dict[str, Any], clearance).get("wall_blocks") if isinstance(clearance, dict) else None
@@ -215,8 +219,13 @@ def _scoring_fields(observation: Observation) -> dict[str, float | None]:
         "touch": touching,
         "wall_ahead_blocks": ahead,
         "x": feet[0],
+        "y": feet[1],
         "z": feet[2],
         "yaw": float(truth["yaw"]) if isinstance(truth.get("yaw"), int | float) else None,
+        "pitch": float(pitch) if isinstance(pitch, int | float) else None,
+        "honey_x": honey[0],
+        "honey_y": honey[1],
+        "honey_z": honey[2],
     }
 
 
@@ -251,6 +260,7 @@ def run_episode(
     teacher: str | None = None,
     video: VideoSink | None = None,
     target: Mapping[str, Any] | None = None,
+    inputs: EpisodeInputs | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -268,6 +278,7 @@ def run_episode(
 
     A ``video`` gets each frame the brain drives on, with that tick's trace row. ``target``
     goes to the reset as is (``{"height_blocks": [1, 3]}`` raises the honey 1 to 3 blocks).
+    ``inputs`` keeps each tick's port values and the agent's outputs, for ``trace-live``.
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -326,6 +337,8 @@ def run_episode(
             if output.clearance is None:
                 raise ValueError("the avoidance reflex needs a model with a clearance readout")
             actions = reflex.apply(actions, output.clearance)
+        if inputs is not None:
+            inputs.add(values, output, actions)
         pitch = observation.senses.get("pitch")
         command = mapper.command(
             actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
