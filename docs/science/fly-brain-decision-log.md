@@ -479,3 +479,42 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
     and integrator checkpoints were in `derived/`, so they are archived too, and any stage that
     needs them refits them on new data.
   - The viewer has nothing to show until the first new run.
+
+## 2026-11-25: Dataset generator biases fixed; scene-recipe-v2
+
+- **Decision:** fix the twelve generator biases found in review (`docs/issues/dataset-bias/`)
+  before generating any data for the reset. The generator becomes `scene-recipe-v2`.
+- **What changes in the data:**
+  - **Clip starts:** detour and search clips start facing a random way (before, they faced
+    their hidden honey). Half of approach and pass-by clips are turned too
+    (`turned_start_fraction`).
+  - **Support columns:** raised honey's column also stands in honey-absent scenes, in a
+    material drawn per scene.
+  - **Look-alikes:** they sit beside the honey in half of the level-2 and level-3 scenes
+    (`near_lookalikes`).
+  - **Decoys:** decoy hiding structures hug other cells (`decoy_structures`), and hiding
+    structures rise with raised honey.
+  - **`level1b`** adds sparse blocks, some honey-coloured, to level 1.
+  - **Floor and light:** both are drawn per scene (neutral floors, 3000–9000 ticks of daylight).
+  - **Linger ticks** after reaching the honey are labelled, and left out of imitation by
+    default.
+  - **Clips skipped** after all their attempts are counted. The clip report checks the
+    delivered mix (`--max-mix-shortfall`) and the start distances. Hidden-start clips can
+    start farther out (`hidden_start_distance_blocks`).
+  - **Caches and reports:**
+    - caches keep each frame's or sample's distance to the honey;
+    - reports give results per distance band (0–6, 6–10, 10–16, 16+ blocks) and 95%
+      intervals bootstrapped over scenes;
+    - the acceptance report gives accepted honey heights and distances.
+- **Evidence:** the code review in the issue tree. Each fix has a test, and the suites pass:
+  mod 563, tools 354, fly-brain 260.
+- **Consequences:**
+  - `scene-recipe-v2` keys every random stream, so the same config gives different scenes
+    than v1. No archived dataset is comparable with new ones, which the reset already
+    accepted.
+  - Level 1 still only tests "anything on the floor". Recognition claims need `level1b` or
+    higher.
+  - Not covered:
+    - the client gametests' golden images (they need the game);
+    - an end-to-end training run through the new report sections;
+    - the camera's direction from the honey, which is not reported.
