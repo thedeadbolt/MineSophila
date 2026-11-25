@@ -76,6 +76,7 @@ An `error` leaves the connection open unless the error was in the framing. A fai
 | `scene_index` | integer | which scene of that seed, default 0; the target is always present |
 | `capture` | object | `mode` (`PERSPECTIVE_90` or `PANORAMA_310`), `width`, `height`, and `cube_face_size` for panoramas |
 | `start` | object, optional | player feet `x`, `y`, `z` in blocks relative to the arena core's minimum corner, `yaw` and `pitch` in degrees; default: the scene's first viewpoint |
+| `target` | object, optional | `height_blocks`: how far above the floor the honey sits, on a column of `minecraft:oak_planks`, as a number or a `[min, max]` range from 0 to 6 drawn per scene (as in a dataset's `target` section); default 0, on the floor |
 | `teacher` | string, optional | privileged only: the teacher kind that produces `teacher_label`, `realizable` (default) or `reactive` (ADR 0034); match the training data's teacher |
 
 ### `step` (client → server)

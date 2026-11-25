@@ -110,6 +110,10 @@ class EvaluationScenesBenchTest {
 	}
 
 	static Score score(Supplier<Teacher> teachers, boolean print, boolean hidden) {
+		return score(teachers, print, hidden, io.github.thedeadbolt.honeyfactory.config.ResolvedConfig.Target.FLOOR);
+	}
+
+	static Score score(Supplier<Teacher> teachers, boolean print, boolean hidden, io.github.thedeadbolt.honeyfactory.scene.IntRange height) {
 		SceneSpec spec = SceneSpec.read(JsonFields.of(JsonFields.parseObject(LEVEL3)), "level3");
 		int reached = 0;
 		int scenes = 0;
@@ -121,7 +125,7 @@ class EvaluationScenesBenchTest {
 				int index = run % 10;
 				ScenePreview preview;
 				try {
-					preview = ScenePreview.of(spec, seed, index);
+					preview = ScenePreview.of(spec, height, seed, index);
 				} catch (RuntimeException e) {
 					continue;
 				}
@@ -229,5 +233,19 @@ class EvaluationScenesBenchTest {
 		assertTrue(reactive.scenes() >= 15, "most evaluation scenes rebuild");
 		assertTrue(reactive.reached() >= realizable.reached(), "the reactive teacher solves as many scenes as the A* teacher");
 		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "the reactive teacher rarely grinds against a wall: " + reactive);
+	}
+
+	/** Honey raised 1 to 3 blocks on a column, so the fly must look up as well as down. */
+	@Test
+	void theReactiveTeacherReachesRaisedHoney() {
+		io.github.thedeadbolt.honeyfactory.scene.IntRange raised = new io.github.thedeadbolt.honeyfactory.scene.IntRange(1, 3);
+		Score reactive = score(() -> new ReactiveTeacher(60), System.getProperty("bench.debug") != null, false, raised);
+		Score reactiveHidden = score(() -> new ReactiveTeacher(60), false, true, raised);
+		Score realizable = score(() -> new RealizableTeacher(60), false, false, raised);
+		System.out.println("raised honey, reactive teacher: " + reactive + " | hidden " + reactiveHidden);
+		System.out.println("raised honey, realizable (A*) teacher: " + realizable);
+		assertTrue(reactive.scenes() >= 15, "most raised scenes rebuild");
+		assertTrue(reactive.reached() >= realizable.reached() - 1, "raised: reactive " + reactive + " vs A* " + realizable);
+		assertTrue(reactive.bumped() < 0.03 * reactive.ticks(), "and rarely grinds: " + reactive);
 	}
 }

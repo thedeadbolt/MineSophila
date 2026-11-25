@@ -2,6 +2,7 @@ package io.github.thedeadbolt.honeyfactory.scene;
 
 import io.github.thedeadbolt.honeyfactory.config.ConfigResolver;
 import io.github.thedeadbolt.honeyfactory.config.ResolvedConfig;
+import io.github.thedeadbolt.honeyfactory.contract.JsonFields;
 import io.github.thedeadbolt.honeyfactory.contract.SceneSeeds;
 import org.jspecify.annotations.Nullable;
 
@@ -23,7 +24,18 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 
 	/** A platform recipe's preview; see {@link #of(SceneSpec, PreparedPatch, long, int)} for natural ones. */
 	public static ScenePreview of(SceneSpec spec, long seed, int index) {
-		RecipeGenerator generator = new RecipeGenerator(spec, DEFAULTS.arena(), DEFAULTS.target().allowedBlockStates(), DEFAULTS.viewpoints(), DEFAULTS.projection());
+		return of(spec, ResolvedConfig.Target.FLOOR, seed, index);
+	}
+
+	/**
+	 * A platform recipe's preview with the honey {@code heightBlocks} above the floor on a column
+	 * of the default support block, drawn as a dataset with that target height range would.
+	 */
+	public static ScenePreview of(SceneSpec spec, IntRange heightBlocks, long seed, int index) {
+		ResolvedConfig.Target defaults = DEFAULTS.target();
+		ResolvedConfig.Target target = new ResolvedConfig.Target(defaults.allowedBlockStates().getFirst(), defaults.allowedBlockStates(), 1.0, heightBlocks,
+			ResolvedConfig.Target.DEFAULT_SUPPORT);
+		RecipeGenerator generator = new RecipeGenerator(spec, DEFAULTS.arena(), target, DEFAULTS.viewpoints(), DEFAULTS.projection());
 		return first(generator, generator.scene(SceneSeeds.derive(seed, index, 0), true), ArenaLayout.of(DEFAULTS.arena()));
 	}
 
@@ -31,6 +43,16 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 	public static ScenePreview of(SceneSpec spec, PreparedPatch patch, long seed, int index) {
 		NaturalGenerator generator = new NaturalGenerator(spec, DEFAULTS.target().allowedBlockStates(), DEFAULTS.viewpoints(), DEFAULTS.projection());
 		return first(generator, generator.scene(SceneSeeds.derive(seed, index, 0), true, patch), ArenaLayout.natural(generator.base()));
+	}
+
+	/**
+	 * A live reset's {@code target} object: {@code height_blocks}, a number or a {@code [min, max]}
+	 * range from 0 to {@value ConfigResolver#MAX_TARGET_HEIGHT}, as in a dataset's target section.
+	 * Absent, the honey sits on the floor.
+	 */
+	public static IntRange targetHeight(JsonFields target) {
+		target.rejectUnknown(java.util.Set.of("height_blocks"));
+		return IntRange.read(target, "height_blocks", 0, ConfigResolver.MAX_TARGET_HEIGHT, ResolvedConfig.Target.FLOOR);
 	}
 
 	/** The patch request a natural recipe's preview needs: its scene's patch, as a dataset with this seed would use. */

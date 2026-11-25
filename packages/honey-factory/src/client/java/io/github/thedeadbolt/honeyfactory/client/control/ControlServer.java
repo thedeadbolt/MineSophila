@@ -349,7 +349,7 @@ public final class ControlServer {
 		CaptureMode mode = capture.enumValue("mode", CaptureMode::fromJson);
 		CaptureProjection projection = CaptureProjection.of(mode, capture.integer32("width", 16, 4096), capture.integer32("height", 16, 4096),
 			capture.has("cube_face_size") ? capture.integer32("cube_face_size", 16, 4096) : null);
-		ScenePreview preview = ScenePreview.of(spec, seed, index);
+		ScenePreview preview = ScenePreview.of(spec, ScenePreview.targetHeight(request.objectOrEmpty("target")), seed, index);
 		CameraPose start;
 		if (request.has("start")) {
 			JsonFields pose = request.object("start");

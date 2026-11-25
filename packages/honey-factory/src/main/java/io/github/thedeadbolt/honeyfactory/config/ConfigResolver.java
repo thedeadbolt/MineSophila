@@ -215,7 +215,7 @@ public final class ConfigResolver {
 	}
 
 	/** The highest a target may sit above the floor, in blocks: well under the arena height. */
-	static final int MAX_TARGET_HEIGHT = 6;
+	public static final int MAX_TARGET_HEIGHT = 6;
 
 	private static ResolvedConfig.Target target(JsonFields target) {
 		target.rejectUnknown(Set.of("block_id", "allowed_block_states", "present_fraction", "height_blocks", "support_block"));
