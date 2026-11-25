@@ -701,3 +701,16 @@ def test_clearance_metrics_report_block_errors_and_blocked_ahead_detection() -> 
     assert metrics["frames"] == 2
     assert metrics["wall_ahead_mae_blocks"] == pytest.approx(1.5)
     assert metrics["blocked_ahead_balanced_accuracy"] == pytest.approx(1.0)
+
+
+def test_clearance_metrics_rank_blocked_frames_even_when_predictions_are_shrunk() -> None:
+    from fly_brain.models.connectome_clips import clearance_metrics
+
+    target = np.zeros((1, 4, 18), dtype=np.float32)
+    target[0, :2, 4] = 1.0  # two blocked frames, two open
+    predicted = np.zeros((1, 4, 18), dtype=np.float32)
+    predicted[0, :, 4] = [0.4, 0.3, 0.1, 0.0]  # never past the 0.75 threshold, but ranked right
+    metrics = clearance_metrics(predicted, target, np.ones((1, 4), dtype=np.bool_))
+
+    assert metrics["blocked_ahead_balanced_accuracy"] == pytest.approx(0.5)
+    assert metrics["blocked_ahead_auc"] == pytest.approx(1.0)

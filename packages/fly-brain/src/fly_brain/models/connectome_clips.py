@@ -560,8 +560,22 @@ def clearance_metrics(
     truth = t[:, _AHEAD_RAY] > near
     guess = p[:, _AHEAD_RAY] > near
     balanced: float | None = None
+    auc: float | None = None
     if truth.any() and (~truth).any():
         balanced = float(0.5 * (guess[truth].mean() + (~guess[~truth]).mean()))
+        # Rank-based: how often a blocked frame is predicted nearer than an open one.
+        score = p[:, _AHEAD_RAY]
+        ranks = np.empty(score.size, dtype=np.float64)
+        order = np.argsort(score, kind="mergesort")
+        ranks[order] = np.arange(1, score.size + 1)
+        for value in np.unique(score):
+            tied = score == value
+            ranks[tied] = ranks[tied].mean()
+        positives = int(truth.sum())
+        negatives = int((~truth).sum())
+        auc = float(
+            (ranks[truth].sum() - positives * (positives + 1) / 2) / (positives * negatives)
+        )
     return {
         "frames": frames,
         "wall_mae_blocks": float(error[:, :9].mean()),
@@ -569,6 +583,7 @@ def clearance_metrics(
         "wall_ahead_mae_blocks": float(error[:, _AHEAD_RAY].mean()),
         "blocked_ahead_fraction": float(truth.mean()),
         "blocked_ahead_balanced_accuracy": balanced,
+        "blocked_ahead_auc": auc,
     }
 
 
