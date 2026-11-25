@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "dataset_id": "honey-l1-fixture-228359868ac0",
+  "dataset_id": "honey-l1-fixture-59436dd602f5",
   "content_version": "1",
   "lifecycle": "generating",
   "created_at_utc": "2026-10-23T09:00:00Z",
   "completed_at_utc": null,
-  "resolved_config_sha256": "228359868ac08664afeeee3fad7098009e11bd586f2a133a2d13280327d20068",
+  "resolved_config_sha256": "59436dd602f585eaf05fc573b12ade7ba573f885c9472950e05168209f576974",
   "difficulty": 1,
   "target": {
     "block_id": "minecraft:honey_block",
@@ -39,7 +39,7 @@
           "minecraft:smooth_stone",
           "minecraft:stone",
           "minecraft:polished_andesite",
-          "minecraft:grass_block",
+          "minecraft:grass_block[snowy=false]",
           "minecraft:dirt"
         ]
       },

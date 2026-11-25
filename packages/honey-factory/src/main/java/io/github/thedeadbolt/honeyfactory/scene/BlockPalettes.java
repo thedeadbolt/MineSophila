@@ -49,7 +49,7 @@ public final class BlockPalettes {
 		"minecraft:smooth_stone",
 		"minecraft:stone",
 		"minecraft:polished_andesite",
-		"minecraft:grass_block",
+		"minecraft:grass_block[snowy=false]",
 		"minecraft:dirt"
 	);
 
