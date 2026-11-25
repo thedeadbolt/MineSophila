@@ -132,12 +132,12 @@ class NaturalGeneratorTest {
 	}
 
 	private static final String PINNED = """
-		[18, 10, 30] 9207 CLEAR
+		[28, 10, 13] 5864 CLEAR
 		{"preset":"level5","patch":{"index":0,"draw":2,"patch_id":"9/minecraft:overworld/0,0,0/415,127,415/minecraft-test","rejected_draws":{"patch_void_below":2}},"target_sites":1008,"parts":[],"blocks":0}
-		Placeable[plan=ViewpointPlan[x=15.383342020851082, y=10.0, z=30.186442537525302, yawDegrees=-88.92731475830078, pitchDegrees=17.777307510375977]]
 		Rejected[reason=camera_outside_core]
 		Rejected[reason=camera_outside_core]
-		Placeable[plan=ViewpointPlan[x=20.584864734385047, y=10.0, z=24.270556627648872, yawDegrees=5.0322699546813965, pitchDegrees=17.515819549560547]]
+		Rejected[reason=camera_inside_block]
+		Rejected[reason=camera_outside_core]
 		""";
 
 	private static SourcePatch patch() {

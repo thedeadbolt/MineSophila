@@ -55,6 +55,9 @@ public final class RecipeGenerator implements SceneGenerator {
 	private final ResolvedConfig.Viewpoints viewpoints;
 	private final CaptureProjection projection;
 	private final Template template;
+	private final SceneBase.Platform platform;
+	/** Templates by floor state, for platforms that draw their floor per scene. */
+	private final java.util.Map<String, Template> templates = new java.util.concurrent.ConcurrentHashMap<>();
 	private final ResolvedConfig.Target target;
 
 	public RecipeGenerator(ResolvedConfig config) {
@@ -77,6 +80,7 @@ public final class RecipeGenerator implements SceneGenerator {
 		this.target = target;
 		this.viewpoints = viewpoints;
 		this.projection = projection;
+		this.platform = platform;
 		this.template = Template.platform(TEMPLATE_ID, TEMPLATE_VERSION, arena.width(), arena.length(), arena.height(), platform.floor());
 	}
 
@@ -89,8 +93,19 @@ public final class RecipeGenerator implements SceneGenerator {
 		return this.spec;
 	}
 
+	/** The template of a platform with a fixed floor (for a drawn floor, see {@link #template(SceneSeeds)}). */
 	public Template template() {
 		return this.template;
+	}
+
+	/** The scene's template: its floor drawn from {@code floor/<layout seed>} when the platform lists floors. */
+	Template template(SceneSeeds seeds) {
+		if (this.platform.floors().isEmpty()) {
+			return this.template;
+		}
+
+		String floor = BlockPalettes.pick(random("floor/" + seeds.layout()), this.platform.floors());
+		return this.templates.computeIfAbsent(floor, state -> Template.platform(TEMPLATE_ID, TEMPLATE_VERSION, this.arena.width(), this.arena.length(), this.arena.height(), state));
 	}
 
 	@Override
@@ -136,7 +151,7 @@ public final class RecipeGenerator implements SceneGenerator {
 		}
 
 		Lighting.Drawn lighting = this.spec.lighting().draw(random("lighting/" + seeds.layout()));
-		ScenePlan plan = new ScenePlan(this.template, delta, target, lighting.timeOfDayTicks(), lighting.weather());
+		ScenePlan plan = new ScenePlan(template(seeds), delta, target, lighting.timeOfDayTicks(), lighting.weather());
 		return new GeneratedScene(seeds, plan, aim, parameters);
 	}
 

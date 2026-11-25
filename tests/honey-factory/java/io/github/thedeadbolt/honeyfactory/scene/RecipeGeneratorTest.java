@@ -65,7 +65,8 @@ class RecipeGeneratorTest {
 			assertTrue(target.x() >= 0 && target.x() < 32 && target.z() >= 0 && target.z() < 32);
 			assertEquals("minecraft:honey_block", target.state());
 			assertArrayEquals(new int[] {target.x(), 1, target.z()}, scene.aimBlock());
-			assertEquals(6000, scene.plan().timeOfDayTicks(), "level 1 keeps fixed noon lighting");
+			int time = scene.plan().timeOfDayTicks();
+			assertTrue(time >= 3000 && time <= 9000, "level 1 draws daylight per scene (dataset bias 11): " + time);
 		}
 	}
 
@@ -319,36 +320,36 @@ class RecipeGeneratorTest {
 
 	private static final Map<Integer, String> PINNED = Map.of(
 		1, """
-			070ced1d14aa9bc088c092c43d33dfdba647a98c4f39fb6d8bcdd4dd3f78b928
+			25f6c91741e6e0fbc057ef3d4628d86cb53a369fe344f7d2014dba5da16474b0
 			{"preset":"level1","parts":[],"blocks":0}
-			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
-			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
-			Placeable[plan=ViewpointPlan[x=17.000432405890244, y=1.0, z=31.54896375502363, yawDegrees=-142.2740478515625, pitchDegrees=9.12411880493164]]
 			Rejected[reason=camera_off_platform]
+			Placeable[plan=ViewpointPlan[x=4.600508806419214, y=1.0, z=25.018077321471857, yawDegrees=6.125154495239258, pitchDegrees=13.217812538146973]]
+			Rejected[reason=camera_off_platform]
+			Placeable[plan=ViewpointPlan[x=17.09534948355574, y=1.0, z=26.00002267996918, yawDegrees=75.97103881835938, pitchDegrees=0.5008043646812439]]
 			""",
 		2, """
-			cf69c1ee6cbe7ace572a386d4b3330184d632e1df3fde39ff4531327d8f6e30b
-			{"preset":"level2","parts":[{"type":"clutter","items":6,"piles":1,"distractor_items":1},{"type":"near_lookalikes","lookalikes":[]}],"blocks":8}
-			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
-			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
-			Placeable[plan=ViewpointPlan[x=17.000432405890244, y=1.0, z=31.54896375502363, yawDegrees=-142.2740478515625, pitchDegrees=9.12411880493164]]
+			238429051b4e2c21f399e6ce2baa1ed119c29c2184036d2797c11b92b18e92a1
+			{"preset":"level2","parts":[{"type":"clutter","items":13,"piles":7,"distractor_items":6},{"type":"near_lookalikes","lookalikes":[]}],"blocks":35}
 			Rejected[reason=camera_off_platform]
+			Placeable[plan=ViewpointPlan[x=4.600508806419214, y=1.0, z=25.018077321471857, yawDegrees=6.125154495239258, pitchDegrees=13.217812538146973]]
+			Rejected[reason=camera_off_platform]
+			Rejected[reason=target_occluded]
 			""",
 		3, """
-			04c7a286715517294d9acd6e0f53698b0a8a4af9e8edfc881daf5f7336fa8551
-			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"corner","structure_side":3,"structure_material":"minecraft:andesite","structure_height":1},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6},{"type":"near_lookalikes","lookalikes":[]},{"type":"decoy_structures","decoys":[{"dx":-12,"dz":-5,"structure":"pillars","structure_side":0,"structure_material":"minecraft:spruce_planks","structure_count":3},{"dx":-5,"dz":-25,"lookalike":"minecraft:yellow_concrete","structure":"pillars","structure_side":2,"structure_material":"minecraft:mossy_cobblestone","structure_count":2}]}],"blocks":41}
-			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
-			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
+			7ff9bc19f8b36695eab3defe84e2b6cc2c9e7ede61b5d644e1fcd037311d0e24
+			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"recess","structure_side":0,"structure_material":"minecraft:sandstone","structure_lintel":false},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6},{"type":"near_lookalikes","lookalikes":[]},{"type":"decoy_structures","decoys":[{"dx":9,"dz":-3,"lookalike":"minecraft:yellow_wool","structure":"wall","structure_side":2,"structure_material":"minecraft:cobblestone","structure_length":3,"structure_height":1},{"dx":2,"dz":-26,"structure":"wall","structure_side":0,"structure_material":"minecraft:spruce_planks","structure_length":2,"structure_height":1}]}],"blocks":63}
+			Rejected[reason=camera_off_platform]
 			Rejected[reason=target_not_partially_hidden]
 			Rejected[reason=camera_off_platform]
+			Placeable[plan=ViewpointPlan[x=17.09534948355574, y=1.0, z=26.00002267996918, yawDegrees=75.97103881835938, pitchDegrees=0.5008043646812439]]
 			""",
 		4, """
-			4adb8aec3563e89b72d2816e4f1cf45ca315a9edeef5eb7666924f6d3deddeed
-			{"preset":"level4","parts":[{"type":"constructed_setting","setting":"terraces","material":"minecraft:deepslate_bricks","terrace_side":0,"steps":3,"step_depth":1},{"type":"near_aim_blocks","material":"minecraft:sandstone","blocks":3},{"type":"scattered_items","material":"minecraft:mossy_stone_bricks","items":4}],"blocks":38}
-			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
-			Rejected[reason=target_hidden]
-			Placeable[plan=ViewpointPlan[x=17.000432405890244, y=1.0, z=31.54896375502363, yawDegrees=-142.2740478515625, pitchDegrees=9.12411880493164]]
+			152c066c36843d459ca87fbd0a69fb1b50291c5ee3ff15ceca3da9e1fc215ba9
+			{"preset":"level4","parts":[{"type":"constructed_setting","setting":"ruin","material":"minecraft:polished_andesite","segments":2,"rubble":2},{"type":"near_aim_blocks","material":"minecraft:mossy_cobblestone","blocks":1},{"type":"scattered_items","material":"minecraft:mossy_stone_bricks","items":3}],"blocks":33}
 			Rejected[reason=camera_off_platform]
+			Rejected[reason=target_unobstructed]
+			Rejected[reason=camera_off_platform]
+			Placeable[plan=ViewpointPlan[x=17.09534948355574, y=1.0, z=26.00002267996918, yawDegrees=75.97103881835938, pitchDegrees=0.5008043646812439]]
 			"""
 	);
 

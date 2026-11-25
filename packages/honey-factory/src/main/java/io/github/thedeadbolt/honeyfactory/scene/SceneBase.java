@@ -2,22 +2,42 @@ package io.github.thedeadbolt.honeyfactory.scene;
 
 import com.google.gson.JsonObject;
 import io.github.thedeadbolt.honeyfactory.contract.JsonFields;
+import io.github.thedeadbolt.honeyfactory.contract.JsonWrite;
+import java.util.List;
 import java.util.Set;
 
 /** What a recipe's scenes are built on. */
 public sealed interface SceneBase {
 	JsonObject toJson();
 
-	/** A flat floor of {@code floor} over the whole arena footprint; targets and viewpoints stand on it. */
-	record Platform(String floor) implements SceneBase {
+	/**
+	 * A flat floor over the whole arena footprint; targets and viewpoints stand on it. With
+	 * {@code floors} empty the floor is {@code floor}; otherwise each scene draws its floor
+	 * from {@code floors} (dataset bias 11), and {@code floor} is unused.
+	 */
+	record Platform(String floor, List<String> floors) implements SceneBase {
 		public static final String TYPE = "platform";
 		public static final Platform DEFAULT = new Platform("minecraft:light_gray_concrete");
+		/** The platform presets use: a floor drawn per scene from {@link BlockPalettes#FLOORS}. */
+		public static final Platform VARIED = new Platform("minecraft:light_gray_concrete", BlockPalettes.FLOORS);
+
+		public Platform {
+			floors = List.copyOf(floors);
+		}
+
+		public Platform(String floor) {
+			this(floor, List.of());
+		}
 
 		@Override
 		public JsonObject toJson() {
 			JsonObject json = new JsonObject();
 			json.addProperty("type", TYPE);
 			json.addProperty("floor", this.floor);
+			if (!this.floors.isEmpty()) {
+				json.add("floors", JsonWrite.strings(this.floors));
+			}
+
 			return json;
 		}
 	}
@@ -105,12 +125,19 @@ public sealed interface SceneBase {
 			throw fields.error("type", "unknown base '" + type + "'; expected " + Platform.TYPE + " or " + NaturalTerrain.TYPE);
 		}
 
-		fields.rejectUnknown(Set.of("type", "floor"));
+		fields.rejectUnknown(Set.of("type", "floor", "floors"));
 		String floor = fields.string("floor", Platform.DEFAULT.floor());
 		if (!BlockShapes.fullCube(floor)) {
 			throw fields.error("floor", "must be a full-cube block state, got " + floor);
 		}
 
-		return new Platform(floor);
+		List<String> floors = fields.has("floors") ? fields.strings("floors") : List.of();
+		for (String state : floors) {
+			if (!BlockShapes.fullCube(state)) {
+				throw fields.error("floors", "must list full-cube block states, got " + state);
+			}
+		}
+
+		return new Platform(floor, floors);
 	}
 }

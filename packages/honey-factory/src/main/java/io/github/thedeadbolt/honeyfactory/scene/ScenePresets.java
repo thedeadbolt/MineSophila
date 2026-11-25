@@ -10,8 +10,8 @@ import java.util.Set;
  * Named starting recipes, one per difficulty level, plus {@code level1b}: level 1 with a few
  * single blocks, some honey-coloured, so presence is not "anything on the floor" (dataset
  * bias 3). Level 1 alone is a stepping stone and says nothing about recognising honey.
- * Levels 1–4 stand on the default
- * platform with noon, clear lighting and differ in parts and sight rule. Level 5 copies a
+ * Levels 1–4 stand on a platform whose floor and time of day are drawn per scene
+ * ({@link #DAYLIGHT}) and differ in parts and sight rule. Level 5 copies a
  * natural source patch with its default settings, takes no parts, and draws each scene's
  * time from 1000–11000 ticks and its weather from clear and rain.
  *
@@ -29,6 +29,12 @@ import java.util.Set;
  * </table>
  */
 public final class ScenePresets {
+	/**
+	 * The platform levels' lighting: the time of day drawn per scene from mid-morning to
+	 * mid-afternoon, clear (dataset bias 11). Their floor is drawn per scene too
+	 * ({@link SceneBase.Platform#VARIED}).
+	 */
+	public static final Lighting DAYLIGHT = Lighting.of(new IntRange(3000, 9000), Weather.CLEAR);
 	/** Daylight from early morning to late afternoon, clear or raining. */
 	public static final Lighting LEVEL5_LIGHTING = Lighting.of(new IntRange(1000, 11000), Weather.CLEAR, Weather.RAIN);
 	private static final Map<String, SceneSpec> PRESETS = new LinkedHashMap<>();
@@ -50,7 +56,7 @@ public final class ScenePresets {
 	}
 
 	private static void add(String name, List<LayoutPart> parts, SightRule sight) {
-		PRESETS.put(name, new SceneSpec(name, SceneBase.Platform.DEFAULT, parts, sight, Lighting.DEFAULT));
+		PRESETS.put(name, new SceneSpec(name, SceneBase.Platform.VARIED, parts, sight, DAYLIGHT));
 	}
 
 	public static Set<String> names() {

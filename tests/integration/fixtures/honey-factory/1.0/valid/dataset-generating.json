@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "dataset_id": "honey-l1-fixture-bd97f92da5cd",
+  "dataset_id": "honey-l1-fixture-228359868ac0",
   "content_version": "1",
   "lifecycle": "generating",
   "created_at_utc": "2026-10-23T09:00:00Z",
   "completed_at_utc": null,
-  "resolved_config_sha256": "bd97f92da5cd43b24218556f47825c571eb4372f15ac475ee2487723d838ff75",
+  "resolved_config_sha256": "228359868ac08664afeeee3fad7098009e11bd586f2a133a2d13280327d20068",
   "difficulty": 1,
   "target": {
     "block_id": "minecraft:honey_block",
@@ -31,12 +31,25 @@
       "preset": "level1",
       "base": {
         "type": "platform",
-        "floor": "minecraft:light_gray_concrete"
+        "floor": "minecraft:light_gray_concrete",
+        "floors": [
+          "minecraft:light_gray_concrete",
+          "minecraft:gray_concrete",
+          "minecraft:white_concrete",
+          "minecraft:smooth_stone",
+          "minecraft:stone",
+          "minecraft:polished_andesite",
+          "minecraft:grass_block",
+          "minecraft:dirt"
+        ]
       },
       "parts": [],
       "sight": "any",
       "lighting": {
-        "time_of_day_ticks": 6000,
+        "time_of_day_ticks": [
+          3000,
+          9000
+        ],
         "weathers": [
           "clear"
         ]
@@ -53,7 +66,7 @@
       "ids": "ids-v1",
       "scene_slots": "scene-slots-v1",
       "layout": "layout-v1",
-      "scene_generator": "scene-recipe-v1"
+      "scene_generator": "scene-recipe-v2"
     }
   },
   "capture": {

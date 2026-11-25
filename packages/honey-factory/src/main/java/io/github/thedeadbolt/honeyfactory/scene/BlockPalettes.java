@@ -38,6 +38,21 @@ public final class BlockPalettes {
 		"minecraft:deepslate_bricks"
 	);
 
+	/**
+	 * Platform floors, drawn per scene (dataset bias 11): neutral greys, whites, stone, earth
+	 * and grass. None is honey-coloured.
+	 */
+	public static final List<String> FLOORS = List.of(
+		"minecraft:light_gray_concrete",
+		"minecraft:gray_concrete",
+		"minecraft:white_concrete",
+		"minecraft:smooth_stone",
+		"minecraft:stone",
+		"minecraft:polished_andesite",
+		"minecraft:grass_block",
+		"minecraft:dirt"
+	);
+
 	/** Other concrete colours. */
 	public static final List<String> CONCRETE = List.of(
 		"minecraft:white_concrete",
