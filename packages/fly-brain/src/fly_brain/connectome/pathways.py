@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.adapters.honey_factory import touch_context_indexes
 from fly_brain.connectome.components import BiologicalStatus, ComponentRole, ComponentSpec
 from fly_brain.connectome.male_cns import MaleCNSLoader
 from fly_brain.connectome.selectors import AnnotationEquals
@@ -153,9 +154,6 @@ def pathway_component_specs(selection: PathwaySelection) -> tuple[ComponentSpec,
     return tuple(specs)
 
 
-TOUCH_LEFT, TOUCH_FRONT, TOUCH_RIGHT = 14, 15, 16  # columns of the 17-wide motion context
-
-
 def touch_port_values(
     context: NDArray[np.float32], *, sides: NDArray[np.str_], scale: float
 ) -> NDArray[np.float32]:
@@ -165,13 +163,12 @@ def touch_port_values(
     both sides.
     """
     values = np.asarray(context, dtype=np.float32)
-    if values.ndim != 3 or values.shape[2] <= TOUCH_RIGHT:
-        raise ValueError(
-            "this cache's motion context has no touch; rebuild it with prepare-port-clips"
-        )
+    if values.ndim != 3:
+        raise ValueError("touch port values need a (B, T, C) motion context")
+    touch_left, touch_front, touch_right = (int(i) for i in touch_context_indexes(values.shape[2]))
     left = np.asarray(sides) == "L"
-    front = values[..., TOUCH_FRONT : TOUCH_FRONT + 1]
+    front = values[..., touch_front : touch_front + 1]
     side = np.where(
-        left, values[..., TOUCH_LEFT : TOUCH_LEFT + 1], values[..., TOUCH_RIGHT : TOUCH_RIGHT + 1]
+        left, values[..., touch_left : touch_left + 1], values[..., touch_right : touch_right + 1]
     )
     return (scale * np.maximum(side, front)).astype(np.float32)
