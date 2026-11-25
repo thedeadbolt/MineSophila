@@ -7,7 +7,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Named starting recipes, one per difficulty level. Levels 1–4 stand on the default
+ * Named starting recipes, one per difficulty level, plus {@code level1b}: level 1 with a few
+ * single blocks, some honey-coloured, so presence is not "anything on the floor" (dataset
+ * bias 3). Level 1 alone is a stepping stone and says nothing about recognising honey.
+ * Levels 1–4 stand on the default
  * platform with noon, clear lighting and differ in parts and sight rule. Level 5 copies a
  * natural source patch with its default settings, takes no parts, and draws each scene's
  * time from 1000–11000 ticks and its weather from clear and rain.
@@ -15,6 +18,8 @@ import java.util.Set;
  * <table>
  *   <tr><th>Preset</th><th>Parts</th><th>Sight rule</th></tr>
  *   <tr><td>{@code level1}</td><td>none</td><td>{@code any}</td></tr>
+ *   <tr><td>{@code level1b}</td><td>{@code scattered_blocks} (2–5, at least 3 cells from the
+ *       honey)</td><td>{@code any}</td></tr>
  *   <tr><td>{@code level2}</td><td>{@code clutter}, {@code near_lookalikes}</td><td>{@code all_clear}</td></tr>
  *   <tr><td>{@code level3}</td><td>{@code hiding_structure}, {@code background_structures},
  *       {@code scattered_blocks}, {@code near_lookalikes}, {@code decoy_structures}</td><td>{@code partly_hidden}</td></tr>
@@ -30,6 +35,7 @@ public final class ScenePresets {
 
 	static {
 		add("level1", List.of(), SightRule.ANY);
+		add("level1b", List.of(new ScatteredBlocksPart(new IntRange(2, 5), 3)), SightRule.ANY);
 		// near_lookalikes: look-alikes beside the honey in half the scenes (dataset bias 4). It
 		// comes last, so the earlier parts keep their draws (each part's stream is keyed by index).
 		// decoy_structures: hiding structures round other cells too (dataset bias 5).
