@@ -2779,8 +2779,12 @@ def _trace_live(args: argparse.Namespace) -> int:
     each recorded episode: the run's brain replayed on the recorded port values, the episode's
     trace rows as ``live_*`` columns, and its video's path."""
     out_dir = cast(Path, args.out_dir)
-    report = json.loads((out_dir / "summary.json").read_text())
-    run_dir = Path(report["run_dir"])
+    names = args.episodes or sorted(path.stem for path in (out_dir / "inputs").glob("*.npz"))
+    if not names:
+        raise ValueError(f"{out_dir} has no recorded inputs (run-live --inputs)")
+    # The run's model, from the first episode's inputs: a run still going has no summary yet.
+    first = np.load(out_dir / "inputs" / f"{names[0]}.npz")
+    run_dir = Path(json.loads(str(first["header"]))["episode"]["run_dir"])
     model_config, transitions, _ = _load_connectome_clip_config(run_dir / "config.json")
     layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
     graph, _, components, _, compiler = _build_connectome(
@@ -2796,7 +2800,6 @@ def _trace_live(args: argparse.Namespace) -> int:
         f"s{episode['seed']}-scene{episode['scene_index']}": episode
         for episode in map(json.loads, (out_dir / "episodes.jsonl").read_text().splitlines())
     }
-    names = args.episodes or sorted(path.stem for path in (out_dir / "inputs").glob("*.npz"))
     for name in names:
         recorded = np.load(out_dir / "inputs" / f"{name}.npz")
         episode = rows[name]
