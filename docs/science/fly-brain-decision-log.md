@@ -364,3 +364,62 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   frame with a status strip for forward, turn, bumps and touch), to diagnose wall pushing.
 - **Requested by the user.** The turned-start lanes for all arms are queued
   (`turned90.sh`), followed by DAgger on P1v, which collects with turned starts too.
+
+## 2026-11-25: Hard reset: the connectome must do the vision; hybrid-teacher data; honest controls (proposed)
+
+- **Decision (reset):**
+  - All live runs, the Slice 10 action and pathfinding model runs, and the reactive-teacher data
+    and caches are archived in `/mnt/fastvault/minesophila/archive/2026-11-25-reset/` (2.6 GB),
+    leaving `runs/` empty.
+  - The flat localisation reports and checkpoints stay.
+  - Training restarts level by level (1, then 2, then 3). Each stage is filmed and reviewed in
+    the viewer before the next.
+- **Decision (input): no shortcut eye.**
+  - The connectome receives raw receptor responses from fly-vision (R1–6, R7 and R8 per
+    ommatidium), `input_transform: "receptor"`.
+  - The frozen spatial-coverage frontend is dropped as an input. It is a supervised
+    honey-segmentation network trained on the honey masks, and fed the connectome a
+    per-ommatidium honey heatmap (status `SHORTCUT`). With it, the connectome only had to turn
+    a heatmap into steering, and the recognition was done before the fly brain.
+  - Every Slice 8–10 action result used that shortcut, including fb-threshold's 9/10 level-1
+    lock-on (91% turn-toward). Those results do not carry over and are not the baseline.
+- **Decision (models):**
+  - **Under test:** the fb-threshold connectome (threshold neurons in the fan-shaped-body goal
+    circuit and steering outputs, z-scored action head on descending release), with
+    receptor input.
+  - **Ceiling:** a conventional CNN + GRU trained end to end from the raw image to the teacher's
+    commands on the same clips. It answers how well ordinary computer vision does the task.
+  - **Control:** a GRU on the same raw receptor input as the connectome. It separates "the
+    information is not in the receptors" from "the connectome cannot extract it".
+  - **Dropped as controls:** the GRUs of Slice 9 got no picture. "Vision-only" got the
+    frontend's four outputs (presence and direction: the answer); "context" added the previous
+    tick's command, which offline lets a model repeat the teacher (copycat).
+- **Decision (inputs besides vision):**
+  - Allowed: body senses (speeds, yaw and pitch rate, head pitch, on ground, bumped, touch).
+  - Left out: the previous tick's command, for the copycat reason.
+  - No model ever receives the honey's position. Truth is used only for the teacher's labels
+    and scoring.
+- **Decision (data):**
+  - New datasets per level, labelled by the **hybrid teacher** (reactive steering with A* over
+    the seen map when stuck; `clips.teacher.kind: "hybrid"`).
+  - Honey on the floor or on a 1–2 block column (`target.height_blocks: [0, 2]`), its top 1–3
+    blocks up and always reachable.
+  - The live evaluation keeps 90° turned starts.
+- **Evidence:**
+  - Teacher bench, level-3 evaluation scenes, seeds 778 and 779: hybrid 20/20 with the honey on
+    the floor and 20/20 raised; A* 20/20 and 20/20. From hidden starts 46–50 of 60, with the
+    misses never seeing the honey within 200 ticks.
+  - Live in the game, the reactive teacher reached 20/20 with turned starts and raised honey.
+  - Slice 7 receptor-input connectome, level-1 stills: presence 47%, bearing error 66°, at chance.
+    That setup is older than graded signed dynamics, normalised readouts, per-type thresholds
+    and clip memory.
+- **Consequences:**
+  - The level-1 result may start near chance. If the receptor-input connectome cannot find the
+    honey while the receptor GRU can, the next decision is about the optic-lobe model, not
+    steering.
+  - New work is needed before training:
+    - receptor port caches (the current caches hold frontend outputs);
+    - a CNN + GRU action model (the existing image CNN is stills-only);
+    - a receptor-GRU action config.
+  - The hybrid teacher's search can still miss honey that stays hidden for 200 ticks; search
+    clips carry that label noise.
