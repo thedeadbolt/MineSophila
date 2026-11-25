@@ -304,3 +304,20 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   LAL300m, AOTU019, PFL3 itself and several ascending types.
 - **Touch:** AN06B012 is the only ascending type giving at least 2% of MDN's input
   (2 neurons). AN06B075 (1.8%) and AN08B026 (1.7%) fall just below the cut.
+
+## 2026-11-25: Reactive teacher fixed with body-wide corridors; level-3 data regenerated
+
+- **Evidence:** in the first reactive level-3 data (232 clips), 13/30 detours reached the
+  honey. The failed ones split into two groups:
+  - timed out while grinding along walls, bumping on 46% of ticks;
+  - searched for all 200 ticks and wandered off.
+- **Bench:** the rebuilt evaluation scenes showed 16.9% bump ticks.
+- **Fix:** steer by body-wide corridors, the centre line plus two lines just inside the body's
+  half-width, in tracking and in search.
+  - Bench after the fix: 19/20 reached (A* 18/20) and 0.6% bump ticks.
+  - From hidden starts: 37/60 (A* 42/60).
+- **Rejected on the bench:** structure following (4/20 from hidden starts) and a sweeping
+  search (7/20).
+- **Regenerated data (400 clips):** detour 39/60, search 36/44, occlusion 56/67,
+  approach 149/153.
+- **Limit:** U-shaped structures. See ADR 0034, "Results so far and known limits".

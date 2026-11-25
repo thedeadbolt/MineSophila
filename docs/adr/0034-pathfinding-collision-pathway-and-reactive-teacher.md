@@ -122,3 +122,29 @@ separate evaluation arm, not part of the model.
 - **The reactive teacher can fail** in mazes that a map-based planner solves. Levels 1–3
   have open arenas with single obstacles, so the evaluation measures whether the reactive
   behaviour is enough there.
+
+## Results so far and known limits (2026-11-25)
+
+**The reactive teacher on the rebuilt level-3 evaluation scenes** (`EvaluationScenesBenchTest`;
+seeds 778 and 779, scenes 0–9; honey seen only along a clear line of sight):
+
+| Teacher | Reached from the viewpoint | Reached from hidden starts | Ticks bumping a wall |
+|---|---|---|---|
+| Reactive, centre-line rays | 20/20 | n/a | 16.9% |
+| Reactive, body-wide corridors | 19/20 | 37/60 | 0.6–0.9% |
+| A* (realizable) | 18/20 | 42/60 | 0.4–0.9% |
+
+**Generated level-3 data** (`reactive-level3-v1.json`, 400 clips): approach 149/153,
+occlusion 56/67, search 36/44 and detour 39/60 reached. The A* teacher on level 4 reached
+59/69 detours.
+
+**Known limits of the reactive teacher:**
+- **Inside a U-shaped structure** it cannot find its way out, because it keeps no record of
+  where it first hit the obstacle (bug-style following without a hit point). This is most of
+  the remaining detour gap.
+- **Its committed side can reset** when the goal's direction hovers at the free-distance
+  threshold near a convex corner.
+- **The rays and corridors sample only the starting feet height**, which is fine on the flat
+  level 1–3 arenas.
+- **Two other search designs did worse** on the bench: structure following reached 4/20 from
+  hidden starts, and a sweeping search 7/20. The open-space wander stays.
