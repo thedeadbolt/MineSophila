@@ -357,9 +357,10 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument("--student", action="store_true", help="launch a student server")
     live.add_argument(
         "--control-policy",
-        choices=("brain", "mean-command"),
+        choices=("brain", "mean-command", "teacher"),
         default="brain",
-        help="mean-command: a blind control that sends the teacher's mean command every tick",
+        help="mean-command: a blind control that sends the teacher's mean command every tick;"
+        " teacher: the live teacher (--teacher-kind) drives, to watch it",
     )
     live.add_argument(
         "--port-cache", type=Path, help="training clips, for --control-policy mean-command"
@@ -3226,6 +3227,9 @@ def _run_live(args: argparse.Namespace) -> int:
         labelled = targets.actions[targets.mask][:, list(head.columns)]
         agent = ConstantAgent(labelled.mean(axis=0).astype(np.float32))
         print(f"control policy: mean teacher command {agent.actions.tolist()}", flush=True)
+    if args.control_policy == "teacher":
+        # The teacher drives; the brain is not run.
+        agent = ConstantAgent(np.zeros(len(head.columns), dtype=np.float32))
     args.out_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = args.out_dir / "episodes.jsonl"
     recorder: DaggerRecorder | None = None
@@ -3279,7 +3283,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 # Keep what is recorded so far, beside the final file, in case the run fails.
                 partial = cast(Path, args.record_dagger)
                 recorder.save(partial.with_name(partial.name + ".partial.npz"))
-            inputs = EpisodeInputs() if args.inputs else None
+            inputs = EpisodeInputs() if args.inputs and args.control_policy == "brain" else None
             video = (
                 EpisodeVideo(
                     args.out_dir / "videos" / f"s{args.seed}-scene{scene_index}.mp4",
@@ -3307,6 +3311,7 @@ def _run_live(args: argparse.Namespace) -> int:
                 video=video,
                 target=_target_height(args.target_height),
                 inputs=inputs,
+                follow_teacher=args.control_policy == "teacher",
             )
             if video is not None:
                 video.close()

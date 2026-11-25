@@ -422,3 +422,19 @@ def test_trace_live_takes_its_caches_from_the_recorded_inputs_unless_given() -> 
     assert _trace_live_sources(given, header)[1] == Path("/x.npz")
     with pytest.raises(ValueError, match="layout"):
         _trace_live_sources(bare, {"episode": {"run_dir": "/r"}})
+
+
+def test_the_teacher_can_drive_an_episode_with_its_own_labelled_commands() -> None:
+    connection = LabellingConnection(10.0)
+
+    result = episode(connection, FakeAgent(0.0), max_steps=3, follow_teacher=True)
+
+    # Each tick executes the label that came with the frame (the brain would stand still).
+    assert [c.turn_rate for c in connection.commands if c is not None] == [0.0, 1.0, 2.0]
+    assert all(c is not None and c.forward == 1.0 for c in connection.commands)
+    assert result.trace[1]["turn_rate"] == 1.0
+
+
+def test_following_the_teacher_needs_its_labels() -> None:
+    with pytest.raises(ValueError, match="teacher"):
+        episode(FakeConnection(10.0), FakeAgent(0.0), max_steps=2, follow_teacher=True)

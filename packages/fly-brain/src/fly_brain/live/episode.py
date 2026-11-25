@@ -235,6 +235,21 @@ class VideoSink(Protocol):
     def add(self, rgb: NDArray[np.uint8], status: Mapping[str, Any]) -> None: ...
 
 
+def _teacher_command(observation: Observation) -> Command:
+    """The live teacher's labelled command for this frame, as a command to execute."""
+    label = observation.teacher_label
+    if not isinstance(label, dict) or not isinstance(label.get("command"), dict):
+        raise ValueError("following the teacher needs teacher labels (a privileged connection)")
+    values = cast(dict[str, Any], label["command"])
+    return Command(
+        forward=float(values.get("forward", 0.0)),
+        strafe=float(values.get("strafe", 0.0)),
+        turn_rate=float(values.get("turn_rate", 0.0)),
+        pitch_rate=float(values.get("pitch_rate", 0.0)),
+        jump=bool(values.get("jump", False)),
+    )
+
+
 def _rgb(observation: Observation) -> NDArray[np.uint8]:
     return np.frombuffer(observation.rgb, dtype=np.uint8).reshape(
         observation.height, observation.width, 3
@@ -261,6 +276,7 @@ def run_episode(
     video: VideoSink | None = None,
     target: Mapping[str, Any] | None = None,
     inputs: EpisodeInputs | None = None,
+    follow_teacher: bool = False,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -279,6 +295,8 @@ def run_episode(
     A ``video`` gets each frame the brain drives on, with that tick's trace row. ``target``
     goes to the reset as is (``{"height_blocks": [1, 3]}`` raises the honey 1 to 3 blocks).
     ``inputs`` keeps each tick's port values and the agent's outputs, for ``trace-live``.
+    With ``follow_teacher`` (a privileged connection), each tick executes the live teacher's
+    labelled command instead of the agent's, to watch the teacher itself drive.
     """
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
@@ -343,6 +361,8 @@ def run_episode(
         command = mapper.command(
             actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
         )
+        if follow_teacher:
+            command = _teacher_command(observation)
         stepped = time.perf_counter()
         trace.append(
             {
