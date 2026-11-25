@@ -9,7 +9,7 @@ teacher units), ``presence_prob`` and, with a clearance readout, ``clearance``.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -54,3 +54,19 @@ class EpisodeInputs:
         header = {"format": INPUTS_FORMAT, "episode": dict(episode)}
         np.savez_compressed(path, header=np.array(json.dumps(header)), **arrays)  # pyright: ignore[reportArgumentType]
         return path
+
+
+def trace_columns(rows: Sequence[Mapping[str, Any]]) -> dict[str, NDArray[Any]]:
+    """An episode's trace rows (``episodes.jsonl``) as per-step arrays: every numeric field as
+    ``live_<name>`` (NaN where missing), and ``visible`` from the honey's visible pixels."""
+    names = sorted({name for row in rows for name in row if name != "step"})
+    columns: dict[str, NDArray[Any]] = {}
+    for name in names:
+        values = [row.get(name) for row in rows]
+        if all(value is None or isinstance(value, int | float) for value in values):
+            columns[f"live_{name}"] = np.asarray(
+                [np.nan if value is None else float(value) for value in values], dtype=np.float32
+            )
+    if "live_visible_pixels" in columns:
+        columns["visible"] = np.nan_to_num(columns["live_visible_pixels"]) > 0
+    return columns

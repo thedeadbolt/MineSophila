@@ -392,3 +392,19 @@ def test_an_episode_keeps_the_brains_inputs_and_outputs_for_a_later_trace(tmp_pa
     assert saved["presence_prob"][0] == pytest.approx(0.9)
     assert json.loads(str(saved["header"]))["episode"] == {"seed": 7, "scene_index": 1}
     assert EpisodeInputs().save(tmp_path / "none.npz", {}) is None
+
+
+def test_trace_rows_become_per_step_columns_for_a_live_trace() -> None:
+    from fly_brain.live.inputs import trace_columns
+
+    rows: list[dict[str, Any]] = [
+        {"step": 0.0, "x": 1.0, "pitch": 40.0, "bumped": None, "visible_pixels": 0.0},
+        {"step": 1.0, "x": 2.0, "pitch": 30.0, "bumped": 1.0, "visible_pixels": 12.0},
+    ]
+    columns = trace_columns(rows)
+
+    assert columns["live_x"].tolist() == [1.0, 2.0]
+    assert columns["live_pitch"].tolist() == [40.0, 30.0]
+    assert np.isnan(columns["live_bumped"][0])
+    assert columns["visible"].tolist() == [False, True]
+    assert "live_step" not in columns

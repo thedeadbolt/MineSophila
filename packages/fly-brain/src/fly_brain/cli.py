@@ -20,7 +20,7 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.typing import NDArray
 
-from fly_brain.adapters.honey_factory import TOUCH_CONTEXT_NAMES
+from fly_brain.adapters.honey_factory import TEACHER_ACTION_SCHEMA, TOUCH_CONTEXT_NAMES
 from fly_brain.connectome import (
     CENTRAL_COMPLEX_COMPONENTS,
     FAN_SHAPED_BODY_COMPONENTS,
@@ -135,7 +135,7 @@ from fly_brain.experiments.runs import finish_run, list_runs, start_run
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.live.agent import ConstantAgent
 from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches
-from fly_brain.live.inputs import EpisodeInputs
+from fly_brain.live.inputs import EpisodeInputs, trace_columns
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.live.student import answer_student
@@ -460,6 +460,16 @@ def _parser() -> argparse.ArgumentParser:
     trace.add_argument("--checkpoint", required=True, type=Path)
     trace.add_argument("--clip-id", required=True)
     trace.add_argument("--out", required=True, type=Path)
+    trace_live = commands.add_parser(
+        "trace-live",
+        help="replay a live run's recorded inputs into per-episode brain traces for the viewer",
+    )
+    trace_live.add_argument("out_dir", type=Path, help="a run-live --out-dir with inputs/")
+    trace_live.add_argument("--layout-cache", required=True, type=Path)
+    trace_live.add_argument("--connectome-root", required=True, type=Path)
+    trace_live.add_argument(
+        "--episodes", nargs="*", default=None, help="input names such as s778-scene3; default all"
+    )
     goal = commands.add_parser(
         "fit-goal-memory",
         help="fit the fan-shaped-body goal memory in stages (ADR 0030)",
@@ -2764,6 +2774,93 @@ def _trace_clip(args: argparse.Namespace) -> int:
     return 0
 
 
+def _trace_live(args: argparse.Namespace) -> int:
+    """Write OUT_DIR/traces/<episode>.trace.npz (fly-brain-clip-trace-v1, ``source`` "live") for
+    each recorded episode: the run's brain replayed on the recorded port values, the episode's
+    trace rows as ``live_*`` columns, and its video's path."""
+    out_dir = cast(Path, args.out_dir)
+    report = json.loads((out_dir / "summary.json").read_text())
+    run_dir = Path(report["run_dir"])
+    model_config, transitions, _ = _load_connectome_clip_config(run_dir / "config.json")
+    layout = _cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    graph, _, components, _, compiler = _build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
+    checkpoint = run_dir / "checkpoint.npz"
+    values, _ = load_checkpoint(checkpoint)
+    parameters = BrainParameters(**cast(Any, values))
+    rows = {
+        f"s{episode['seed']}-scene{episode['scene_index']}": episode
+        for episode in map(json.loads, (out_dir / "episodes.jsonl").read_text().splitlines())
+    }
+    names = args.episodes or sorted(path.stem for path in (out_dir / "inputs").glob("*.npz"))
+    for name in names:
+        recorded = np.load(out_dir / "inputs" / f"{name}.npz")
+        episode = rows[name]
+        port_values = recorded["port_values"][None].astype(np.float32)
+        mask = np.ones(port_values.shape[:2], dtype=np.bool_)
+        arrays, component_names = _brain_trace(
+            model,
+            model_config,
+            graph,
+            components,
+            parameters,
+            port_values,
+            mask,
+            args.connectome_root,
+        )
+        live_presence = recorded["presence_prob"]
+        replay_error = float(np.max(np.abs(arrays["presence_prob"] - live_presence)))
+        steps = port_values.shape[1]
+        columns = trace_columns(episode["trace"][:steps])
+        extra: dict[str, NDArray[Any]] = {
+            "live_actions": recorded["actions"],
+            "live_presence_prob": live_presence,
+        }
+        if "clearance" in recorded.files:
+            extra["live_clearance"] = recorded["clearance"]
+        if "live_yaw" in columns:
+            columns["yaw"] = columns["live_yaw"]
+        video = out_dir / "videos" / f"{name}.mp4"
+        header = {
+            "format": "fly-brain-clip-trace-v1",
+            "source": "live",
+            "git_revision": _git_revision(),
+            "checkpoint": str(checkpoint),
+            "checkpoint_sha256": _file_sha256(checkpoint),
+            "config": str(run_dir / "config.json"),
+            "model": {
+                "transitions_per_frame": transitions,
+                "readout_signal": model_config.readout_signal,
+            },
+            "dataset_id": f"live:{out_dir.name}",
+            "clip_id": name,
+            "episode": {key: value for key, value in episode.items() if key != "trace"},
+            "video": f"videos/{name}.mp4" if video.is_file() else None,
+            "replay_max_presence_error": replay_error,
+            "action_columns": [
+                TEACHER_ACTION_SCHEMA.names[column] for column in model_config.action_columns
+            ],
+            "components": component_names,
+            "readout_columns": ["presence_logit", "forward", "right", "up"],
+        }
+        out = out_dir / "traces" / f"{name}.trace.npz"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            out,
+            header=np.array(json.dumps(header)),
+            frames=np.arange(steps, dtype=np.int64),
+            **arrays,  # pyright: ignore[reportArgumentType]
+            **columns,  # pyright: ignore[reportArgumentType]
+            **extra,  # pyright: ignore[reportArgumentType]
+        )
+        print(json.dumps({"out": str(out), "steps": steps, "replay_error": replay_error}))
+    return 0
+
+
 def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
     parser.add_argument("--layout-cache", required=True, type=Path)
@@ -4399,6 +4496,8 @@ def main(argv: list[str] | None = None) -> int:
             return _fit_compass_integrator(args)
         if args.command == "trace-clip":
             return _trace_clip(args)
+        if args.command == "trace-live":
+            return _trace_live(args)
         if args.command == "knockout-actions":
             return _knockout_actions(args)
         if args.command == "replay-clip":
