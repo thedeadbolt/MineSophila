@@ -53,7 +53,16 @@ public record HidingStructurePart(List<String> kinds) implements LayoutPart {
 		drawn.addProperty("structure", kind);
 		drawn.addProperty("structure_side", side);
 		drawn.addProperty("structure_material", material);
-		int[] aim = context.aim();
+		around(layout, random, context.aim(), kind, side, material, drawn);
+	}
+
+	/**
+	 * Builds a {@code kind} structure of {@code material} on side {@code side} of {@code centre}
+	 * (x, y, z): the hiding structure round the aim cell, or a decoy round another cell
+	 * ({@link DecoyStructuresPart}).
+	 */
+	static void around(LayoutBuilder layout, SeededRandom random, int[] centre, String kind, int side, String material, JsonObject drawn) {
+		int[] aim = centre;
 		int[] out = SIDES[side];
 		int[] along = SIDES[(side + 1) % 4];
 		int x = aim[0];

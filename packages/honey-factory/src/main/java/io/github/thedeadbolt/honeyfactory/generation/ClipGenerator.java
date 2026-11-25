@@ -469,6 +469,8 @@ public final class ClipGenerator implements Generator {
 
 		private CompletableFuture<Void> attempt(int index, int attempt) {
 			if (attempt >= ClipGenerator.this.clips.attemptsPerClip()) {
+				// Counted in the manifest, so a dataset's delivered clips can be checked (dataset bias 9).
+				ClipGenerator.this.tally.redrawClip("skipped", type(index).jsonName());
 				HoneyFactory.LOGGER.warn("Clip {} of {} skipped after {} attempts", index, this.descriptor.sceneId(), attempt);
 				return CompletableFuture.completedFuture(null);
 			}
@@ -482,6 +484,7 @@ public final class ClipGenerator implements Generator {
 			ClipType type = type(index);
 			ClipStarts.Start start = start(index, attempt, type, seeds);
 			if (start == null) {
+				ClipGenerator.this.tally.redrawClip("no_start", type.jsonName());
 				HoneyFactory.LOGGER.info("Clip {} of {} has no placeable start in attempt {}", index, this.descriptor.sceneId(), attempt);
 				return attempt(index, attempt + 1);
 			}

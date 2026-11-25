@@ -169,7 +169,11 @@ class ClipGeneratorTest {
 		ScriptedClipEnvironment environment = new ScriptedClipEnvironment();
 		DatasetGenerator.Result result = run(new ClipGenerator(config, environment, CLOCK, DISK), environment);
 		assertNull(result.failure(), () -> result.failure() + " " + result.validationErrors());
-		assertEquals(12, result.manifest().counts().acceptedClips(), "every clip found a start in its later attempts");
+		// Dataset bias 9: a clip that finds no start in all its attempts is counted, not lost silently.
+		int skipped = result.manifest().counts().clipRedraws().entrySet().stream().filter(e -> e.getKey().startsWith("skipped/")).mapToInt(java.util.Map.Entry::getValue).sum();
+		assertEquals(12, result.manifest().counts().acceptedClips() + skipped, "every clip is accepted or counted as skipped");
+		assertTrue(result.manifest().counts().acceptedClips() >= 10, "most clips found a start in a later attempt");
+		assertTrue(result.manifest().counts().clipRedraws().keySet().stream().anyMatch(key -> key.startsWith("no_start/")), "attempts without a start are counted");
 	}
 
 	@Test

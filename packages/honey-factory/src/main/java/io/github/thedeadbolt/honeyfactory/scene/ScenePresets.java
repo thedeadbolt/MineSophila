@@ -17,7 +17,7 @@ import java.util.Set;
  *   <tr><td>{@code level1}</td><td>none</td><td>{@code any}</td></tr>
  *   <tr><td>{@code level2}</td><td>{@code clutter}, {@code near_lookalikes}</td><td>{@code all_clear}</td></tr>
  *   <tr><td>{@code level3}</td><td>{@code hiding_structure}, {@code background_structures},
- *       {@code scattered_blocks}, {@code near_lookalikes}</td><td>{@code partly_hidden}</td></tr>
+ *       {@code scattered_blocks}, {@code near_lookalikes}, {@code decoy_structures}</td><td>{@code partly_hidden}</td></tr>
  *   <tr><td>{@code level4}</td><td>{@code constructed_setting}, {@code near_aim_blocks},
  *       {@code scattered_items}</td><td>{@code clear_and_obstructed}</td></tr>
  *   <tr><td>{@code level5}</td><td>none, on a {@code natural_patch} base</td><td>{@code some_clear}</td></tr>
@@ -32,8 +32,10 @@ public final class ScenePresets {
 		add("level1", List.of(), SightRule.ANY);
 		// near_lookalikes: look-alikes beside the honey in half the scenes (dataset bias 4). It
 		// comes last, so the earlier parts keep their draws (each part's stream is keyed by index).
+		// decoy_structures: hiding structures round other cells too (dataset bias 5).
 		add("level2", List.of(ClutterPart.DEFAULT, NearLookalikesPart.DEFAULT), SightRule.ALL_CLEAR);
-		add("level3", List.of(HidingStructurePart.DEFAULT, BackgroundStructuresPart.DEFAULT, ScatteredBlocksPart.DEFAULT, NearLookalikesPart.DEFAULT), SightRule.PARTLY_HIDDEN);
+		add("level3", List.of(HidingStructurePart.DEFAULT, BackgroundStructuresPart.DEFAULT, ScatteredBlocksPart.DEFAULT, NearLookalikesPart.DEFAULT,
+			DecoyStructuresPart.DEFAULT), SightRule.PARTLY_HIDDEN);
 		add("level4", List.of(ConstructedSettingPart.DEFAULT, NearAimBlocksPart.DEFAULT, ScatteredItemsPart.DEFAULT), SightRule.CLEAR_AND_OBSTRUCTED);
 		PRESETS.put("level5", new SceneSpec("level5", SceneBase.NaturalTerrain.DEFAULT, List.of(), SightRule.SOME_CLEAR, LEVEL5_LIGHTING));
 	}

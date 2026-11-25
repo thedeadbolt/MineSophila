@@ -335,8 +335,8 @@ class RecipeGeneratorTest {
 			Rejected[reason=camera_off_platform]
 			""",
 		3, """
-			4c4686c2b5c2dd047f51a2b2ded14e7ef3bb04ae4d2a7cc3de87b5405da13179
-			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"corner","structure_side":3,"structure_material":"minecraft:andesite","structure_height":1},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6},{"type":"near_lookalikes","lookalikes":[]}],"blocks":29}
+			04c7a286715517294d9acd6e0f53698b0a8a4af9e8edfc881daf5f7336fa8551
+			{"preset":"level3","parts":[{"type":"hiding_structure","structure":"corner","structure_side":3,"structure_material":"minecraft:andesite","structure_height":1},{"type":"background_structures","structures":6},{"type":"scattered_blocks","blocks":6},{"type":"near_lookalikes","lookalikes":[]},{"type":"decoy_structures","decoys":[{"dx":-12,"dz":-5,"structure":"pillars","structure_side":0,"structure_material":"minecraft:spruce_planks","structure_count":3},{"dx":-5,"dz":-25,"lookalike":"minecraft:yellow_concrete","structure":"pillars","structure_side":2,"structure_material":"minecraft:mossy_cobblestone","structure_count":2}]}],"blocks":41}
 			Placeable[plan=ViewpointPlan[x=17.859858300595068, y=1.0, z=23.200827244823717, yawDegrees=-20.89807891845703, pitchDegrees=5.538839340209961]]
 			Placeable[plan=ViewpointPlan[x=22.489703751103704, y=1.0, z=26.047805470419448, yawDegrees=51.82304763793945, pitchDegrees=6.041507720947266]]
 			Rejected[reason=target_not_partially_hidden]
