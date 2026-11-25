@@ -11,6 +11,7 @@ public final class Teachers {
 		return switch (settings.kind()) {
 			case REALIZABLE -> new RealizableTeacher(settings.reacquireTicks());
 			case REACTIVE -> new ReactiveTeacher(settings.reacquireTicks());
+			case HYBRID -> new HybridTeacher(settings.reacquireTicks());
 		};
 	}
 }

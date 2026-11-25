@@ -296,6 +296,17 @@ class ReactiveTeacherTest {
 	}
 
 	@Test
+	void aDatasetCanChooseTheHybridTeacher() {
+		com.google.gson.JsonObject json = io.github.thedeadbolt.honeyfactory.contract.ClipSettings.defaults().toJson();
+		json.getAsJsonObject("teacher").addProperty("kind", "hybrid");
+		io.github.thedeadbolt.honeyfactory.contract.ClipSettings settings = io.github.thedeadbolt.honeyfactory.contract.ClipSettings.fromJson(
+			io.github.thedeadbolt.honeyfactory.contract.JsonFields.of(json));
+		assertEquals(io.github.thedeadbolt.honeyfactory.contract.ClipSettings.TeacherKind.HYBRID, settings.teacher().kind());
+		assertTrue(Teachers.of(settings.teacher()) instanceof HybridTeacher);
+		assertEquals("hybrid", settings.toJson().getAsJsonObject("teacher").get("kind").getAsString());
+	}
+
+	@Test
 	void aDatasetCanChooseTheReactiveTeacher() {
 		com.google.gson.JsonObject json = io.github.thedeadbolt.honeyfactory.contract.ClipSettings.defaults().toJson();
 		assertFalse(json.getAsJsonObject("teacher").has("kind"), "the default teacher writes no kind");

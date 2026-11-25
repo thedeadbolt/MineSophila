@@ -92,12 +92,14 @@ public record ClipSettings(
 
 	/**
 	 * Which teacher drives and labels a dataset: the realizable teacher, planning over what it
-	 * has seen (the default, written only when not chosen), or the reactive teacher of ADR 0034,
-	 * steering by what the fly can sense now.
+	 * has seen (the default, written only when not chosen), the reactive teacher of ADR 0034,
+	 * steering by what the fly can sense now, or the hybrid: reactive steering with A* over
+	 * the seen map when it stops making progress (issue #42).
 	 */
 	public enum TeacherKind implements JsonEnum {
 		REALIZABLE,
-		REACTIVE;
+		REACTIVE,
+		HYBRID;
 
 		public static TeacherKind fromJson(String name) {
 			return JsonEnum.parse(TeacherKind.class, name);

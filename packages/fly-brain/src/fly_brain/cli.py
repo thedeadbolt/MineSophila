@@ -393,7 +393,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     live.add_argument(
         "--teacher-kind",
-        choices=("realizable", "reactive"),
+        choices=("realizable", "reactive", "hybrid"),
         default=None,
         help="the teacher labelling privileged episodes (match the training data's teacher)",
     )
