@@ -35,10 +35,19 @@ class SynapseCountPolicy:
     # "loaded": each neuron's inputs sum to one over the loaded network (the original policy).
     # "full": divide by the neuron's total input in the whole connectome, so inputs from neurons
     # left out of the model stay missing instead of being rescaled into the loaded ones.
-    weight_normalization: Literal["loaded", "full"] = "loaded"
+    weight_normalization: Literal["loaded", "full", "counts"] = "loaded"
+    # "default": the gain itself, or ``maximum_edge_gain * sigmoid(theta)`` with a cap.
+    # "log": ``exp(theta)``, positive and unbounded (ADR 0037).
+    gain_parameterization: Literal["default", "log"] = "default"
 
     def __post_init__(self) -> None:
-        if self.weight_normalization not in {"loaded", "full"}:
+        if self.gain_parameterization not in {"default", "log"}:
+            raise ValueError(f"unsupported gain_parameterization {self.gain_parameterization!r}")
+        if self.gain_parameterization == "log" and (
+            self.maximum_edge_gain is not None or self.initial_edge_gain <= 0
+        ):
+            raise ValueError("log gains take no maximum_edge_gain and a positive initial gain")
+        if self.weight_normalization not in {"loaded", "full", "counts"}:
             raise ValueError(f"unsupported weight normalization {self.weight_normalization!r}")
         if not np.isfinite(self.initial_edge_gain) or self.initial_edge_gain < 0:
             raise ValueError("initial_edge_gain must be finite and non-negative")
@@ -103,6 +112,10 @@ class BrainParameters(NamedTuple):
     plastic_log_decay: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
     gate_weights: jax.Array = jnp.zeros((0, 1), dtype=jnp.float32)
     gate_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    # ADR 0037: per-cell-type resting potential and time constant (``dt + softplus``); empty
+    # when the dynamics have no type parameters.
+    type_bias: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
+    type_time_constant: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
     # Learned release thresholds, one per gated cell type (empty when thresholds are fixed).
     release_threshold: jax.Array = jnp.zeros((0,), dtype=jnp.float32)
     # Action head (Slice 9): a linear map from the release of action neurons to teacher
@@ -167,6 +180,9 @@ class CompiledBrain:
     # Knockout (evaluation only): silenced neurons release nothing, so they reach no synapse,
     # readout or action head.
     silenced: NDArray[np.bool_] | None = None
+    # Each neuron's cell type, indexing the type parameters (ADR 0037).
+    neuron_type_index: NDArray[np.int32] | None = None
+    type_count: int = 0
 
     def with_silenced(self, indexes: NDArray[np.integer]) -> "CompiledBrain":
         """This brain with the neurons at ``indexes`` silenced (on top of any already silenced)."""
@@ -219,16 +235,42 @@ class CompiledBrain:
             threshold = jnp.where(group >= 0, learned, threshold)
         return threshold
 
+    def effective_edge_gain(self, parameters: BrainParameters) -> jax.Array:
+        """The gain of each edge group from its trained parameter."""
+        raw = parameters.edge_gain
+        if self.parameter_policy.gain_parameterization == "log":
+            return jnp.exp(raw)
+        if self.parameter_policy.maximum_edge_gain is not None:
+            return self.parameter_policy.maximum_edge_gain * jax.nn.sigmoid(raw)
+        return raw
+
+    def raw_edge_gain(self, gains: NDArray[np.floating]) -> NDArray[np.float64]:
+        """The trained parameters that give ``gains`` (the inverse of ``effective_edge_gain``)."""
+        values = np.asarray(gains, dtype=np.float64)
+        if self.parameter_policy.gain_parameterization == "log":
+            return np.log(np.maximum(values, 1e-12))
+        maximum = self.parameter_policy.maximum_edge_gain
+        if maximum is not None:
+            ratio = np.clip(values / maximum, 1e-6, 1.0 - 1e-6)
+            return np.log(ratio / (1.0 - ratio))
+        return values
+
+    def time_constants(self, parameters: BrainParameters) -> jax.Array:
+        """Each neuron's time constant: its type's (``dt + softplus``) or the shared one."""
+        if self.neuron_type_index is None or parameters.type_time_constant.shape[0] == 0:
+            return jnp.full(self.neuron_ids.size, self.dynamics.time_constant)
+        per_type = self.dt + jax.nn.softplus(parameters.type_time_constant)
+        return per_type[jnp.asarray(self.neuron_type_index)]
+
     def initialize_parameters(self, seed: int = 0) -> BrainParameters:
         key = jax.random.key(seed)
         scale = np.sqrt(1.0 / self.readout_indexes.size)
         neuron_bias = jnp.zeros(self.neuron_ids.size)
         if not self.parameter_policy.train_neuron_bias:
             neuron_bias = jax.lax.stop_gradient(neuron_bias)
-        initial_gain = self.parameter_policy.initial_edge_gain
-        if self.parameter_policy.maximum_edge_gain is not None:
-            ratio = initial_gain / self.parameter_policy.maximum_edge_gain
-            initial_gain = float(np.log(ratio / (1.0 - ratio)))
+        initial_gain = float(
+            self.raw_edge_gain(np.array([self.parameter_policy.initial_edge_gain]))[0]
+        )
         egocentric = jnp.zeros((0, 2), dtype=jnp.float32)
         if self.egocentric_source_indexes is not None:
             egocentric = 1e-3 * jax.random.normal(
@@ -246,6 +288,12 @@ class CompiledBrain:
             }
         if self.release_group_initial is not None:
             plastic["release_threshold"] = jnp.asarray(self.release_group_initial)
+        if self.dynamics.type_parameters and self.type_count:
+            excess = max(self.dynamics.time_constant - self.dt, 1e-3)
+            plastic["type_bias"] = jnp.zeros(self.type_count, dtype=jnp.float32)
+            plastic["type_time_constant"] = jnp.full(
+                self.type_count, float(np.log(np.expm1(excess))), dtype=jnp.float32
+            )
         return BrainParameters(
             **plastic,
             edge_gain=jnp.full(self.edge_gain_count, initial_gain, dtype=jnp.float32),
@@ -277,9 +325,7 @@ class CompiledBrain:
             raise ValueError(
                 f"external_input must have shape {(state.activity.shape[0], self.input_width)}"
             )
-        edge_gain = parameters.edge_gain[self.edge_group_indexes]
-        if self.parameter_policy.maximum_edge_gain is not None:
-            edge_gain = self.parameter_policy.maximum_edge_gain * jax.nn.sigmoid(edge_gain)
+        edge_gain = self.effective_edge_gain(parameters)[self.edge_group_indexes]
         release = self.release(state.activity, parameters)
         recurrent = (
             release[:, self.source_indexes]
@@ -315,7 +361,13 @@ class CompiledBrain:
         bias = parameters.neuron_bias
         if not self.parameter_policy.train_neuron_bias:
             bias = jax.lax.stop_gradient(bias)
-        activity = self.dynamics.transition(state.activity, drive + bias, self.dt)
+        if self.neuron_type_index is not None and parameters.type_bias.shape[0] > 0:
+            bias = bias + parameters.type_bias[jnp.asarray(self.neuron_type_index)]
+            activity = self.dynamics.transition(
+                state.activity, drive + bias, self.dt, self.time_constants(parameters)[None, :]
+            )
+        else:
+            activity = self.dynamics.transition(state.activity, drive + bias, self.dt)
         if self.spike_gate is not None:
             # Neurons that spiked this transition reset to rest.
             fired = self.dynamics.spike(state.activity, self._threshold(parameters)[None, :])
@@ -429,7 +481,11 @@ class BrainCompiler:
             if np.any(totals < incoming):
                 raise ValueError("input_synapse_counts are smaller than the loaded input")
             incoming = totals.astype(np.float32)
-        weights = counts / np.maximum(incoming[targets], 1.0)
+        weights = (
+            counts
+            if self.spec.parameter_policy.weight_normalization == "counts"
+            else counts / np.maximum(incoming[targets], 1.0)
+        )
         if self.spec.parameter_policy.use_neurotransmitter_signs:
             inhibitory = np.isin(
                 np.char.lower(graph.neurons.neurotransmitters[sources]),
@@ -437,6 +493,8 @@ class BrainCompiler:
             )
             weights = weights * np.where(inhibitory, -1.0, 1.0)
         edge_groups = self._edge_groups(graph.neurons.cell_types)
+        type_names, type_inverse = np.unique(graph.neurons.cell_types, return_inverse=True)
+        type_index = readonly(np.asarray(type_inverse, dtype=np.int32))
         port_indexes = tuple(
             readonly(np.searchsorted(neuron_ids, port.neuron_ids).astype(np.int32))
             for port in self.spec.input_ports
@@ -483,6 +541,8 @@ class BrainCompiler:
             if plastic is None
             else readonly(np.sign(weights[plastic]).astype(np.float32)),
             gate_open=self.spec.plasticity is not None and self.spec.plasticity.gate == "open",
+            neuron_type_index=type_index,
+            type_count=int(type_names.size),
         )
 
     def _plastic(

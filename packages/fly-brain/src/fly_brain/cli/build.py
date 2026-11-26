@@ -32,6 +32,7 @@ from fly_brain.connectome import (
     central_complex_cell_types,
     fan_shaped_body_cell_types,
 )
+from fly_brain.connectome.calibration import scale_type_inputs
 from fly_brain.connectome.central_complex import (
     COMPASS_TYPES,
     FAN_SHAPED_BODY_COLUMN_TYPES,
@@ -553,14 +554,16 @@ def build_connectome(
             config.release_threshold_sharpness,
             learn_release_thresholds=config.learn_release_thresholds,
             spiking_types=spiking_types,
+            type_parameters=config.type_parameters,
         ),
         SynapseCountPolicy(
             config.initial_edge_gain,
             config.train_neuron_bias,
             config.edge_gain_mode,
-            config.maximum_edge_gain,
+            None if config.gain_parameterization == "log" else config.maximum_edge_gain,
             config.use_neurotransmitter_signs,
             config.weight_normalization,
+            config.gain_parameterization,
         ),
         config.dt,
         egocentric_projection(graph, components, connectome_root, config),
@@ -731,8 +734,11 @@ def _apply_type_pair_fit(
 ) -> BrainParameters:
     """Set named SOURCE>TARGET effective gains and add per-type biases."""
     maximum = brain.parameter_policy.maximum_edge_gain
-    if maximum is None or brain.parameter_policy.edge_gain_mode != "cell_type_pair":
-        raise ValueError("fitted gains need bounded cell-type-pair gains")
+    log_gains = brain.parameter_policy.gain_parameterization == "log"
+    if (maximum is None and not log_gains) or brain.parameter_policy.edge_gain_mode != (
+        "cell_type_pair"
+    ):
+        raise ValueError("fitted gains need bounded or log cell-type-pair gains")
     neurons = graph.neurons
     types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
     gains = type_pair_raw_gains(
@@ -742,6 +748,7 @@ def _apply_type_pair_fit(
         types[brain.target_indexes],
         gains_by_pair,
         maximum,
+        log_gains=log_gains,
     )
     bias = np.asarray(parameters.neuron_bias, dtype=np.float32).copy()
     for cell_type, value in type_bias.items():
@@ -771,6 +778,51 @@ def pen_self_motion_signs(graph: ConnectomeGraph) -> NDArray[np.float32]:
     if not np.all(np.isin(sides, ("L", "R"))):
         raise ValueError("every PEN neuron needs a left or right side for the self-motion port")
     return np.where(sides == "L", 1.0, -1.0).astype(np.float32)
+
+
+def stage_of_type(
+    graph: ConnectomeGraph, components: Mapping[str, NetworkComponent]
+) -> dict[str, str]:
+    """Each cell type's stage: the component its neurons belong to (later, more specific
+    components such as ``anterior_visual_inputs`` win over the ones they are part of)."""
+    neurons = graph.neurons
+    stage: dict[str, str] = {}
+    for name, component in components.items():
+        index = np.searchsorted(neurons.neuron_ids, component.neuron_ids)
+        for cell_type in np.unique(neurons.cell_types[index]):
+            stage[str(cell_type)] = name
+    return stage
+
+
+def apply_type_input_scale(
+    parameters: BrainParameters,
+    brain: CompiledBrain,
+    graph: ConnectomeGraph,
+    components: Mapping[str, NetworkComponent],
+    scales: Mapping[str, float],
+) -> BrainParameters:
+    """The calibrated input scales (ADR 0037) on the inputs each type gets from other stages."""
+    types = graph.neurons.cell_types[np.searchsorted(graph.neurons.neuron_ids, brain.neuron_ids)]
+    return scale_type_inputs(parameters, brain, types, scales, stage_of_type(graph, components))
+
+
+def initial_parameters(
+    brain: CompiledBrain,
+    graph: ConnectomeGraph,
+    config: ConnectomeModelConfig,
+    components: Mapping[str, NetworkComponent],
+    seed: int = 0,
+) -> BrainParameters:
+    """A model's starting parameters: fresh, the calibrated type input scales (ADR 0037),
+    then the fitted compass, when the config has them."""
+    parameters = brain.initialize_parameters(seed)
+    if config.type_input_scale:
+        parameters = apply_type_input_scale(
+            parameters, brain, graph, components, config.type_input_scale
+        )
+    if config.compass_operating_point == "fitted":
+        parameters, _ = fitted_compass(parameters, brain, graph, config)
+    return parameters
 
 
 def blind_port_values(

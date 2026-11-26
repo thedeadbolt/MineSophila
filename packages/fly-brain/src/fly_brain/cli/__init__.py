@@ -16,6 +16,7 @@ from fly_brain.cli.clips import (
 )
 from fly_brain.cli.common import refuse_archived_paths
 from fly_brain.cli.connectome_clips import (
+    calibrate_dynamics_command,
     knockout_actions_command,
     list_runs_command,
     probe_stage_signal_command,
@@ -77,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
             return trace_clip_command(args)
         if args.command == "trace-live":
             return trace_live_command(args)
+        if args.command == "calibrate-dynamics":
+            return calibrate_dynamics_command(args)
         if args.command == "probe-stage-signal":
             return probe_stage_signal_command(args)
         if args.command == "probe-turn-bias":

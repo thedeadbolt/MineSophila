@@ -46,6 +46,10 @@ class SubCircuit:
             raise ValueError("sub-circuit leak and maximum gain are out of range")
 
 
+#: The bound sub-circuit fits use when the brain's gains are free log gains.
+LOG_GAIN_FIT_MAXIMUM = 50.0
+
+
 def extract_subcircuit(
     brain: CompiledBrain,
     types: NDArray[np.str_],
@@ -58,6 +62,9 @@ def extract_subcircuit(
     compiled-brain group index.
     """
     maximum = brain.parameter_policy.maximum_edge_gain
+    if maximum is None and brain.parameter_policy.gain_parameterization == "log":
+        # Free log gains (ADR 0037): the fit still needs a bound; make it generous.
+        maximum = LOG_GAIN_FIT_MAXIMUM
     if maximum is None:
         raise ValueError("sub-circuit fits need bounded edge gains")
     members = np.isin(types, list(member_types))

@@ -32,6 +32,8 @@ class LeakyRateDynamics:
     # Cell types simulated as spiking: all-or-none release when the state crosses the type's
     # release threshold, then a reset to rest. Trained with a surrogate gradient.
     spiking_types: tuple[str, ...] = ()
+    # ADR 0037: train one resting potential and one time constant per cell type.
+    type_parameters: bool = False
 
     def __post_init__(self) -> None:
         if not np.isfinite(self.time_constant) or self.time_constant <= 0:
@@ -53,8 +55,16 @@ class LeakyRateDynamics:
         if not all(np.isfinite(value) for _, value in self.release_thresholds):
             raise ValueError("release thresholds must be finite")
 
-    def transition(self, state: jax.Array, drive: jax.Array, dt: float) -> jax.Array:
-        if not 0 < dt <= self.time_constant:
+    def transition(
+        self,
+        state: jax.Array,
+        drive: jax.Array,
+        dt: float,
+        time_constant: jax.Array | None = None,
+    ) -> jax.Array:
+        """One step toward the target; ``time_constant`` (per neuron) overrides the shared one
+        (it must exceed ``dt``, as per-type time constants do by construction)."""
+        if time_constant is None and not 0 < dt <= self.time_constant:
             raise ValueError("dt must satisfy 0 < dt <= time_constant")
         if self.activation == "relu":
             target = jax.nn.relu(drive)
@@ -62,7 +72,7 @@ class LeakyRateDynamics:
             target = jnp.tanh(drive)
         else:
             target = drive
-        leak = dt / self.time_constant
+        leak = dt / (self.time_constant if time_constant is None else time_constant)
         return state + leak * (target - state)
 
     def release(self, state: jax.Array) -> jax.Array:

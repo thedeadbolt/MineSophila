@@ -19,7 +19,7 @@ from fly_brain.cli.build import (
     compass_layout,
     connectome_clip_batch,
     egocentric_projection,
-    fitted_compass,
+    initial_parameters,
     load_connectome_clip_config,
 )
 from fly_brain.cli.common import file_sha256, git_revision
@@ -103,7 +103,7 @@ def probe_compass_command(args: argparse.Namespace) -> int:
         values, _ = load_checkpoint(args.checkpoint)
         parameters = BrainParameters(**cast(Any, values))
     elif model_config.compass_operating_point == "fitted":
-        parameters, _ = fitted_compass(model.initialize(0), brain, graph, model_config)
+        parameters = initial_parameters(brain, graph, model_config, components)
     else:
         raise ValueError("give --checkpoint, or a config with a fitted compass")
     types, angles = compass_layout(brain, graph, args.connectome_root)
@@ -151,9 +151,7 @@ def probe_compass_command(args: argparse.Namespace) -> int:
     epg_activity = activity[:, :, epg]
     epg_angles = angles[watched[epg]]
     occluded = dataset.interval_mask(args.split, "occluded") & mask
-    maximum = brain.parameter_policy.maximum_edge_gain
-    raw = np.asarray(parameters.edge_gain, dtype=np.float64)
-    gains = maximum / (1.0 + np.exp(-raw)) if maximum is not None else raw
+    gains = np.asarray(brain.effective_edge_gain(parameters), dtype=np.float64)
     modes = compass_modes(
         brain.source_indexes,
         brain.target_indexes,
@@ -644,7 +642,15 @@ def fit_compass_integrator_command(args: argparse.Namespace) -> int:
         else {"edge_gain": np.asarray(brain.initialize_parameters(0).edge_gain)}
     )
     maximum = circuit.maximum_gain
-    start = maximum / (1.0 + np.exp(-np.asarray(values["edge_gain"], dtype=np.float64)))
+    start = np.minimum(
+        np.asarray(
+            brain.effective_edge_gain(
+                brain.initialize_parameters(0)._replace(edge_gain=np.asarray(values["edge_gain"]))
+            ),
+            dtype=np.float64,
+        ),
+        0.95 * maximum,
+    )
     _, angles = compass_layout(brain, graph, args.connectome_root)
     ring = ring_attractor_gains(
         brain.source_indexes,

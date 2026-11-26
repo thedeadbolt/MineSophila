@@ -18,6 +18,7 @@ from fly_brain.cli.build import (
     PEN_TYPES,
     SELF_MOTION_PORT,
     TOUCH_PORT,
+    apply_type_input_scale,
     build_connectome,
     build_goal_auxiliary,
     clip_action_head,
@@ -25,9 +26,11 @@ from fly_brain.cli.build import (
     connectome_clip_batch,
     fitted_compass,
     fitted_goal,
+    initial_parameters,
     load_connectome_clip_config,
     ring_compass_operating_point,
     self_motion_neurons,
+    stage_of_type,
     touch_neurons,
     transfer_checkpoint,
 )
@@ -48,6 +51,7 @@ from fly_brain.connectome import (
     ConnectomeGraph,
     NetworkComponent,
 )
+from fly_brain.connectome.calibration import calibration_factors, scale_type_inputs
 from fly_brain.connectome.central_complex import (
     GOAL_MEMORY_TYPES,
 )
@@ -323,6 +327,15 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "reused": ["edge_gain", "neuron_bias"],
             "transfer": transfer,
         }
+    if model_config.type_input_scale and args.initial_checkpoint is None:
+        # ADR 0037: start from the calibrated gains.
+        initial = apply_type_input_scale(
+            model.initialize(training_config.seed),
+            model.brain,
+            graph,
+            components,
+            model_config.type_input_scale,
+        )
     operating_point: dict[str, object] | None = None
     if model_config.compass_operating_point == "fitted":
         initial, operating_point = fitted_compass(
@@ -685,6 +698,97 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def calibrate_dynamics_command(args: argparse.Namespace) -> int:
+    """ADR 0037: per-type input scales that bring each cell type's mean |activity| to a
+    target on real port values, before training. Types fed only by the clamped photoreceptor
+    ports, and types whose inputs the compass fit sets, are left as they are."""
+    model_config, transitions, _ = load_connectome_clip_config(args.config)
+    layout = sensor_layout(args.layout_cache)
+    graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
+    brain = model.brain
+    types = graph.neurons.cell_types[np.searchsorted(graph.neurons.neuron_ids, brain.neuron_ids)]
+    clamped = np.zeros(brain.neuron_ids.size, dtype=np.bool_)
+    for targets in brain.port_target_indexes:
+        clamped[np.asarray(targets)] = True
+    fitted = {key.split(">")[1] for key in model_config.compass_gains}
+    adjustable = sorted({str(t) for t in np.unique(types[~clamped])} - fitted - {""})
+    parameters = initial_parameters(brain, graph, model_config, components)
+    scales = dict(model_config.type_input_scale)
+    stages_of = stage_of_type(graph, components)
+    dataset = CachedClipDataset.load(args.cache)
+    check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
+    batch = connectome_clip_batch(dataset, args.split, model_config, graph, components)
+    rows = np.sort(np.random.default_rng(0).permutation(batch.sequences)[: args.clips])
+    every = np.arange(brain.neuron_ids.size)
+    index_of = {name: np.flatnonzero(types == name) for name in adjustable}
+    history: list[dict[str, Any]] = []
+    for step in range(args.passes + 1):
+        totals = np.zeros(brain.neuron_ids.size)
+        frames = 0
+        for start in range(0, rows.size, 4):
+            chosen = rows[start : start + 4]
+            activity = model.activity(
+                parameters, batch.features[chosen], batch.time_mask[chosen], every
+            )
+            mask = batch.time_mask[chosen]
+            totals += np.abs(np.asarray(activity, dtype=np.float64)[mask]).sum(axis=0)
+            frames += int(mask.sum())
+        level = totals / max(frames, 1)
+        measured = {name: float(level[index].mean()) for name, index in index_of.items()}
+        stages = {
+            name: float(level[np.searchsorted(brain.neuron_ids, c.neuron_ids)].mean())
+            for name, c in components.items()
+        }
+        values = np.array(list(measured.values()), dtype=np.float64)
+        target = float(args.target)
+        history.append(
+            {
+                "pass": step,
+                "type_mean_abs_median": float(np.median(values)),
+                "types_below_tenth_of_target": int(np.sum(values < 0.1 * target)),
+                "stages": stages,
+            }
+        )
+        print(json.dumps({"pass": step, "stages": {k: round(v, 4) for k, v in stages.items()}}))
+        if step == args.passes:
+            break
+        # Damped steps: recurrent circuits (ring, goal) overshoot under full corrections,
+        # so the exponent and the bounds shrink with every pass.
+        shrink = 1.0 + step
+        high = 1.0 + 3.0 / shrink
+        factors = calibration_factors(
+            measured,
+            target=args.target,
+            exponent=args.exponent / shrink**0.5,
+            bounds=(1.0 / high, high),
+        )
+        parameters = scale_type_inputs(parameters, brain, types, factors, stages_of)
+        for name, factor in factors.items():
+            scales[name] = scales.get(name, 1.0) * factor
+    report = {
+        "format": "fly-brain-dynamics-calibration-v1",
+        "git_revision": git_revision(),
+        "config": str(args.config),
+        "cache": str(args.cache),
+        "target_mean_abs": args.target,
+        "passes": args.passes,
+        "excluded_fitted_types": sorted(fitted),
+        "type_input_scale": dict(sorted(scales.items())),
+        "history": history,
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    if args.write_config is not None:
+        values_json = cast(dict[str, Any], json.loads(args.config.read_text()))
+        values_json["model"]["type_input_scale"] = dict(sorted(scales.items()))
+        values_json.setdefault("provenance", {})["type_input_scale"] = str(args.out)
+        args.write_config.write_text(json.dumps(values_json, indent=2) + "\n")
+    return 0
+
+
 def probe_stage_signal_command(args: argparse.Namespace) -> int:
     """Approach issue 7: how much of the honey's signal reaches each component, comparing
     frames with the honey visible and without. Without ``--run-dir`` the config's model is
@@ -699,9 +803,8 @@ def probe_stage_signal_command(args: argparse.Namespace) -> int:
         values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
         parameters = BrainParameters(**cast(Any, values))
     else:
-        parameters = model.initialize(0)
-        if model_config.compass_operating_point == "fitted":
-            parameters, _ = fitted_compass(parameters, model.brain, graph, model_config)
+        parameters = initial_parameters(model.brain, graph, model_config, components)
+        parameters = model.with_action_parameters(parameters, 0)
     dataset = CachedClipDataset.load(args.cache)
     check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
     batch = connectome_clip_batch(dataset, args.split, model_config, graph, components)

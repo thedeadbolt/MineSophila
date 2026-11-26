@@ -194,9 +194,12 @@ def type_pair_raw_gains(
     source_types: NDArray[np.str_],
     target_types: NDArray[np.str_],
     gains: dict[str, float],
-    maximum_gain: float,
+    maximum_gain: float | None,
+    *,
+    log_gains: bool = False,
 ) -> NDArray[np.float32]:
-    """Set bounded raw gains so named ``SOURCE>TARGET`` cell-type pairs take effective ``gains``.
+    """Set raw gains so named ``SOURCE>TARGET`` cell-type pairs take effective ``gains``:
+    ``maximum * sigmoid(raw)``, or ``exp(raw)`` with ``log_gains`` (ADR 0037).
 
     ``source_types`` and ``target_types`` are per edge. Each pair must name exactly one group.
     """
@@ -206,7 +209,11 @@ def type_pair_raw_gains(
         groups = np.unique(edge_group[pairs == key])
         if groups.size != 1:
             raise ValueError(f"compass gain {key!r} matches no edge group")
-        updated[groups[0]] = np.log(value / (maximum_gain - value))
+        if log_gains:
+            updated[groups[0]] = np.log(value)
+        else:
+            assert maximum_gain is not None
+            updated[groups[0]] = np.log(value / (maximum_gain - value))
     return updated
 
 

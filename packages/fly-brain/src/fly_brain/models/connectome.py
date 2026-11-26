@@ -40,7 +40,13 @@ class ConnectomeModelConfig:
     edge_gain_mode: Literal["global", "cell_type_pair", "per_edge"] = "global"
     maximum_edge_gain: float | None = None
     use_neurotransmitter_signs: bool = False
-    weight_normalization: Literal["loaded", "full"] = "loaded"
+    weight_normalization: Literal["loaded", "full", "counts"] = "loaded"
+    # ADR 0037: "log" gains are exp(theta), free of the maximum_edge_gain cap; type parameters
+    # give each cell type a trained resting potential and time constant; type_input_scale
+    # (from calibrate-dynamics) multiplies the starting gains of each type's inputs.
+    gain_parameterization: Literal["default", "log"] = "default"
+    type_parameters: bool = False
+    type_input_scale: dict[str, float] = field(default_factory=dict[str, float])
     components: tuple[str, ...] = (
         "photoreceptors",
         "lamina_relays",
@@ -183,7 +189,7 @@ class ConnectomeModelConfig:
             raise ValueError(f"unsupported goal plasticity {self.goal_plasticity!r}")
         if self.goal_plasticity != "none" and "goal_circuit" not in self.components:
             raise ValueError("goal plasticity needs the goal_circuit component")
-        if self.weight_normalization not in {"loaded", "full"}:
+        if self.weight_normalization not in {"loaded", "full", "counts"}:
             raise ValueError(f"unsupported weight normalization {self.weight_normalization!r}")
         self._validate_fitted_goal()
         if self.egocentric_sources not in {"all", "routed"}:
@@ -292,7 +298,11 @@ class ConnectomeModelConfig:
         if not self.compass_gains:
             raise ValueError("a fitted compass needs compass_gains")
         _validate_type_pair_gains(
-            self.compass_gains, self.compass_type_bias, self.edge_gain_mode, self.maximum_edge_gain
+            self.compass_gains,
+            self.compass_type_bias,
+            self.edge_gain_mode,
+            None if self.gain_parameterization == "log" else self.maximum_edge_gain,
+            log_gains=self.gain_parameterization == "log",
         )
 
 
@@ -301,13 +311,16 @@ def _validate_type_pair_gains(
     type_bias: dict[str, float],
     edge_gain_mode: str,
     maximum_edge_gain: float | None,
+    *,
+    log_gains: bool = False,
 ) -> None:
-    if edge_gain_mode != "cell_type_pair" or maximum_edge_gain is None:
-        raise ValueError("fitted gains need bounded cell-type-pair gains")
+    if edge_gain_mode != "cell_type_pair" or (maximum_edge_gain is None and not log_gains):
+        raise ValueError("fitted gains need bounded or log cell-type-pair gains")
+    upper = np.inf if log_gains or maximum_edge_gain is None else maximum_edge_gain
     for key, value in gains.items():
         if key.count(">") != 1 or not all(key.split(">")):
             raise ValueError(f"fitted gain {key!r} must be keyed SOURCE>TARGET")
-        if not np.isfinite(value) or not 0 < value < maximum_edge_gain:
+        if not np.isfinite(value) or not 0 < value < upper:
             raise ValueError("fitted gains must lie between 0 and the maximum edge gain")
     if not all(np.isfinite(value) for value in type_bias.values()):
         raise ValueError("fitted type biases must be finite")
