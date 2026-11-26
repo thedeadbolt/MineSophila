@@ -83,8 +83,8 @@ measures it.
 - The fade can be checked before any training: `probe-stage-signal` on the calibrated,
   untrained model must show no stage-to-stage collapse in activity. The honey-side
   decodability should hold into the central complex.
-- The compass must be refit under the new dynamics (the fitted gains assume sum-to-one
-  weights), with the same rule on the result.
+- The compass fit stays valid at the start (see above). After training under the new
+  dynamics, `probe-compass` checks whether integration improved, and a refit follows if not.
 - Check B as first run (old dynamics) becomes the "before" measurement.
 - The neurons are still point rate neurons. Spiking, dendrites and gap junctions (absent
   from the flat tables) stay out of scope.
