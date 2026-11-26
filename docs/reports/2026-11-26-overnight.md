@@ -38,6 +38,12 @@ included, missed about 30% of hidden starts, so 200 ticks was cutting searches s
 
 ## 3. The level-1 dataset (running)
 
+- Generation rate: about 4.2 scenes a minute on six instances; expected to finish around
+  09:00.
+- Fixed the cause of the smoke run crashes for good (74470fd): `honey-factory-tools
+  generate` now builds the mod once before starting any instance, and a failed build starts
+  none. Tested; tools suite 356 passed.
+
 - Config `packages/fly-brain/configs/hybrid-level1-v1.json`, output
   `/mnt/fastvault/minesophila/datasets/hybrid-l1-v1`, world seed 2026116, started 00:55.
 - **Changed before launch: one frame per tick** (`frames_per_tick: 1`, was 3). Training only
@@ -74,6 +80,17 @@ learning small blobs, the evaluation.
 Bug found while testing on real clips: a tick's labelled frame is the one that ends it
 (`partial_tick` 1.0), not sub-frame 0 (which is mid-tick except at tick 0). Fixed before any
 training.
+
+### Pipeline checks on the smoke data (debug run, 715 frames, 300 steps)
+
+- The cached frames and masks line up (checked by eye on frames at 1.3 to 10 blocks).
+- A first finding: direction error was worst for **near** honey (median 6° at 0–6 blocks,
+  under 1° at 10–16). The decoder averaged a 5x5 window around the heatmap's peak, but a near
+  honey covers hundreds of cells, so the peak's neighbourhood is not its centre. Fixed
+  (3650e91): the centre is now the weighted centre of the whole connected blob around the
+  peak. On level 1 the colour baseline already separates honey from no honey perfectly on
+  the smoke test frames, as expected.
+- Lint, format and strict pyright pass on the new code; fly-brain suite 272 passed.
 
 ## 5. Fly-brain audit
 
