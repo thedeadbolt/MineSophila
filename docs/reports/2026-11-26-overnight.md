@@ -1,5 +1,43 @@
 # Overnight report, 2026-11-25 → 26
 
+## Summary
+
+- **Teacher fixed as asked:** the honey counts as seen only from 2.5° (configurable), and with
+  no honey in sight the teacher scans its blind sector and then walks to unsearched ground
+  (it used to walk to an edge). Checked in the game on a 12-scene smoke dataset: 0 validation
+  errors, approach 26/26, no-honey clips scan and cover the whole arena.
+- **Level-1 dataset: only 296 of 2,000 scenes.** Claude Code stopped the generation at 02:05
+  because the machine ran low on memory, and its rule is not to restart that without you.
+  Likely cause found and fixed: the game clients had no heap limit (now `-Xmx4G` each).
+  **Needs your go-ahead to restart** (§3).
+- **Non-fly vision model: level 1 is solved.** A small U-Net heatmap finds the honey in
+  every visible test frame (balanced accuracy 0.9997, 57 held-out scenes) and points within
+  0.17° (colour alone: 0.984, 4.4°) (§4).
+- **Your distance hypothesis, on level 1:** the honey is in the fly's photoreceptor signal out
+  to 16 blocks. A model reading only the 1,724 ommatidia's receptor values finds it in 98% of
+  frames at 10–16 blocks within 0.7° (check A, §4). So a fly brain failing on level 1 loses
+  the information after the eye. Level 1 has nothing beyond 16 blocks, so the far-honey
+  question stays open for level 2+.
+- **Fly-brain audit: 14 issues, 4 high** (`docs/issues/fly-brain-audit/`, §5). The one that
+  fits the check-A finding: ommatidia are wired to photoreceptor neurons by sorted body ID,
+  scrambling the image at the first synapse.
+- Also fixed: grass floors crashing the arena check; instances racing to recompile (generate
+  now builds once first); the heatmap centre for near honey.
+
+## Decisions for you
+
+1. **Restart the level-1 generation?** With the heap fix it should fit; it is unverified over
+   a long run. 2,000 scenes take ~8 h on six instances. Alternatively keep the 297 scenes
+   (enough for level-1 vision) and spend generation time on level 1b and level 2.
+2. **Next data for vision:** level 1 can no longer rank models (everything learned scores
+   above 0.98). Level 1b (honey-coloured look-alikes) and level 2+ (distance, clutter) are
+   where the eye and the models will differ.
+3. **Which audit issues to fix first** before any fly-brain training. My suggestion:
+   1 (target alignment), 2 (receptor path cannot run), 3 (no input-transform check),
+   4 (retinotopic mapping).
+4. Mirror the dataset-bias issues 4, 6–9, 11, 13 and the audit tree to GitHub, if you want them
+   there.
+
 Written as the work went; the newest entries are at the bottom of each section. Everything
 named here is committed on `feat/fly-brain-contracts` unless it says otherwise. Nothing was
 pushed.
@@ -140,6 +178,12 @@ training.
   nothing else is honey-coloured, and nothing hides it. These results say nothing about
   look-alikes, distance or occlusion.
 
+- **No hidden weak spot in v1:** recall 100% and median direction 0.16–0.19° for every clip
+  type (approach, pass-by, scan) and every honey elevation band (−70° to +90°, so raised honey
+  seen from close by is fine). Its single false alarm (presence 0.093) is an empty no-honey
+  frame; it counts only because validation pushed the threshold to the bottom of the search
+  range (0.05), since no honey frame ever scored low.
+
 ### Does resolution alone hide the honey? Same model at coarser resolutions
 
 Your hypothesis was that vision fails for far honey because of resolution. I trained the same
@@ -176,6 +220,7 @@ presence and direction from those values alone. Same 57 test scenes, same evalua
 |---|---|---|---|
 | receptors, small net (32 wide, 3 layers), 3k steps | 0.939 (0.916–0.961) | 2.2% | 70% / 8.5° |
 | **receptors, larger net (64 wide, 4 layers), 8k steps** | **0.988 (0.977–0.996)** | 1.2% | **94.7% / 1.3°** |
+| receptors, larger net, 20k steps | 0.986 (0.964–0.997) | 2.2% | **97.8% / 0.7°** |
 | RGB through the same eye, small net | 0.989 (0.984–0.994) | 0.3% | 92.5% / 2.6° |
 | RGB through the same eye, larger net | 0.995 (0.991–0.998) | 0% | 96.1% / 0.6° |
 | (reference) U-Net on 5°-pixel RGB panorama | 0.995 (0.991–0.998) | 0% | 96.7% / 1.0° |
@@ -194,8 +239,9 @@ presence and direction from those values alone. Same 57 test scenes, same evalua
   scrambles the image at the first synapse). Level 1 says nothing beyond ~16 blocks; that
   needs level-2+ data, where the 2.5° teacher rule and clutter start to matter.
 - Runs: `/mnt/fastvault/minesophila/runs/eye-check/` (`l1-v1-f8`, `-receptors-large`,
-  `-rgb-base`, `-rgb-large`). Both larger runs were still improving at their last step; a
-  20k-step receptor run is below.
+  `-rgb-base`, `-rgb-large`, `-receptors-large-20k`). With 20k steps the receptor model
+  reaches 97.8% recall and 0.7° at 10–16 blocks, but keeps ~2% false alarms where RGB has
+  none: the spectral receptor channels make empty frames slightly harder to call.
 
 ## 5. Fly-brain audit
 
