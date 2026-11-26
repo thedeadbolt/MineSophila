@@ -40,3 +40,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0033](0033-student-driven-clips.md) | Student-driven clips from the dataset generator | Proposed |
 | [0034](0034-pathfinding-collision-pathway-and-reactive-teacher.md) | Pathfinding through the collision pathway and a reactive teacher | Proposed |
 | [0035](0035-search-labels-in-level-1-imitation.md) | Search labels in level-1 imitation | Accepted |
+| [0036](0036-optic-lobe-columns.md) | Simulate the optic-lobe columns that feed the visual projection neurons | Accepted |

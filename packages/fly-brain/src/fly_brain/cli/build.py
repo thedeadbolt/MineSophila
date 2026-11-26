@@ -66,9 +66,12 @@ from fly_brain.connectome.retinotopy import build_retinotopic_input_map
 from fly_brain.connectome.visual import (
     LAMINA_RELAY_TYPES,
     MEDULLA_RELAY_TYPES,
+    OPTIC_LOBE_COMPONENT,
     PHOTORECEPTOR_TYPES,
     VISUAL_KENYON_COMPONENT,
     VISUAL_KENYON_INPUT_COMPONENT,
+    optic_lobe_component_spec,
+    optic_lobe_types,
 )
 from fly_brain.contracts import SensorLayout
 from fly_brain.datasets import (
@@ -230,6 +233,17 @@ def _data_driven_types(
         steering = loader.output_share_types(("PFL3",), minimum_share=STEERING_OUTPUT_SHARE)
     pathways = select_pathways(loader, tuple(config.components), steering_output_types=steering)
     return goal, steering, pathways
+
+
+def _optic_lobe_types(connectome_root: Path, config: ConnectomeModelConfig) -> tuple[str, ...]:
+    if OPTIC_LOBE_COMPONENT not in config.components:
+        return ()
+    loader = MaleCNSLoader(
+        connectome_root,
+        minimum_synapse_count=config.minimum_synapse_count,
+        verify_checksums=False,
+    )
+    return optic_lobe_types(loader, minimum_share=config.optic_lobe_input_share)
 
 
 def compass_heading_angles(
@@ -446,7 +460,10 @@ def build_connectome(
     BrainCompiler,
 ]:
     goal_types, steering_types, pathways = _data_driven_types(connectome_root, config)
-    cell_types = _connectome_cell_types(config, goal_types + steering_types + pathways.all_types())
+    optic_types = _optic_lobe_types(connectome_root, config)
+    cell_types = _connectome_cell_types(
+        config, goal_types + steering_types + pathways.all_types() + optic_types
+    )
     selector_loader = MaleCNSLoader(
         connectome_root,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -473,7 +490,8 @@ def build_connectome(
         minimum_synapse_count=config.minimum_synapse_count,
         component_names=config.components,
         extra_specs=data_driven_component_specs(goal_types, steering_types)
-        + pathway_component_specs(pathways),
+        + pathway_component_specs(pathways)
+        + ((optic_lobe_component_spec(optic_types),) if optic_types else ()),
     )
     components = {component.spec.name: component for component in network.components}
     component_types = {

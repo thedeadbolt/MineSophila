@@ -14,6 +14,7 @@
       "photoreceptors",
       "lamina_relays",
       "medulla_relays",
+      "optic_lobe_columns",
       "visual_projection",
       "anterior_visual_inputs",
       "tubercle_bulb",
@@ -95,7 +96,8 @@
       "scan": 0.15,
       "no_honey": 0.2
     },
-    "receptor_map": "retinotopic"
+    "receptor_map": "retinotopic",
+    "optic_lobe_input_share": 0.005
   },
   "training": {
     "steps": 400,

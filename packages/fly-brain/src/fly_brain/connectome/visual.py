@@ -1,5 +1,7 @@
 """Reviewed first visual component selection for MaleCNS v1.0."""
 
+from typing import Protocol
+
 from fly_brain.connectome.central_complex import (
     central_complex_component_specs,
     fan_shaped_body_component_specs,
@@ -30,6 +32,8 @@ PHOTORECEPTOR_TYPES = (
 LAMINA_RELAY_TYPES = ("L1", "L2", "L3", "L4", "L5")
 MEDULLA_RELAY_TYPES = ("Mi1", "Mi4", "Mi9", "Tm1", "Tm2", "Tm3", "Tm4", "Tm6", "Tm9", "Tm20")
 VISUAL_KENYON_COMPONENT = "visual_kenyon"
+#: Approach issue 1: the lobula and medulla columnar types feeding the VPNs.
+OPTIC_LOBE_COMPONENT = "optic_lobe_columns"
 VISUAL_KENYON_INPUT_COMPONENT = "visual_kenyon_inputs"
 
 
@@ -126,4 +130,36 @@ def build_first_visual_network(
         graph,
         tuple(resolver.resolve(spec) for spec in specs),
         EdgePolicy(minimum_synapse_count=minimum_synapse_count),
+    )
+
+
+class _ShareLoader(Protocol):
+    def superclass_types(self, superclass: str) -> set[str]: ...
+
+    def input_share_types(
+        self, target_groups: tuple[tuple[str, ...], ...], *, minimum_share: float
+    ) -> tuple[str, ...]: ...
+
+
+def optic_lobe_types(loader: _ShareLoader, *, minimum_share: float) -> tuple[str, ...]:
+    """The cell types giving at least ``minimum_share`` of the visual projection neurons'
+    pooled input that the model does not already simulate (approach issue 1).
+
+    Without them the VPNs got 8% of their input from the simulated retinal pathway: the
+    lobula and lobula-plate columns (T2, T3, T4, T5, Tm5Y, TmY, Y3, Li ...) that build
+    object, motion and looming features were missing."""
+    vpn = loader.superclass_types("visual_projection")
+    found = loader.input_share_types((tuple(sorted(vpn)),), minimum_share=minimum_share)
+    simulated = set(PHOTORECEPTOR_TYPES) | set(LAMINA_RELAY_TYPES) | set(MEDULLA_RELAY_TYPES)
+    return tuple(sorted(t for t in found if t not in vpn and t not in simulated))
+
+
+def optic_lobe_component_spec(types: tuple[str, ...]) -> ComponentSpec:
+    return ComponentSpec(
+        OPTIC_LOBE_COMPONENT,
+        AnnotationEquals("cell_types", types),
+        ComponentRole.PROCESSING,
+        "Optic-lobe types giving at least optic_lobe_input_share of the visual projection "
+        "neurons' input: the columns that build object, motion and looming features.",
+        BiologicalStatus.ANATOMICAL,
     )

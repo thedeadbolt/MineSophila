@@ -55,6 +55,9 @@ class ConnectomeModelConfig:
     # medulla column (``connectome.retinotopy``); "rank" by eye, receptor class and sorted body
     # ID, which scrambles the image (kept as the control arm).
     receptor_map: Literal["rank", "retinotopic"] = "rank"
+    # Approach issue 1: with the optic_lobe_columns component, the types giving at least this
+    # share of the visual projection neurons' pooled input are simulated too.
+    optic_lobe_input_share: float = 0.005
     regional_azimuth_bins: int = 8
     regional_elevation_bins: int = 4
     readout_normalization: Literal["none", "initial"] = "none"
@@ -129,6 +132,8 @@ class ConnectomeModelConfig:
         object.__setattr__(self, "action_cell_types", tuple(self.action_cell_types))
         if self.action_cell_types and not self.action_components:
             raise ValueError("action_cell_types extend an action head; set action_components too")
+        if not 0.0 < self.optic_lobe_input_share < 1.0:
+            raise ValueError("optic_lobe_input_share must lie in (0, 1)")
         if self.receptor_map not in {"rank", "retinotopic"}:
             raise ValueError("receptor_map must be 'rank' or 'retinotopic'")
         object.__setattr__(self, "action_beliefs", tuple(self.action_beliefs))
