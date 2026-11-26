@@ -25,7 +25,7 @@ when it is done. They are kept here until they are mirrored on GitHub.
 | [2](02.md) | The receptor input path cannot run: caches, live runs and both controls are missing | high | fixed | not yet |
 | [3](03.md) | Nothing stops a spatial-coverage cache from training a "receptor" model | high | fixed | not yet |
 | [4](04.md) | The eye is wired to the photoreceptors by body-ID order, so the image is scrambled | high | fixed | not yet |
-| [5](05.md) | Learned maps outside the connectome carry vision to steering | medium | open | not yet |
+| [5](05.md) | Learned maps outside the connectome carry vision to steering | medium | fixed | not yet |
 | [6](06.md) | Body senses predict the teacher's turn, and the GRU control still gets the last command | medium | fixed | not yet |
 | [7](07.md) | Training targets ask for what the fly cannot know | medium | fixed | not yet |
 | [8](08.md) | Level-1 imitation is mostly no-honey search frames | medium | fixed | not yet |

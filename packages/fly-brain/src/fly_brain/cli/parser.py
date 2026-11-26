@@ -214,6 +214,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     live.add_argument("--connection-file", type=Path, help="honey-factory-control.json")
     live.add_argument(
+        "--knockout-egocentric",
+        action="store_true",
+        help="zero the learned egocentric projection (audit 5: how much of the result it carries)",
+    )
+    live.add_argument(
         "--launch",
         action="store_true",
         help="start the game (LiveControl game test) and stop it afterwards",

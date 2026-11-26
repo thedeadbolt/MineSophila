@@ -80,8 +80,12 @@ class PlasticSynapses:
     target_ids: NDArray[np.int64]
     gate_source_ids: NDArray[np.int64]
     biological_status: BiologicalStatus = BiologicalStatus.APPROXIMATION
+    # "learned": a sigmoid readout of the gate sources; "open": always writing (audit 5 arm).
+    gate: str = "learned"
 
     def __post_init__(self) -> None:
+        if self.gate not in {"learned", "open"}:
+            raise ValueError("plastic synapse gate must be 'learned' or 'open'")
         for name in ("source_ids", "target_ids", "gate_source_ids"):
             ids = np.asarray(getattr(self, name), dtype=np.int64)
             if ids.ndim != 1 or ids.size == 0 or np.unique(ids).size != ids.size:

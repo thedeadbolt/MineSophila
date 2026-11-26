@@ -297,7 +297,32 @@ def _goal_plasticity(
         source_ids=tangentials,
         target_ids=goal,
         gate_source_ids=components["visual_projection"].neuron_ids,
+        gate=config.goal_plasticity_gate,
     )
+
+
+#: Cell-type prefixes on the routes from vision into the compass and fan-shaped body: the
+#: anterior visual pathway (TuBu), the noduli inputs (LNO, GLNO, LCNO) and FB tangentials.
+ROUTE_TYPE_PREFIXES = ("TuBu", "LNO", "GLNO", "LCNO", "FB")
+
+
+def routed_visual_sources(
+    graph: ConnectomeGraph, visual_ids: NDArray[np.int64], *, minimum_count: int = 5
+) -> NDArray[np.int64]:
+    """The visual projection neurons with at least ``minimum_count`` synapses onto a neuron
+    whose type starts with one of ``ROUTE_TYPE_PREFIXES`` (audit 5, routed arm)."""
+    neurons = graph.neurons
+    targets = np.searchsorted(neurons.neuron_ids, graph.synapses.target_ids)
+    target_types = neurons.cell_types[targets].astype(str)
+    on_route = np.zeros(target_types.size, dtype=np.bool_)
+    for prefix in ROUTE_TYPE_PREFIXES:
+        on_route |= np.char.startswith(target_types, prefix)
+    strong = graph.synapses.counts >= minimum_count
+    sources = graph.synapses.source_ids[on_route & strong]
+    routed = np.intersect1d(np.asarray(visual_ids, dtype=np.int64), sources).astype(np.int64)
+    if routed.size == 0:
+        raise ValueError("no visual projection neuron reaches the compass or noduli routes")
+    return routed
 
 
 def transfer_checkpoint(
@@ -391,8 +416,11 @@ def egocentric_projection(
     usable = pfn & np.isfinite(offsets)
     if not usable.any():
         raise ValueError("no PFN neuron has a measurable fan-shaped-body offset")
+    sources = np.asarray(components["visual_projection"].neuron_ids, dtype=np.int64)
+    if config.egocentric_sources == "routed":
+        sources = routed_visual_sources(graph, sources)
     return EgocentricProjection(
-        source_ids=components["visual_projection"].neuron_ids,
+        source_ids=sources,
         target_ids=ids[usable],
         target_offsets=offsets[usable],
     )

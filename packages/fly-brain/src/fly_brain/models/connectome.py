@@ -80,7 +80,13 @@ class ConnectomeModelConfig:
     release_threshold_initial: float = -0.1
     learn_release_thresholds: bool = False
     egocentric_input: Literal["none", "pfn_vector"] = "none"
+    # Audit 5 arms: the egocentric projection reads every visual projection neuron ("all") or
+    # only those with a direct synapse onto the anterior visual pathway (TuBu), the noduli
+    # inputs or the fan-shaped-body tangentials ("routed"); the plasticity write gate is a
+    # learned readout ("learned") or always open ("open").
+    egocentric_sources: Literal["all", "routed"] = "all"
     goal_plasticity: Literal["none", "tangential_fc2"] = "none"
+    goal_plasticity_gate: Literal["learned", "open"] = "learned"
     readout_signal: Literal["state", "release"] = "state"
     goal_auxiliary_weight: float = 0.0
     goal_bump_gain: float = 0.4
@@ -172,6 +178,10 @@ class ConnectomeModelConfig:
         if self.weight_normalization not in {"loaded", "full"}:
             raise ValueError(f"unsupported weight normalization {self.weight_normalization!r}")
         self._validate_fitted_goal()
+        if self.egocentric_sources not in {"all", "routed"}:
+            raise ValueError("egocentric_sources must be 'all' or 'routed'")
+        if self.goal_plasticity_gate not in {"learned", "open"}:
+            raise ValueError("goal_plasticity_gate must be 'learned' or 'open'")
         if self.egocentric_input not in {"none", "pfn_vector"}:
             raise ValueError(f"unsupported egocentric input {self.egocentric_input!r}")
         if self.egocentric_input == "pfn_vector":

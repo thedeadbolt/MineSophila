@@ -162,6 +162,8 @@ class CompiledBrain:
     plastic_rate_count: int = 0
     gate_source_indexes: NDArray[np.int32] | None = None
     plastic_sign: NDArray[np.float32] | None = None  # +1 excitatory, -1 inhibitory synapse
+    # Audit 5 arm: the write gate fixed open, so no learned readout decides when to write.
+    gate_open: bool = False
     # Knockout (evaluation only): silenced neurons release nothing, so they reach no synapse,
     # readout or action head.
     silenced: NDArray[np.bool_] | None = None
@@ -344,9 +346,13 @@ class CompiledBrain:
         plastic = jnp.asarray(self.plastic_edge_indexes)
         pre = release[:, jnp.asarray(self.source_indexes)[plastic]]
         post = release[:, jnp.asarray(self.target_indexes)[plastic]]
-        gate = jax.nn.sigmoid(
-            release[:, jnp.asarray(self.gate_source_indexes)] @ parameters.gate_weights
-            + parameters.gate_bias
+        gate = (
+            jnp.ones((release.shape[0], 1), dtype=release.dtype)
+            if self.gate_open
+            else jax.nn.sigmoid(
+                release[:, jnp.asarray(self.gate_source_indexes)] @ parameters.gate_weights
+                + parameters.gate_bias
+            )
         )
         rate = jnp.exp(parameters.plastic_log_rate)[jnp.asarray(self.plastic_rate_group)]
         decay = jnp.exp(parameters.plastic_log_decay)
@@ -476,6 +482,7 @@ class BrainCompiler:
             plastic_sign=None
             if plastic is None
             else readonly(np.sign(weights[plastic]).astype(np.float32)),
+            gate_open=self.spec.plasticity is not None and self.spec.plasticity.gate == "open",
         )
 
     def _plastic(

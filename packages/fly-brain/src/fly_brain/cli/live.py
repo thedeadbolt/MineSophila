@@ -58,6 +58,7 @@ from fly_brain.models import (
     ConnectomeModelConfig,
 )
 from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
+from fly_brain.models.connectome_clips import without_egocentric
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
@@ -120,7 +121,12 @@ def _live_controller(args: argparse.Namespace) -> _LiveController:
         return _LiveController(
             "connectome",
             session.encoder,
-            lambda: BrainAgent(session.model, session.parameters),
+            lambda: BrainAgent(
+                session.model,
+                without_egocentric(session.parameters)
+                if args.knockout_egocentric
+                else session.parameters,
+            ),
             head.columns,
             session,
         )
@@ -564,6 +570,7 @@ def run_live_command(args: argparse.Namespace) -> int:
         "git_revision": git_revision(),
         "run_dir": str(args.run_dir),
         "policy": args.control_policy,
+        "knockout_egocentric": bool(args.knockout_egocentric),
         "turn_before_deg": args.turn_before_deg,
         "target_height": args.target_height,
         "capture": {"width": args.width, "height": args.height},

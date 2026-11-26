@@ -68,6 +68,8 @@ from fly_brain.models.connectome_clips import (
     ConnectomeClipTrainingConfig,
     LocalisationTargets,
     clearance_metrics,
+    parameter_split,
+    without_egocentric,
 )
 from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.action_eval import summarize_seeds
@@ -396,6 +398,10 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         # Audit 3: what reached the photoreceptors, stated in every report.
         "input_kind": cast(dict[str, Any], manifest["frontend"])["kind"],
         "dataset": dataset.metadata,
+        # Audit 5: parameters inside the connectome and in the learned maps outside it.
+        "parameter_split": parameter_split(
+            parameters, train_neuron_bias=model.brain.parameter_policy.train_neuron_bias
+        ),
         # Audit 4: how ommatidia reach the photoreceptors, and each eye's drive.
         "receptor_map": {
             "method": input_map.method,
@@ -694,19 +700,25 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
     neurons = graph.neurons
     types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
 
-    def score(candidate: ConnectomeClipModel) -> dict[str, object]:
-        prediction = candidate.run(parameters, test.features, test.time_mask)
+    def score(
+        candidate: ConnectomeClipModel, weights: BrainParameters = parameters
+    ) -> dict[str, object]:
+        prediction = candidate.run(weights, test.features, test.time_mask)
         return {
             "test": evaluate_temporal(prediction, test, threshold),
             "test_visible": evaluate_temporal(prediction, test, threshold, visible),
             "test_occluded": evaluate_temporal(prediction, test, threshold, occluded),
-            "test_actions": _clip_action_report(candidate, parameters, dataset, test, model_config),
+            "test_actions": _clip_action_report(candidate, weights, dataset, test, model_config),
             "test_clearance": _clip_clearance_report(
-                candidate, parameters, dataset, test, model_config
+                candidate, weights, dataset, test, model_config
             ),
         }
 
     results: dict[str, object] = {"intact": score(model)}
+    if np.size(parameters.egocentric_weights):
+        # Audit 5: the learned egocentric projection, outside the connectome, knocked out.
+        print("egocentric_projection: zeroing the learned PFN vector readout", flush=True)
+        results["egocentric_projection"] = score(model, without_egocentric(parameters))
     silenced: dict[str, object] = {}
     for name, cell_types in _knockout_groups(args.knockout).items():
         indexes = np.flatnonzero(np.isin(types, cell_types))

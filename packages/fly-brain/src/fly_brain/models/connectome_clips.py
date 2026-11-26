@@ -12,7 +12,7 @@ and the same balanced localisation loss and evaluator as the recurrent (GRU) con
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -1095,3 +1095,52 @@ def _turn_sign_changes(
             changes[row, step] = previous != 0.0 and sign != previous
             previous = sign
     return changes
+
+
+#: BrainParameters fields that belong to the connectome's own synapses and neurons, and the
+#: learned maps outside it (audit 5).
+_INSIDE = {
+    "edge_gain": ("edge_gain",),
+    "neuron_bias": ("neuron_bias",),
+    "release_threshold": ("release_threshold",),
+    "plasticity_rule": ("plastic_log_rate", "plastic_threshold", "plastic_log_decay"),
+}
+_OUTSIDE = {
+    "egocentric_projection": ("egocentric_weights",),
+    "gate": ("gate_weights", "gate_bias"),
+    "localisation_readout": ("readout_weights", "readout_bias"),
+    "action_head": ("action_weights", "action_bias"),
+    "clearance_readout": ("clearance_weights", "clearance_bias"),
+}
+
+
+def parameter_split(
+    parameters: BrainParameters, *, train_neuron_bias: bool = True
+) -> dict[str, Any]:
+    """Trained parameter counts inside the connectome (synapse gains, biases, thresholds, the
+    plasticity rule) and in the learned maps outside it (egocentric projection, write gate,
+    readouts), so a result's share explained by the wiring can be judged (audit 5). Neuron
+    biases count only when they are trained; otherwise they are listed as fixed."""
+
+    def count(groups: dict[str, tuple[str, ...]]) -> dict[str, int]:
+        return {
+            name: int(sum(np.size(getattr(parameters, field)) for field in fields))
+            for name, fields in groups.items()
+        }
+
+    inside, outside = count(_INSIDE), count(_OUTSIDE)
+    fixed: dict[str, int] = {}
+    if not train_neuron_bias:
+        fixed["neuron_bias"] = inside.pop("neuron_bias")
+    return {
+        "inside": inside,
+        "outside": outside,
+        "fixed": fixed,
+        "inside_total": sum(inside.values()),
+        "outside_total": sum(outside.values()),
+    }
+
+
+def without_egocentric(parameters: BrainParameters) -> BrainParameters:
+    """The egocentric projection knocked out: its readout weights set to zero (audit 5)."""
+    return parameters._replace(egocentric_weights=jnp.zeros_like(parameters.egocentric_weights))
