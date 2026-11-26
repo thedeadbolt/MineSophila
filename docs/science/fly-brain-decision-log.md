@@ -718,3 +718,19 @@ The user asked Claude to decide these.
   - The verdict on issues 2, 5 and 7 waits for `probe-stage-signal` and the action eval on
     the trained runs.
   - If the new dynamics win, v2 and its arms switch to them.
+
+## 2026-11-26: Calibration sets each neuron's centre and each type's spread
+
+- **Decision:** `calibrate-dynamics` centres each neuron on its release threshold (or rest):
+  a per-type part goes into the trained resting potential and the neuron's remainder into
+  its fixed bias. Input scales then bring each type's frame-to-frame std to 0.1, and types
+  more than 5% saturated are scaled down.
+- **Evidence:** five variants are compared in ADR 0037. Mean-level targets rewarded
+  constant offsets and lost the honey's side in the visual stages. The chosen variant
+  leaves at most 11% of frames saturated, and no stage silent.
+- **Consequences:**
+  - Side AUC at the steering outputs stays at about 0.57 untrained in every variant. That
+    is training's job, and Check B decides it.
+  - Check B was restarted (`check-b-resume2.sh`, `-r2` run folders). The first run trained
+    for 2 hours, then ran out of GPU memory in evaluation before saving. Fixed:
+    evaluation runs in chunks of clips, and the checkpoint is saved first.
