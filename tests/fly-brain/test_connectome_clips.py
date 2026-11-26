@@ -112,6 +112,22 @@ def test_clip_model_truncation_changes_gradients_not_predictions() -> None:
     np.testing.assert_allclose(chunked.direction, whole.direction, atol=1e-6)
 
 
+def test_clip_model_runs_in_chunks_of_clips_with_the_same_prediction() -> None:
+    model = ConnectomeClipModel(compiled_brain(), transitions_per_frame=2)
+    parameters = model.initialize(seed=1)
+    batch = clips()
+
+    whole = model.run(parameters, batch.features, batch.time_mask, chunk=None)
+    assert batch.features.shape[0] % 4 != 0  # chunks of 4 leave a padded last chunk
+    for chunk in (1, 4):
+        chunked = model.run(parameters, batch.features, batch.time_mask, chunk=chunk)
+        np.testing.assert_allclose(
+            chunked.presence_probability, whole.presence_probability, rtol=1e-6
+        )
+        np.testing.assert_allclose(chunked.direction, whole.direction, atol=1e-6)
+        np.testing.assert_array_equal(chunked.time_mask, batch.time_mask)
+
+
 def test_clip_model_carries_state_across_frames() -> None:
     model = ConnectomeClipModel(compiled_brain(), transitions_per_frame=1)
     parameters = model.initialize(seed=1)

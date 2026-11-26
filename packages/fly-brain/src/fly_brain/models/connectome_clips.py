@@ -239,14 +239,17 @@ class ConnectomeClipModel:
         parameters: BrainParameters,
         port_values: NDArray[np.float32],
         time_mask: NDArray[np.bool_],
+        *,
+        chunk: int | None = 16,
     ) -> NDArray[np.float32]:
         """Predicted ray nearness (B, T, 18)."""
         if self.clearance_head is None:
             raise ValueError("this model has no clearance head")
         values, mask = self._check(port_values, time_mask)
         apply = jax.jit(partial(_apply_all, model=self, truncation_steps=values.shape[1]))
-        outputs = apply(parameters, jnp.asarray(values), jnp.asarray(mask))
-        return np.asarray(jax.device_get(outputs["clearance"]), dtype=np.float32)
+        return _in_chunks(
+            lambda v, m: apply(parameters, v, m)["clearance"], values, mask, chunk
+        ).astype(np.float32)
 
     def with_action_parameters(
         self, parameters: BrainParameters, seed: int = 0, targets: ActionTargets | None = None
@@ -290,15 +293,17 @@ class ConnectomeClipModel:
         parameters: BrainParameters,
         port_values: NDArray[np.float32],
         time_mask: NDArray[np.bool_],
+        *,
+        chunk: int | None = 16,
     ) -> NDArray[np.float32]:
         """Predicted teacher commands (B, T, action columns), in teacher units."""
         if self.action_head is None:
             raise ValueError("this model has no action head")
         values, mask = self._check(port_values, time_mask)
         apply = jax.jit(partial(_apply_outputs, model=self, truncation_steps=values.shape[1]))
-        _, _, actions = apply(parameters, jnp.asarray(values), jnp.asarray(mask))
+        actions = _in_chunks(lambda v, m: apply(parameters, v, m)[2], values, mask, chunk)
         scales = np.asarray(self.action_head.scales, dtype=np.float32)
-        return (np.asarray(jax.device_get(actions)) * scales).astype(np.float32)
+        return (actions * scales).astype(np.float32)
 
     def run(
         self,
@@ -307,14 +312,17 @@ class ConnectomeClipModel:
         time_mask: NDArray[np.bool_],
         *,
         truncation_steps: int | None = None,
+        chunk: int | None = 16,
     ) -> TemporalPrediction:
+        """Predictions for every clip, ``chunk`` clips at a time (None: all at once). A whole
+        evaluation split at once runs a 73k-neuron model out of GPU memory."""
         values, mask = self._check(port_values, time_mask)
         apply = jax.jit(
             partial(
                 _apply_truncated, model=self, truncation_steps=truncation_steps or values.shape[1]
             )
         )
-        raw = np.asarray(jax.device_get(apply(parameters, jnp.asarray(values), jnp.asarray(mask))))
+        raw = _in_chunks(lambda v, m: apply(parameters, v, m), values, mask, chunk)
         return _prediction(raw, mask)
 
     def activity(
@@ -1018,6 +1026,32 @@ def _apply_all(
             parts.setdefault(name, []).append(value)
         state = jax.tree.map(jax.lax.stop_gradient, state)
     return {name: jnp.concatenate(value, axis=1) for name, value in parts.items()}
+
+
+def _in_chunks(
+    apply: Callable[[jax.Array, jax.Array], jax.Array],
+    values: NDArray[np.float32],
+    mask: NDArray[np.bool_],
+    chunk: int | None,
+) -> NDArray[np.float32]:
+    """``apply`` over ``chunk`` clips at a time (None: all at once), joined along the clips.
+    The last chunk is padded with masked-out clips so every chunk shares one compiled shape:
+    a whole evaluation split at once runs a 73k-neuron model out of GPU memory."""
+    size = values.shape[0] if chunk is None else max(1, min(chunk, values.shape[0]))
+    parts: list[NDArray[np.float32]] = []
+    for start in range(0, values.shape[0], size):
+        part_values, part_mask = values[start : start + size], mask[start : start + size]
+        short = size - part_values.shape[0]
+        if short:
+            part_values = np.concatenate(
+                [part_values, np.zeros((short, *part_values.shape[1:]), part_values.dtype)]
+            )
+            part_mask = np.concatenate(
+                [part_mask, np.zeros((short, *part_mask.shape[1:]), part_mask.dtype)]
+            )
+        out = apply(jnp.asarray(part_values), jnp.asarray(part_mask))  # pyright: ignore[reportUnknownMemberType]
+        parts.append(np.asarray(jax.device_get(out))[: size - short])
+    return np.concatenate(parts)
 
 
 def _prediction(raw: NDArray[np.float32], mask: NDArray[np.bool_]) -> TemporalPrediction:
