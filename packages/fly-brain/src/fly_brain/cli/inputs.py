@@ -158,6 +158,7 @@ def connectome_batch(
 #: The ``sensory_features.frontend.kind`` each ``input_transform`` writes into a port cache.
 FRONTEND_KINDS = {
     "receptor": "direct_receptor",
+    "receptor_contrast": "contrast_receptor",
     "per_eye_mean": "per_eye_mean",
     "regional_mean": "regional_mean",
     "spatial_coverage": "frozen_spatial_coverage",
@@ -200,12 +201,15 @@ def connectome_frontend(
     input_map: ReceptorInputMap,
     batch_size: int,
 ) -> tuple[ConnectomeInputTransform, dict[str, object]]:
-    if config.input_transform == "receptor":
+    if config.input_transform in {"receptor", "receptor_contrast"}:
         if checkpoint is not None:
             raise ValueError("frontend checkpoint requires a learned input transform")
-        direct = DirectReceptorInputTransform(input_map)
+        contrast = config.input_transform == "receptor_contrast"
+        direct = DirectReceptorInputTransform(
+            input_map, contrast=contrast, eyes=layout.eyes if contrast else None
+        )
         return direct, {
-            "kind": "direct_receptor",
+            "kind": FRONTEND_KINDS[config.input_transform],
             "biological_status": direct.biological_status.value,
             "frozen_parameter_count": 0,
         }

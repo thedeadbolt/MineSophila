@@ -634,3 +634,22 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - The orientation relies on fly-vision's dorsal-rim placement. If it is wrong, front and
     back may still be off by 60°, and the rank-map arm and the 60° alternative are how to
     tell.
+
+## 2026-11-26: The teacher's sighting threshold stays at 2.5°, justified by Check A
+
+- **Decision:** `min_visible_degrees` stays 2.5. Fly-brain audit 11 asked for it to be set
+  from Check A, not from half the ommatidial spacing.
+- **Evidence (Check A, level 1, 57 test scenes):** the best receptor model (fly-vision's 1,724
+  ommatidia, 20,000 steps) finds visible honey of 2.5–5° on 93.5% of frames (154 frames),
+  median direction error 0.9°, and of 5°+ on 99.9% (1,610 frames). RGB through the same eye
+  gives 89.6% at 2.5–5° (8,000 steps). Level 1 has no visible honey smaller than 2.5°: every
+  honey is within 16 blocks. So the threshold is reliable where it applies, and nothing in
+  level 1 says whether a lower one would be.
+- **Consequences:**
+  - The threshold is revisited when level-2 data puts honey beyond 23 blocks, by
+    Check A per visible angle on that data.
+  - Imitation is reported per distance band by the shared action evaluator (audit 9), so
+    level-1 results can be read per band.
+  - A contrast-normalised receptor arm (`input_transform: "receptor_contrast"`, config
+    `…-fb-threshold-receptor-contrast-v1`) is ready for when the connectome misses honey
+    that Check A shows is in the receptors.

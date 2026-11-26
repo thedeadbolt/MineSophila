@@ -51,9 +51,9 @@ class ConnectomeModelConfig:
         "visual_projection",
     )
     readout_components: tuple[str, ...] = ("visual_projection",)
-    input_transform: Literal["receptor", "per_eye_mean", "regional_mean", "spatial_coverage"] = (
-        "receptor"
-    )
+    input_transform: Literal[
+        "receptor", "receptor_contrast", "per_eye_mean", "regional_mean", "spatial_coverage"
+    ] = "receptor"
     # How ommatidia reach the photoreceptors (audit 4): "retinotopic" by each photoreceptor's
     # medulla column (``connectome.retinotopy``); "rank" by eye, receptor class and sorted body
     # ID, which scrambles the image (kept as the control arm).
@@ -249,6 +249,7 @@ class ConnectomeModelConfig:
             raise ValueError("readout components must be unique selected components")
         if self.input_transform not in {
             "receptor",
+            "receptor_contrast",
             "per_eye_mean",
             "regional_mean",
             "spatial_coverage",
@@ -352,6 +353,16 @@ class DirectReceptorInputTransform:
     frontend (``input_transform: "receptor"``, audit 2)."""
 
     input_map: ReceptorInputMap
+    # Audit 11 arm: feed contrast, I / mean(I) - 1 per frame, eye and receptor channel (a
+    # global light adaptation), instead of raw responses. ``eyes`` names each site's eye.
+    contrast: bool = False
+    eyes: tuple[Eye, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if self.contrast and (
+            self.eyes is None or len(self.eyes) != self.input_map.source_site_ids.size
+        ):
+            raise ValueError("the contrast arm needs every site's eyes")
 
     @property
     def biological_status(self) -> BiologicalStatus:
@@ -362,7 +373,17 @@ class DirectReceptorInputTransform:
         return 0
 
     def transform(self, batch: SpatialBatch) -> NDArray[np.float32]:
-        return self.input_map.transform(batch.signals, valid=batch.valid)
+        signals = np.asarray(batch.signals, dtype=np.float64)
+        if self.contrast:
+            assert self.eyes is not None
+            eyes = np.asarray([eye.value for eye in self.eyes])
+            contrast = np.zeros_like(signals)
+            for eye in np.unique(eyes):
+                sites = (eyes == eye) & np.asarray(batch.valid, dtype=np.bool_)
+                mean = signals[:, sites].mean(axis=1, keepdims=True)
+                contrast[:, sites] = signals[:, sites] / np.maximum(mean, 1e-12) - 1.0
+            signals = contrast
+        return self.input_map.transform(signals, valid=batch.valid)
 
 
 @dataclass(frozen=True)

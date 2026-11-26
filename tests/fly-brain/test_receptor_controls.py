@@ -325,3 +325,26 @@ def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
         step = controller.agent().step(values)
         assert controller.columns == (0, 2, 3)
         assert step.actions.shape == (3,)
+
+
+def test_the_contrast_arm_divides_each_eye_and_channel_by_its_mean() -> None:
+    # Audit 11: a one-ommatidium change is small next to sky and floor in raw responses; the
+    # contrast arm feeds I / mean(I) - 1 per eye and channel, like global light adaptation.
+    mapping = input_map()
+    valid = np.array([True, True, True, True])
+    signals = np.ones((1, 4, 3)) * np.array([2.0, 4.0, 8.0])
+    signals[0, 0] *= 1.5  # one left ommatidium brighter
+
+    eyes = (Eye.LEFT, Eye.LEFT, Eye.RIGHT, Eye.RIGHT)
+    contrast = DirectReceptorInputTransform(mapping, contrast=True, eyes=eyes)
+    batch = spatial(signals, valid)
+
+    expected = signals.copy()
+    for eye in (slice(0, 2), slice(2, 4)):
+        expected[:, eye] = signals[:, eye] / signals[:, eye].mean(axis=1, keepdims=True) - 1.0
+    np.testing.assert_allclose(
+        contrast.transform(batch), mapping.transform(expected, valid=valid), atol=1e-6
+    )
+    assert np.abs(expected[:, 2:4]).max() < 1e-12  # the uniform right eye has no contrast
+    with pytest.raises(ValueError, match="eyes"):
+        DirectReceptorInputTransform(mapping, contrast=True)
