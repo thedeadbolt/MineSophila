@@ -11,11 +11,11 @@ from typing import Any, cast
 import jax
 import numpy as np
 
+from fly_brain.cli.actions import input_kind, is_shortcut_input
 from fly_brain.cli.common import git_revision
 from fly_brain.cli.evaluation import (
     evaluate_temporal,
     select_temporal_threshold,
-    static_temporal_prediction,
     temporal_diagnostics,
 )
 from fly_brain.datasets import (
@@ -35,6 +35,11 @@ def train_recurrent_command(args: argparse.Namespace) -> int:
         args.config
     )
     dataset = CachedClipDataset.load(args.cache)
+    if is_shortcut_input(dataset):
+        raise ValueError(
+            f"this cache's inputs ({input_kind(dataset)}) are the frozen spatial-coverage "
+            "frontend's outputs, the shortcut the 2026-11-25 reset removed"
+        )
     train = dataset.batch("train", include_context=include_context, feature_group=feature_group)
     validation = dataset.batch(
         "validation", include_context=include_context, feature_group=feature_group
@@ -56,28 +61,6 @@ def train_recurrent_command(args: argparse.Namespace) -> int:
             if split == "test"
         }
     )
-    static_report: dict[str, object] | None = None
-    if feature_group is None:
-        static_validation = static_temporal_prediction(validation)
-        static_threshold = select_temporal_threshold(static_validation, validation)
-        static_test = static_temporal_prediction(test)
-        static_report = {
-            "validation": evaluate_temporal(static_validation, validation, static_threshold),
-            "test": evaluate_temporal(static_test, test, static_threshold),
-            "test_visible": evaluate_temporal(static_test, test, static_threshold, visible),
-            "test_occluded": evaluate_temporal(static_test, test, static_threshold, occluded),
-            "test_by_clip_type": {
-                clip_type: evaluate_temporal(
-                    static_test,
-                    test,
-                    static_threshold,
-                    dataset.clip_type_mask("test", clip_type),
-                )
-                for clip_type in test_clip_types
-            },
-            "temporal_diagnostics": temporal_diagnostics(static_test, test, visible),
-            "selected_presence_threshold": static_threshold,
-        }
     report: dict[str, object] = {
         "format": "fly-brain-recurrent-report-v1",
         "git_revision": git_revision(),
@@ -112,7 +95,6 @@ def train_recurrent_command(args: argparse.Namespace) -> int:
             for clip_type in test_clip_types
         },
         "temporal_diagnostics": temporal_diagnostics(test_prediction, test, visible),
-        "static_frontend": static_report,
         "runtime": {
             "backend": jax.default_backend(),
             "wall_seconds": time.perf_counter() - started,

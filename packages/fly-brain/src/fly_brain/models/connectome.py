@@ -22,9 +22,6 @@ from fly_brain.contracts import Eye
 from fly_brain.contracts._arrays import readonly
 from fly_brain.models.spatial import (
     SpatialBatch,
-    SpatialLocalizationModel,
-    SpatialParameters,
-    SpatialTopology,
 )
 from fly_brain.tasks import HoneyLocalizationPrediction
 
@@ -51,9 +48,9 @@ class ConnectomeModelConfig:
         "visual_projection",
     )
     readout_components: tuple[str, ...] = ("visual_projection",)
-    input_transform: Literal[
-        "receptor", "receptor_contrast", "per_eye_mean", "regional_mean", "spatial_coverage"
-    ] = "receptor"
+    input_transform: Literal["receptor", "receptor_contrast", "per_eye_mean", "regional_mean"] = (
+        "receptor"
+    )
     # How ommatidia reach the photoreceptors (audit 4): "retinotopic" by each photoreceptor's
     # medulla column (``connectome.retinotopy``); "rank" by eye, receptor class and sorted body
     # ID, which scrambles the image (kept as the control arm).
@@ -252,7 +249,6 @@ class ConnectomeModelConfig:
             "receptor_contrast",
             "per_eye_mean",
             "regional_mean",
-            "spatial_coverage",
         }:
             raise ValueError(f"unsupported input transform {self.input_transform!r}")
         if self.regional_azimuth_bins < 1 or self.regional_elevation_bins < 1:
@@ -436,35 +432,6 @@ class ReceptorPoolingInputTransform:
     @property
     def parameter_count(self) -> int:
         return 0
-
-
-@dataclass(frozen=True)
-class SpatialCoverageInputTransform:
-    """Use a frozen spatial model as an explicit learned sensory shortcut."""
-
-    model: SpatialLocalizationModel
-    parameters: SpatialParameters
-    topology: SpatialTopology
-    input_map: ReceptorInputMap
-    batch_size: int = 64
-    biological_status: BiologicalStatus = BiologicalStatus.SHORTCUT
-
-    def transform(self, batch: SpatialBatch) -> NDArray[np.float32]:
-        prediction = self.model.predict(
-            self.parameters,
-            batch,
-            self.topology,
-            batch_size=self.batch_size,
-        )
-        if prediction.coverage is None:
-            raise ValueError("spatial coverage transform requires coverage predictions")
-        channels = len(self.input_map.source_channel_names)
-        signals = np.repeat(prediction.coverage[:, :, None], channels, axis=2)
-        return self.input_map.transform(signals, valid=batch.valid)
-
-    @property
-    def parameter_count(self) -> int:
-        return sum(int(value.size) for value in self.parameters)
 
 
 @dataclass(frozen=True)

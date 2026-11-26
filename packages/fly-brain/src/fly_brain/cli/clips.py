@@ -15,7 +15,6 @@ from fly_brain.cli.evaluation import still_targets
 from fly_brain.cli.inputs import (
     connectome_frontend,
     input_map_sha256,
-    load_spatial_frontend,
     sensor_layout,
 )
 from fly_brain.connectome import (
@@ -46,31 +45,8 @@ from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama
 
 
-def prepare_clips_command(args: argparse.Namespace) -> int:
-    model, parameters, topology = load_spatial_frontend(args.frontend_checkpoint)
-    print(f"preparing clips from {args.dataset} -> {args.out}", flush=True)
-
-    def progress(done: int, total: int) -> None:
-        print(f"  {done}/{total} clips", flush=True)
-
-    converted = convert_honey_factory_clips(
-        args.dataset,
-        args.out,
-        matrix_cache=args.matrix_cache,
-        spatial_model=model,
-        spatial_parameters=parameters,
-        spatial_topology=topology,
-        frontend_checkpoint_sha256=file_sha256(args.frontend_checkpoint),
-        prediction_batch_size=args.prediction_batch_size,
-        frame_selection=args.frame_selection,
-        progress=progress,
-    )
-    print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
-    return 0
-
-
 def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
-    model_config, training_config = load_connectome_config(args.config)
+    model_config, _ = load_connectome_config(args.config)
     layout = sensor_layout(args.layout_cache)
     graph, _, components, input_map, compiler = build_connectome(
         layout, args.connectome_root, model_config
@@ -86,13 +62,7 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
     if checkpoint_graph != graph.graph_sha256:
         raise ValueError("connectome checkpoint graph does not match the compiled graph")
     parameters = BrainParameters(**cast(Any, parameter_values))
-    frontend, frontend_manifest = connectome_frontend(
-        model_config,
-        args.frontend_checkpoint,
-        layout,
-        input_map,
-        training_config.batch_size,
-    )
+    frontend, frontend_manifest = connectome_frontend(model_config, layout, input_map)
     selected = tuple(args.activity_components)
     neuron_ids = np.unique(np.concatenate([components[name].neuron_ids for name in selected]))
     feature_groups = {
@@ -114,8 +84,6 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
         args.dataset,
         args.out,
         matrix_cache=args.matrix_cache,
-        frontend_checkpoint_sha256=_checkpoint_sha256(args.frontend_checkpoint),
-        prediction_batch_size=args.prediction_batch_size,
         frame_selection=args.frame_selection,
         sensory_transform=transform.transform,
         sensory_feature_manifest={
@@ -248,13 +216,7 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
     model_config = load_any_connectome_model(args.config)
     layout = sensor_layout(args.layout_cache)
     graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
-    frontend, frontend_manifest = connectome_frontend(
-        model_config,
-        args.frontend_checkpoint,
-        layout,
-        input_map,
-        args.prediction_batch_size,
-    )
+    frontend, frontend_manifest = connectome_frontend(model_config, layout, input_map)
     print(f"preparing port clips from {args.dataset} -> {args.out}", flush=True)
 
     def progress(done: int, total: int) -> None:
@@ -264,8 +226,6 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
         args.dataset,
         args.out,
         matrix_cache=args.matrix_cache,
-        frontend_checkpoint_sha256=_checkpoint_sha256(args.frontend_checkpoint),
-        prediction_batch_size=args.prediction_batch_size,
         frame_selection=args.frame_selection,
         sensory_transform=frontend.transform,
         sensory_feature_manifest={
@@ -290,7 +250,7 @@ def derive_port_clips_command(args: argparse.Namespace) -> int:
         raise ValueError("derive-port-clips serves receptor and receptor_contrast configs")
     layout = sensor_layout(args.layout_cache)
     graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
-    frontend, frontend_manifest = connectome_frontend(model_config, None, layout, input_map, 64)
+    frontend, frontend_manifest = connectome_frontend(model_config, layout, input_map)
     eye = FlyEye(
         default_lattice(),
         honey_factory_panorama(args.width, args.height),
@@ -361,10 +321,6 @@ def prepare_receptor_clips_command(args: argparse.Namespace) -> int:
     )
     print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
     return 0
-
-
-def _checkpoint_sha256(path: Path | None) -> str | None:
-    return None if path is None else file_sha256(path)
 
 
 def merge_clip_caches_command(args: argparse.Namespace) -> int:

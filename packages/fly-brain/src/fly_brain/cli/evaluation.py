@@ -42,19 +42,6 @@ def evaluate_actions(prediction: ActionPrediction, batch: ActionTemporalBatch) -
     }
 
 
-def static_temporal_prediction(batch: TemporalBatch) -> TemporalPrediction:
-    if batch.input_width < 4:
-        raise ValueError("temporal cache lacks the four spatial frontend features")
-    directions = batch.features[:, :, 1:4]
-    norms = np.linalg.norm(directions, axis=2, keepdims=True)
-    directions = np.divide(
-        directions,
-        np.maximum(norms, 1e-6),
-        out=np.zeros_like(directions),
-    )
-    return TemporalPrediction(batch.features[:, :, 0], directions, batch.time_mask)
-
-
 def select_temporal_threshold(prediction: TemporalPrediction, batch: TemporalBatch) -> float:
     mask = batch.time_mask
     probabilities = prediction.presence_probability[mask]

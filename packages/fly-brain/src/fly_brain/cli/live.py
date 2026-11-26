@@ -28,7 +28,6 @@ from fly_brain.cli.build import (
 )
 from fly_brain.cli.common import (
     COMPARED_ACTION_COLUMNS,
-    file_sha256,
     git_revision,
     mean_or_none,
 )
@@ -199,14 +198,8 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     # Audit 3: live must see through the frontend the run's training cache was built with.
     trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
-    check_cache_frontend(
-        model_config,
-        cast(dict[str, Any], trained["dataset"]["sensory_features"]),
-        frontend_sha256=(
-            None if args.frontend_checkpoint is None else file_sha256(args.frontend_checkpoint)
-        ),
-    )
-    frontend, _ = connectome_frontend(model_config, args.frontend_checkpoint, layout, input_map, 64)
+    check_cache_frontend(model_config, cast(dict[str, Any], trained["dataset"]["sensory_features"]))
+    frontend, _ = connectome_frontend(model_config, layout, input_map)
     lattice = default_lattice()
     eye = _live_eye(args)
     pen = model_config.self_motion_input == "pen_yaw"

@@ -19,3 +19,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 11 | Far honey below one ommatidium, detectability unmeasured | fixed: Check A per band and angle on new data; 2.5° threshold kept as a logged decision (no smaller honey at level 1); contrast-normalised receptor arm |
 | 13 | Training frames lossy, live not | closed (user decision: lossy is fine); the unmeasured difference is noted for far-honey results |
 | 12 | Live evaluation tests one easy case | fixed: start modes turned, random, behind and no_honey (new Java reset option); per-mode episode length; summary records every argument, training dataset and seed, input kind, success with Wilson intervals by start distance and height; training seed refused; DAgger needs --teacher-kind |
+| — | Heatmap frontend code (follow-up) | removed at the user's request: spatial_coverage transform, --frontend-checkpoint, prepare-clips, shortcut arm, 41 configs; old frontend caches still refused |

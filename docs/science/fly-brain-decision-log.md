@@ -676,3 +676,20 @@ The user asked Claude to decide these.
   "spatial_coverage"`, the frozen-frontend shortcut the 2026-11-25 reset removed. The reset's
   "raw receptor input" was never written into the config. The audit's check (issue 3) would
   have refused it at training time. Version 2 sets `"receptor"`.
+
+## 2026-11-26: The frozen spatial-coverage frontend is removed
+
+- **Decision (the user's request):** the code that fed the brain the frozen spatial-coverage
+  frontend's heatmap is deleted, not kept as an arm:
+  - `input_transform: "spatial_coverage"` and `SpatialCoverageInputTransform`;
+  - `--frontend-checkpoint` on every command;
+  - `prepare-clips` (frontend presence and direction per frame) and the conversion path that
+    ran the frontend;
+  - the `train-recurrent` "static frontend" baseline;
+  - the `shortcut_arm` setting;
+  - the 41 configs that used it. Their runs are archived, and git keeps the files.
+- **What stays:** old caches built through the frontend are still recognised, and refused, by
+  every training command. The spatial network itself stays as a non-fly reference
+  (`train-spatial`, check A). It reads receptors and never feeds the brain.
+- **Why:** it handed the brain the honey's position (the 2026-11-25 reset), and the model
+  under test still had it set (found today). Keeping it as an arm only invited mistakes.

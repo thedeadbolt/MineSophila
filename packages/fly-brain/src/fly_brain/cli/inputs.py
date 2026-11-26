@@ -1,4 +1,4 @@
-"""Eye layouts, frozen frontends and the transforms that feed the connectome."""
+"""Eye layouts and the fixed transforms that feed receptor responses to the connectome."""
 
 import hashlib
 import json
@@ -8,7 +8,6 @@ from typing import Any, Literal, cast
 
 import numpy as np
 
-from fly_brain.cli.common import file_sha256
 from fly_brain.connectome import (
     ReceptorInputMap,
 )
@@ -16,20 +15,14 @@ from fly_brain.contracts import Eye, SensorLayout
 from fly_brain.datasets import (
     CachedStillDataset,
 )
-from fly_brain.experiments import load_checkpoint
 from fly_brain.models import (
     ConnectomeBatch,
     ConnectomeInputTransform,
     ConnectomeModelConfig,
     ReceptorPoolingInputTransform,
     SpatialBatch,
-    SpatialCoverageInputTransform,
-    SpatialLocalizationModel,
     SpatialModelConfig,
-    SpatialParameters,
-    SpatialTopology,
     SpatialTrainingConfig,
-    build_angular_topology,
 )
 from fly_brain.models.connectome import DirectReceptorInputTransform
 from fly_vision.config import FlyVisionConfig, config_hash
@@ -44,37 +37,6 @@ def input_map_sha256(input_map: ReceptorInputMap) -> str:
     }
     payload = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     return hashlib.sha256(payload.encode()).hexdigest()
-
-
-def load_spatial_frontend(
-    checkpoint: Path,
-) -> tuple[SpatialLocalizationModel, SpatialParameters, SpatialTopology]:
-    values, manifest = load_checkpoint(checkpoint)
-    raw_model = manifest.get("model")
-    if not isinstance(raw_model, dict):
-        raise ValueError("frontend checkpoint is not a spatial coverage model")
-    model_values = cast(dict[str, Any], raw_model)
-    if model_values.get("kind") != "spatial_coverage_localisation":
-        raise ValueError("frontend checkpoint is not a spatial coverage model")
-    config_fields = SpatialModelConfig.__dataclass_fields__
-    config = SpatialModelConfig(
-        **{name: value for name, value in model_values.items() if name in config_fields}
-    )
-    model = SpatialLocalizationModel(
-        int(model_values["channel_count"]), int(model_values["site_count"]), config
-    )
-    parameters = SpatialParameters(**cast(Any, values))
-    lattice = default_lattice()
-    directions = to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]).astype(
-        np.float32
-    )
-    topology = build_angular_topology(
-        directions,
-        lattice.eye,
-        neighbor_count=config.neighbor_count,
-        radius_deg=config.neighbor_radius_deg,
-    )
-    return model, parameters, topology
 
 
 def default_sensor_layout() -> SensorLayout:
@@ -161,21 +123,15 @@ FRONTEND_KINDS = {
     "receptor_contrast": "contrast_receptor",
     "per_eye_mean": "per_eye_mean",
     "regional_mean": "regional_mean",
-    "spatial_coverage": "frozen_spatial_coverage",
 }
 
 
-def check_cache_frontend(
-    config: ConnectomeModelConfig,
-    manifest: Mapping[str, Any],
-    *,
-    frontend_sha256: str | None = None,
-) -> None:
+def check_cache_frontend(config: ConnectomeModelConfig, manifest: Mapping[str, Any]) -> None:
     """Refuse a port cache built through another input transform than ``config``'s (audit 3).
 
-    The receptor input map does not depend on the transform, so its hash alone would let a
-    spatial-coverage cache train a "receptor" model. For a learned frontend, a given
-    ``frontend_sha256`` (live) must also be the checkpoint the cache was built with."""
+    The receptor input map does not depend on the transform, so its hash alone would let an
+    old cache built through the removed spatial-coverage frontend (``frozen_spatial_coverage``)
+    train a receptor model."""
     raw = manifest.get("frontend")
     if not isinstance(raw, dict):
         raise ValueError("the port cache does not record its frontend; rebuild it")
@@ -186,24 +142,15 @@ def check_cache_frontend(
             f"the config's input_transform {config.input_transform!r} needs a cache built "
             f"through {expected!r}, but this one was built through {frontend.get('kind')!r}"
         )
-    recorded = frontend.get("checkpoint_sha256")
-    if frontend_sha256 is not None and recorded != frontend_sha256:
-        raise ValueError(
-            f"the frontend checkpoint ({frontend_sha256[:12]}) is not the one the cache was "
-            f"built with ({str(recorded)[:12]})"
-        )
 
 
 def connectome_frontend(
-    config: ConnectomeModelConfig,
-    checkpoint: Path | None,
-    layout: SensorLayout,
-    input_map: ReceptorInputMap,
-    batch_size: int,
+    config: ConnectomeModelConfig, layout: SensorLayout, input_map: ReceptorInputMap
 ) -> tuple[ConnectomeInputTransform, dict[str, object]]:
+    """The fixed transform from receptor responses to the connectome's photoreceptor ports:
+    raw receptors, their contrast, or a pooled control. No learned frontend exists any more;
+    the frozen spatial-coverage heatmap handed the brain the answer (the 2026-11-25 reset)."""
     if config.input_transform in {"receptor", "receptor_contrast"}:
-        if checkpoint is not None:
-            raise ValueError("frontend checkpoint requires a learned input transform")
         contrast = config.input_transform == "receptor_contrast"
         direct = DirectReceptorInputTransform(
             input_map, contrast=contrast, eyes=layout.eyes if contrast else None
@@ -213,58 +160,19 @@ def connectome_frontend(
             "biological_status": direct.biological_status.value,
             "frozen_parameter_count": 0,
         }
-    if config.input_transform in {"per_eye_mean", "regional_mean"}:
-        if checkpoint is not None:
-            raise ValueError("pooling input transforms do not use a frontend checkpoint")
-        transform = ReceptorPoolingInputTransform(
-            cast(Literal["per_eye_mean", "regional_mean"], config.input_transform),
-            layout.eyes,
-            input_map,
-            config.regional_azimuth_bins,
-            config.regional_elevation_bins,
-        )
-        return transform, {
-            "kind": config.input_transform,
-            "biological_status": transform.biological_status.value,
-            "azimuth_bins": config.regional_azimuth_bins,
-            "elevation_bins": config.regional_elevation_bins,
-            "frozen_parameter_count": 0,
-        }
-    if checkpoint is None:
-        raise ValueError("spatial_coverage input requires --frontend-checkpoint")
-    values, manifest = load_checkpoint(checkpoint)
-    raw_model_values = manifest.get("model")
-    if not isinstance(raw_model_values, dict):
-        raise ValueError("frontend checkpoint is not a spatial coverage model")
-    model_values = cast(dict[str, Any], raw_model_values)
-    if model_values.get("kind") != ("spatial_coverage_localisation"):
-        raise ValueError("frontend checkpoint is not a spatial coverage model")
-    config_fields = SpatialModelConfig.__dataclass_fields__
-    spatial_config = SpatialModelConfig(
-        **{name: value for name, value in model_values.items() if name in config_fields}
-    )
-    spatial_model = SpatialLocalizationModel(
-        int(model_values["channel_count"]),
-        int(model_values["site_count"]),
-        spatial_config,
-    )
-    parameters = SpatialParameters(**cast(Any, values))
-    lattice = default_lattice()
-    topology = build_angular_topology(
-        layout.directions,
-        lattice.eye,
-        neighbor_count=spatial_config.neighbor_count,
-        radius_deg=spatial_config.neighbor_radius_deg,
-    )
-    transform = SpatialCoverageInputTransform(
-        spatial_model, parameters, topology, input_map, batch_size
+    transform = ReceptorPoolingInputTransform(
+        cast(Literal["per_eye_mean", "regional_mean"], config.input_transform),
+        layout.eyes,
+        input_map,
+        config.regional_azimuth_bins,
+        config.regional_elevation_bins,
     )
     return transform, {
-        "kind": "frozen_spatial_coverage",
+        "kind": config.input_transform,
         "biological_status": transform.biological_status.value,
-        "checkpoint": str(checkpoint),
-        "checkpoint_sha256": file_sha256(checkpoint),
-        "frozen_parameter_count": transform.parameter_count,
+        "azimuth_bins": config.regional_azimuth_bins,
+        "elevation_bins": config.regional_elevation_bins,
+        "frozen_parameter_count": 0,
     }
 
 

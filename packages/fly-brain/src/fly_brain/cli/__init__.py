@@ -8,7 +8,6 @@ from fly_brain.cli.clips import (
     combine_clip_features_command,
     derive_port_clips_command,
     merge_clip_caches_command,
-    prepare_clips_command,
     prepare_connectome_clips_command,
     prepare_label_clips_command,
     prepare_port_clips_command,
@@ -53,8 +52,6 @@ def main(argv: list[str] | None = None) -> int:
         refuse_archived_paths(args)
         if args.command == "prepare-stills":
             return prepare_stills_command(args)
-        if args.command == "prepare-clips":
-            return prepare_clips_command(args)
         if args.command == "prepare-connectome-clips":
             return prepare_connectome_clips_command(args)
         if args.command == "combine-clip-features":

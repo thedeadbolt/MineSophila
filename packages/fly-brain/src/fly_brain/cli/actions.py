@@ -57,8 +57,6 @@ class ActionConfig:
     include_sensory: bool = True  # false: the senses-only control
     # Train on frames where the honey is hidden too, as the connectome does (audit 9).
     include_hidden: bool = True
-    # Audit 3: frontend outputs hand a model the answer; they train only as a named arm.
-    shortcut_arm: bool = False
     # Audit 6: the previous command lets a model copy the teacher; only as a named arm.
     copycat_arm: bool = False
     # ADR 0035 arm: train only on frames chosen with these teacher beliefs (empty: all).
@@ -105,7 +103,6 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             context_columns=columns,
             include_sensory=bool(model.pop("include_sensory", True)),
             include_hidden=bool(model.pop("include_hidden", True)),
-            shortcut_arm=bool(model.pop("shortcut_arm", False)),
             copycat_arm=bool(model.pop("copycat_arm", False)),
             action_beliefs=tuple(str(b) for b in model.pop("action_beliefs", ())),
             clip_type_shares={
@@ -234,7 +231,6 @@ def _gru(
             "hidden_width": model.hidden_width,
             "action_scales": config.action_scales,
             "context_columns": list(config.context_columns),
-            "shortcut_arm": config.shortcut_arm,
             "copycat_arm": config.copycat_arm,
             "parameter_count": sum(int(value.size) for value in result.parameters),
         },
@@ -301,10 +297,10 @@ def _dataset(args: argparse.Namespace, config: ActionConfig) -> CachedClipDatase
     dataset = CachedClipDataset.load(args.cache)
     dataset.require_observation_alignment()
     _check_columns(dataset, config.column_indexes)
-    if config.include_sensory and is_shortcut_input(dataset) and not config.shortcut_arm:
+    if config.include_sensory and is_shortcut_input(dataset):
         raise ValueError(
             f"this cache's inputs ({input_kind(dataset)}) are a frozen frontend's outputs, "
-            'the shortcut the reset removed; set "shortcut_arm": true to train it as that arm'
+            "the shortcut the 2026-11-25 reset removed"
         )
     return dataset
 

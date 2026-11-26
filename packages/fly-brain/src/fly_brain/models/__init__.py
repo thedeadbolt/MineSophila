@@ -16,7 +16,6 @@ from fly_brain.models.connectome import (
     ConnectomeTrainingConfig,
     ConnectomeTrainingResult,
     ReceptorPoolingInputTransform,
-    SpatialCoverageInputTransform,
     readout_scale,
     train_connectome,
 )
@@ -102,7 +101,6 @@ __all__ = [
     "RecurrentTrainingConfig",
     "RecurrentTrainingResult",
     "SpatialBatch",
-    "SpatialCoverageInputTransform",
     "SpatialLocalizationModel",
     "SpatialModelConfig",
     "SpatialParameters",

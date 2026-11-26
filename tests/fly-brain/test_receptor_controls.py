@@ -109,8 +109,8 @@ def test_raw_receptor_features_flatten_sites_and_zero_invalid_ones() -> None:
     assert features.sum() == 2 * 9
 
 
-def test_clip_conversion_without_a_transform_needs_a_frontend(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="frontend"):
+def test_clip_conversion_needs_a_sensory_transform(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="sensory transform"):
         convert_honey_factory_clips(tmp_path, tmp_path / "out.npz", matrix_cache=tmp_path)
 
 

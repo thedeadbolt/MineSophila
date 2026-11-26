@@ -31,15 +31,6 @@ def test_a_receptor_config_refuses_a_spatial_coverage_cache() -> None:
         check_cache_frontend(receptor, {"kind": "connectome_port_values"})
 
 
-def test_a_learned_frontend_must_be_the_one_the_cache_was_built_with() -> None:
-    spatial = ConnectomeModelConfig(input_transform="spatial_coverage")
-    cache = port_manifest("frozen_spatial_coverage", "ab")
-
-    check_cache_frontend(spatial, cache, frontend_sha256="ab")
-    with pytest.raises(ValueError, match="checkpoint"):
-        check_cache_frontend(spatial, cache, frontend_sha256="cd")
-
-
 def frontend_cache(tmp_path: Path) -> Path:
     frames = 6
     cached = CachedClipDataset(
@@ -71,9 +62,10 @@ def frontend_cache(tmp_path: Path) -> Path:
     return path
 
 
-def test_the_gru_refuses_frontend_outputs_unless_named_as_a_shortcut_arm(
+def test_the_gru_refuses_frontend_outputs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # The frozen spatial-coverage frontend is gone; its old caches can never train a model.
     cache = frontend_cache(tmp_path)
     config: dict[str, Any] = {
         "format": "fly-brain-recurrent-action-experiment-v1",
@@ -86,10 +78,3 @@ def test_the_gru_refuses_frontend_outputs_unless_named_as_a_shortcut_arm(
 
     assert main([*argv, "--run-dir", str(tmp_path / "run")]) == 1
     assert "shortcut" in capsys.readouterr().err
-
-    config["model"]["shortcut_arm"] = True
-    path.write_text(json.dumps(config))
-    assert main([*argv, "--run-dir", str(tmp_path / "arm")]) == 0
-    report = json.loads((tmp_path / "arm" / "report.json").read_text())
-    assert report["model"]["input_kind"] == "frozen_spatial_coverage_outputs"
-    assert report["model"]["shortcut_arm"] is True

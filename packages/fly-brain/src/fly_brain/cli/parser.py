@@ -8,7 +8,6 @@ from fly_brain.connectome.visual import (
 )
 
 SEED_HELP = "override the config's training seed (run each arm with at least three)"
-FRONTEND_HELP = "only for configs whose input_transform is a learned frontend (spatial_coverage)"
 LAYOUT_CACHE_HELP = (
     "optional: a stills cache whose eye layout must match fly-vision's default layout, which "
     "is used without one"
@@ -28,13 +27,6 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_argument("--out", required=True, type=Path)
     prepare.add_argument("--matrix-cache", required=True, type=Path)
     prepare.add_argument("--workers", type=int, default=1)
-    prepare_clips = commands.add_parser("prepare-clips")
-    prepare_clips.add_argument("dataset", type=Path)
-    prepare_clips.add_argument("--out", required=True, type=Path)
-    prepare_clips.add_argument("--matrix-cache", required=True, type=Path)
-    prepare_clips.add_argument("--frontend-checkpoint", required=True, type=Path)
-    prepare_clips.add_argument("--prediction-batch-size", type=int, default=64)
-    prepare_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
     prepare_connectome_clips = commands.add_parser("prepare-connectome-clips")
     prepare_connectome_clips.add_argument("dataset", type=Path)
     prepare_connectome_clips.add_argument("--out", required=True, type=Path)
@@ -43,7 +35,6 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_connectome_clips.add_argument("--connectome-root", required=True, type=Path)
     prepare_connectome_clips.add_argument("--config", required=True, type=Path)
     prepare_connectome_clips.add_argument("--connectome-checkpoint", required=True, type=Path)
-    prepare_connectome_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     prepare_connectome_clips.add_argument(
         "--activity-components", nargs="+", default=[VISUAL_KENYON_COMPONENT]
     )
@@ -54,7 +45,6 @@ def build_parser() -> argparse.ArgumentParser:
         default="carry",
         help="carry connectome state across frames or settle each frame from rest",
     )
-    prepare_connectome_clips.add_argument("--prediction-batch-size", type=int, default=64)
     prepare_connectome_clips.add_argument(
         "--frame-selection", choices=("all", "tick"), default="tick"
     )
@@ -92,8 +82,6 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     port_clips.add_argument("--connectome-root", required=True, type=Path)
     port_clips.add_argument("--config", required=True, type=Path)
-    port_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
-    port_clips.add_argument("--prediction-batch-size", type=int, default=64)
     port_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
     port_clips.add_argument(
         "--partial", action="store_true", help="accept a stopped run's finished clips"
@@ -469,7 +457,6 @@ def build_parser() -> argparse.ArgumentParser:
     connectome.add_argument("--input-map", required=True, type=Path)
     connectome.add_argument("--report", required=True, type=Path)
     connectome.add_argument("--checkpoint", required=True, type=Path)
-    connectome.add_argument("--frontend-checkpoint", type=Path)
     frames = commands.add_parser(
         "prepare-frames",
         help="cache strided clip frames and visible masks, downsampled, for vision models",
@@ -510,7 +497,6 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
     parser.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     parser.add_argument("--connectome-root", type=Path, help="needed for connectome runs")
-    parser.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     parser.add_argument("--matrix-cache", required=True, type=Path)
     parser.add_argument("--width", type=int, default=2480, help="PANORAMA_310 frame width")
     parser.add_argument("--height", type=int, default=1280, help="PANORAMA_310 frame height")

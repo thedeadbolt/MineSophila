@@ -26,9 +26,6 @@ from fly_brain.models import (
     ActionTemporalBatch,
     LocalizationBatch,
     SpatialBatch,
-    SpatialLocalizationModel,
-    SpatialParameters,
-    SpatialTopology,
     TemporalBatch,
 )
 from fly_vision.config import FlyVisionConfig, config_hash
@@ -1063,11 +1060,6 @@ def convert_honey_factory_clips(
     output_path: Path,
     *,
     matrix_cache: Path,
-    spatial_model: SpatialLocalizationModel | None = None,
-    spatial_parameters: SpatialParameters | None = None,
-    spatial_topology: SpatialTopology | None = None,
-    frontend_checkpoint_sha256: str | None = None,
-    prediction_batch_size: int = 64,
     frame_selection: Literal["all", "tick"] = "tick",
     sensory_transform: Callable[[SpatialBatch], NDArray[np.float32]] | None = None,
     sensory_feature_manifest: object | None = None,
@@ -1076,8 +1068,8 @@ def convert_honey_factory_clips(
     labels_only: bool = False,
     allow_partial: bool = False,
 ) -> CachedClipDataset:
-    """Convert RGB clips through fly-vision, then ``sensory_transform`` or, without one, a
-    frozen spatial frontend (presence and direction, a shortcut: audit 3).
+    """Convert RGB clips through fly-vision, then ``sensory_transform`` (raw receptors, or a
+    connectome's port values).
 
     With ``panorama_factor``, each row's RGB panorama is also area-downscaled by that factor
     and written beside the cache (``panorama_path``), for models that see pixels (audit 2).
@@ -1085,15 +1077,12 @@ def convert_honey_factory_clips(
     With ``labels_only``, no video is decoded and no eye sampled: the sensory features are one
     zero column, and every label, sense and teacher command is kept. Such a cache serves
     fits and controls that need no vision, such as the compass refit (audit 10)."""
-    frontend = (spatial_model, spatial_parameters, spatial_topology)
     if labels_only and (sensory_transform is not None or panorama_factor is not None):
         raise ValueError("a label-only cache takes no sensory transform or panoramas")
-    if not labels_only and sensory_transform is None and any(part is None for part in frontend):
-        raise ValueError("clip conversion without a sensory transform needs a spatial frontend")
+    if not labels_only and sensory_transform is None:
+        raise ValueError("clip conversion needs a sensory transform, or labels_only")
     if panorama_factor is not None and panorama_factor < 1:
         raise ValueError("panorama_factor must be positive")
-    if prediction_batch_size < 1:
-        raise ValueError("prediction_batch_size must be positive")
     if frame_selection not in {"all", "tick"}:
         raise ValueError("frame_selection must be 'all' or 'tick'")
     if sensory_transform is not None and sensory_feature_manifest is None:
@@ -1130,8 +1119,6 @@ def convert_honey_factory_clips(
     directions = to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]).astype(
         np.float32
     )
-    if spatial_model is not None and spatial_model.site_count != lattice.ommatidium_id.size:
-        raise ValueError("spatial frontend sites do not match the fly-vision lattice")
     panorama_rows = 0
     panorama_stream = None if panorama_factor is None else panorama_path(output_path).open("wb")
     clips = list(iter_clips(dataset_dir))
@@ -1197,11 +1184,7 @@ def convert_honey_factory_clips(
                     lattice,
                     directions,
                     records,
-                    sensory_transform,
-                    spatial_model,
-                    spatial_parameters,
-                    spatial_topology,
-                    prediction_batch_size,
+                    cast(Callable[[SpatialBatch], NDArray[np.float32]], sensory_transform),
                 )
             )
         context = context_adapter.convert(records)
@@ -1286,13 +1269,8 @@ def convert_honey_factory_clips(
             "lattice_hash": lattice_hash(lattice),
             "sensor_config_hash": config_hash(vision_config),
             "sensory_features": (
-                {"kind": LABELS_ONLY_KIND, "width": 1}
-                if labels_only
-                else ["presence_probability", "direction_x", "direction_y", "direction_z"]
-                if sensory_transform is None
-                else sensory_feature_manifest
+                {"kind": LABELS_ONLY_KIND, "width": 1} if labels_only else sensory_feature_manifest
             ),
-            "frontend_checkpoint_sha256": frontend_checkpoint_sha256,
             "frame_selection": frame_selection,
             "linger_labels": True,
             "action_alignment": OBSERVATION_ALIGNMENT,
@@ -1333,11 +1311,7 @@ def _sensory(
     lattice: Any,
     directions: NDArray[np.float32],
     records: Sequence[Mapping[str, Any]],
-    sensory_transform: Callable[[SpatialBatch], NDArray[np.float32]] | None,
-    spatial_model: SpatialLocalizationModel | None,
-    spatial_parameters: SpatialParameters | None,
-    spatial_topology: SpatialTopology | None,
-    prediction_batch_size: int,
+    sensory_transform: Callable[[SpatialBatch], NDArray[np.float32]],
 ) -> NDArray[np.float32]:
     """One clip's sensory features from its receptor signals (frames, sites, channels)."""
     batch = SpatialBatch(
@@ -1346,16 +1320,6 @@ def _sensory(
         np.zeros((signals.shape[0], lattice.ommatidium_id.size), dtype=np.float32),
         directions,
     )
-    if sensory_transform is None:
-        assert spatial_model is not None
-        assert spatial_parameters is not None
-        assert spatial_topology is not None
-        prediction = spatial_model.predict(
-            spatial_parameters, batch, spatial_topology, batch_size=prediction_batch_size
-        )
-        return np.concatenate(
-            [prediction.presence_probability[:, None], prediction.direction], axis=1
-        ).astype(np.float32)
     sensory = np.asarray(sensory_transform(batch), dtype=np.float32)
     if sensory.ndim != 2 or sensory.shape[0] != len(records):
         raise ValueError("clip sensory transform must return shape (frames, features)")

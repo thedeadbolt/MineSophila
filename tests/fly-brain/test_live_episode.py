@@ -343,7 +343,7 @@ def test_live_runs_start_turned_90_degrees_by_default() -> None:
 
     required = ["run-live", "--seed", "778", "--out-dir", "o", "--run-dir", "r"]
     required += ["--layout-cache", "l"]
-    required += ["--connectome-root", "c", "--frontend-checkpoint", "f", "--matrix-cache", "m"]
+    required += ["--connectome-root", "c", "--matrix-cache", "m"]
     assert build_parser().parse_args(required).turn_before_deg == 90.0
     assert build_parser().parse_args([*required, "--turn-before-deg", "0"]).turn_before_deg == 0.0
 
