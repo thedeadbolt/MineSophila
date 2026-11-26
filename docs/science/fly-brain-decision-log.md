@@ -653,3 +653,26 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - A contrast-normalised receptor arm (`input_transform: "receptor_contrast"`, config
     `…-fb-threshold-receptor-contrast-v1`) is ready for when the connectome misses honey
     that Check A shows is in the receptors.
+
+## 2026-11-26: Decisions delegated after the audit fixes
+
+The user asked Claude to decide these.
+- **ADR 0035 accepted:** level-1 imitation keeps the teacher's search labels, with
+  per-clip-type loss shares and separate reporting; dropping them stays an arm
+  (`action_beliefs`).
+- **Level-1 loss shares confirmed:** approach 0.5, pass-by 0.15, scan 0.15, no-honey 0.2
+  (entry above).
+- **Compass cap:** chosen by rule once the refits end. The cap goes up to 8 only if the cap-8
+  fit integrates yaw clearly better and its gains settle below 8; otherwise it stays 4. The user
+  thinks the neuron model (how the rate neurons fire), not the anatomy, is the likely
+  reason the fit wants stronger synapses, and there is no time to tune it now. A raised cap is
+  a workaround, not a claim about the synapses.
+- **No new data now:** the first fly-model comparison uses the 297 finished level-1 scenes,
+  the data the non-fly reference was trained on. Level 2 (needed for far honey) comes after
+  the first fly results. The full level-1 run is not restarted.
+- **Push and PR** after the final whole-branch review passes. The audit and dataset-bias issue
+  trees are not mirrored to GitHub for now.
+- **Found while doing this:** the fb-threshold v1 config still had `input_transform:
+  "spatial_coverage"`, the frozen-frontend shortcut the 2026-11-25 reset removed. The reset's
+  "raw receptor input" was never written into the config. The audit's check (issue 3) would
+  have refused it at training time. Version 2 sets `"receptor"`.

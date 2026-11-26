@@ -1,6 +1,6 @@
 # 0035: Search labels in level-1 imitation
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-26, decided by Claude at the user's request)
 - **Date:** 2026-11-26
 
 ## Context
