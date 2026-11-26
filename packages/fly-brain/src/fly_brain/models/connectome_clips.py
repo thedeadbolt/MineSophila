@@ -37,16 +37,33 @@ class ConnectomeClipTrainingConfig:
     weight_decay: float = 1e-5
     truncation_steps: int = 16
     seed: int = 0
+    # Audit 7: the presence and bearing readout loss, weighted (0 turns it off), and its
+    # targets: "teacher_belief" asks only for what the teacher knew (presence = it knows where
+    # honey is; bearing only then), "truth" for the scene's truth on every frame.
+    localisation_weight: float = 1.0
+    localisation_targets: str = "teacher_belief"
 
     def __post_init__(self) -> None:
         if self.steps < 1 or self.batch_size < 1:
             raise ValueError("clip training steps and batch size must be positive")
+        if not np.isfinite(self.localisation_weight) or self.localisation_weight < 0:
+            raise ValueError("localisation_weight must be non-negative")
+        if self.localisation_targets not in {"teacher_belief", "truth"}:
+            raise ValueError("localisation_targets must be 'teacher_belief' or 'truth'")
         if self.truncation_steps < 1:
             raise ValueError("truncation_steps must be positive")
         if not np.isfinite(self.learning_rate) or self.learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
         if not np.isfinite(self.weight_decay) or self.weight_decay < 0:
             raise ValueError("weight_decay must be non-negative")
+
+
+@dataclass(frozen=True)
+class LocalisationTargets:
+    """Presence targets (B, T) and the frames (B, T) the localisation loss scores (audit 7)."""
+
+    presence: NDArray[np.float32]
+    mask: NDArray[np.bool_]
 
 
 @dataclass(frozen=True)
@@ -448,6 +465,7 @@ def train_connectome_clips(
     progress_interval: int = 50,
     actions: ActionTargets | None = None,
     clearance: ClearanceTargets | None = None,
+    localisation: LocalisationTargets | None = None,
 ) -> ConnectomeClipTrainingResult:
     """Train with truncated backpropagation through time on randomly drawn clips.
 
@@ -456,6 +474,17 @@ def train_connectome_clips(
     """
     if batch.input_width != model.brain.input_width:
         raise ValueError("clip batch width does not match the compiled brain")
+    if localisation is not None and localisation.mask.shape != batch.time_mask.shape:
+        raise ValueError("localisation targets must match the clip batch (B, T)")
+    trains_goal = model.goal_auxiliary is not None and model.goal_auxiliary.weight != 0.0
+    if (
+        config.localisation_weight == 0.0
+        and actions is None
+        and clearance is None
+        and not trains_goal
+    ):
+        raise ValueError("localisation_weight 0 with no other target leaves nothing to train")
+    presence = batch.presence if localisation is None else localisation.presence
     if actions is not None:
         if model.action_head is None:
             raise ValueError("action targets need a model with an action head")
@@ -476,7 +505,14 @@ def train_connectome_clips(
     rng = np.random.default_rng(config.seed)
     lengths = batch.time_mask.sum(axis=1)
     loss_and_grad = jax.jit(
-        jax.value_and_grad(partial(_loss, model=model, truncation_steps=config.truncation_steps)),
+        jax.value_and_grad(
+            partial(
+                _loss,
+                model=model,
+                truncation_steps=config.truncation_steps,
+                localisation_weight=config.localisation_weight,
+            )
+        ),
         static_argnames=(),
     )
     losses: list[float] = []
@@ -504,11 +540,13 @@ def train_connectome_clips(
         if clearance is not None:
             extra["clearance"] = jnp.asarray(clearance.nearness[rows, :width])
             extra["clearance_mask"] = jnp.asarray(clearance.mask[rows, :width])
+        if localisation is not None:
+            extra["localisation_mask"] = jnp.asarray(localisation.mask[rows, :width])
         loss, gradients = loss_and_grad(
             parameters,
             jnp.asarray(batch.features[rows, :width]),
             jnp.asarray(batch.time_mask[rows, :width]),
-            jnp.asarray(batch.presence[rows, :width]),
+            jnp.asarray(presence[rows, :width]),
             jnp.asarray(batch.direction[rows, :width]),
             **extra,
         )
@@ -798,8 +836,11 @@ def _loss(
     action_weights: jax.Array | None = None,
     clearance: jax.Array | None = None,
     clearance_mask: jax.Array | None = None,
+    localisation_mask: jax.Array | None = None,
+    localisation_weight: float = 1.0,
 ) -> jax.Array:
     auxiliary = model.goal_auxiliary
+    scored = mask if localisation_mask is None else mask & localisation_mask
     head = model.action_head
     clear = model.clearance_head
     use_goal = auxiliary is not None and auxiliary.weight != 0.0
@@ -809,10 +850,10 @@ def _loss(
         raw = _apply_truncated(
             parameters, values, mask, model=model, truncation_steps=truncation_steps
         )
-        return temporal_localisation_loss(raw, mask, presence, direction)
+        return localisation_weight * temporal_localisation_loss(raw, scored, presence, direction)
     outputs = _apply_all(parameters, values, mask, model=model, truncation_steps=truncation_steps)
     raw, vectors, predicted = outputs["readout"], outputs.get("vectors"), outputs.get("actions")
-    total = temporal_localisation_loss(raw, mask, presence, direction)
+    total = localisation_weight * temporal_localisation_loss(raw, scored, presence, direction)
     if use_clearance:
         assert clear is not None
         assert clearance is not None

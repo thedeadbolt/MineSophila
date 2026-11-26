@@ -96,6 +96,8 @@
     "learning_rate": 0.001,
     "weight_decay": 1e-05,
     "truncation_steps": 128,
-    "seed": 0
+    "seed": 0,
+    "localisation_weight": 1.0,
+    "localisation_targets": "teacher_belief"
   }
 }

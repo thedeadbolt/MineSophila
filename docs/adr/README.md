@@ -39,3 +39,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Proposed |
 | [0033](0033-student-driven-clips.md) | Student-driven clips from the dataset generator | Proposed |
 | [0034](0034-pathfinding-collision-pathway-and-reactive-teacher.md) | Pathfinding through the collision pathway and a reactive teacher | Proposed |
+| [0035](0035-search-labels-in-level-1-imitation.md) | Search labels in level-1 imitation | Proposed |

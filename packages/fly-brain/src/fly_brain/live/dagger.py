@@ -24,7 +24,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import CLEARANCE_MAX_BLOCKS, CLEARANCE_RAYS
-from fly_brain.datasets.clips import OBSERVATION_ALIGNMENT, CachedClipDataset
+from fly_brain.datasets.clips import BELIEF_CODES, OBSERVATION_ALIGNMENT, CachedClipDataset
 from fly_vision.projection import to_unit
 
 EYE_HEIGHT_BLOCKS = 1.62
@@ -73,6 +73,14 @@ def _command_row(label: Mapping[str, Any] | None) -> tuple[NDArray[np.float32], 
     return np.array([float(command.get(name, 0.0)) for name in _ACTION_FIELDS], np.float32), True
 
 
+def _belief_code(label: Mapping[str, Any] | None) -> int:
+    """The live teacher's belief when it decided (audit 7), -1 when the label has none."""
+    belief = None if label is None else label.get("belief")
+    if not isinstance(belief, dict):
+        return -1
+    return BELIEF_CODES.get(str(cast(dict[str, Any], belief).get("source")), -1)
+
+
 def clearance_row(truth: Mapping[str, Any]) -> tuple[NDArray[np.float32], bool]:
     """The (18,) wall-then-drop clearance row from live truth (ADR 0034), and whether it has one."""
     clearance = truth.get("clearance")
@@ -119,6 +127,7 @@ class DaggerRecorder:
                 clearance,
                 cleared,
                 truth_distance(truth),
+                _belief_code(teacher_label),
             )
         )
 
@@ -151,6 +160,7 @@ class DaggerRecorder:
             clearance=np.stack([row[5] for row in rows]),
             clearance_mask=np.array([row[6] for row in rows], dtype=np.bool_),
             distance=np.array([row[7] for row in rows], dtype=np.float32),
+            belief=np.array([row[8] for row in rows], dtype=np.int8),
             clip_ids=tuple(str(clip["clip_id"]) for clip in self._clips),
             scene_ids=tuple(str(clip["scene_id"]) for clip in self._clips),
             splits=tuple("train" for _ in self._clips),
@@ -205,6 +215,8 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
         clearance_mask=np.concatenate([d.clearance_mask for d in datasets]),
         distance=np.concatenate([d.distance for d in datasets]),
         linger=np.concatenate([d.linger for d in datasets]),
+        belief=np.concatenate([d.belief for d in datasets]),
+        visible_degrees=np.concatenate([d.visible_degrees for d in datasets]),
         clip_ids=tuple(c for d in datasets for c in d.clip_ids),
         scene_ids=tuple(c for d in datasets for c in d.scene_ids),
         splits=tuple(c for d in datasets for c in d.splits),

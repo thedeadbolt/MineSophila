@@ -58,6 +58,8 @@ from fly_brain.models import (
 )
 from fly_brain.models.connectome_clips import (
     ClearanceTargets,
+    ConnectomeClipTrainingConfig,
+    LocalisationTargets,
     action_metrics,
     clearance_metrics,
 )
@@ -160,7 +162,16 @@ def _clip_action_report(
         "all": score(labelled),
         "visible": score(labelled & visible),
         "hidden": score(labelled & ~visible),
+        **{name: score(labelled & mask) for name, mask in dataset.knowledge_masks("test").items()},
     }
+
+
+def _localisation(
+    dataset: CachedClipDataset, config: ConnectomeClipTrainingConfig
+) -> LocalisationTargets:
+    """The configured localisation targets of the train split (audit 7)."""
+    targets = dataset.localisation_targets("train", config.localisation_targets)
+    return LocalisationTargets(targets.presence, targets.mask)
 
 
 def connectome_body_senses(config: ConnectomeModelConfig) -> tuple[str, ...]:
@@ -338,6 +349,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             include_hidden=model_config.action_include_hidden,
             still_weight=model_config.action_still_weight,
             mask_final_linger=model_config.action_mask_final_linger,
+            beliefs=model_config.action_beliefs,
         )
     )
     train_clearance = (
@@ -353,6 +365,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         progress=progress,
         actions=train_actions,
         clearance=train_clearance,
+        localisation=_localisation(dataset, training_config),
     )
     parameters = model.fold_readout_normalization(result.parameters)
     model = model.without_normalization()
@@ -432,6 +445,12 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         "test": evaluate_temporal(test_prediction, test, threshold),
         "test_visible": evaluate_temporal(test_prediction, test, threshold, visible),
         "test_occluded": evaluate_temporal(test_prediction, test, threshold, occluded),
+        # Audit 7: by what the teacher knew when it chose the frame's command.
+        "test_by_belief": {
+            name.removeprefix("belief_"): evaluate_temporal(test_prediction, test, threshold, mask)
+            for name, mask in dataset.knowledge_masks("test").items()
+            if name.startswith("belief_")
+        },
         "test_by_clip_type": {
             clip_type: evaluate_temporal(
                 test_prediction, test, threshold, dataset.clip_type_mask("test", clip_type)

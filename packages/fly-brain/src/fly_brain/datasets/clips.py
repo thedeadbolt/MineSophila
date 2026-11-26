@@ -48,6 +48,60 @@ OBSERVATION_ALIGNMENT = "chosen_from_this_frame"
 LEGACY_ALIGNMENT = "executed_this_tick"
 
 
+#: ``CachedClipDataset.belief`` codes; -1 is unknown.
+BELIEF_CODES = {"none": 0, "memory": 1, "seen": 2}
+
+
+@dataclass(frozen=True)
+class ClipLocalisationTargets:
+    presence: NDArray[np.float32]  # (B, T)
+    mask: NDArray[np.bool_]  # (B, T)
+
+
+def clip_beliefs(
+    records: Sequence[Mapping[str, Any]], source: NDArray[np.int64]
+) -> NDArray[np.int8]:
+    """Per row, the belief the teacher chose the row's command with: the belief recorded with
+    the command (``source``, from ``align_commands_to_observations``), -1 without one."""
+    codes = np.full(len(records), -1, dtype=np.int8)
+    for row, index in enumerate(source):
+        if index < 0:
+            continue
+        labels = cast(dict[str, Any], records[int(index)].get("tick_labels") or {})
+        belief = labels.get("belief")
+        if isinstance(belief, dict):
+            name = cast(dict[str, Any], belief).get("source")
+            codes[row] = BELIEF_CODES.get(str(name), -1)
+    return codes
+
+
+def teacher_visibility(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    width: int,
+    height: int,
+    min_pixels: int,
+    min_degrees: float,
+) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
+    """The honey's visible size in degrees (a PANORAMA_310 frame, at the visible centroid's
+    elevation) and whether the teacher's rule counts it as seen (``Perception``: at least
+    ``min_pixels`` pixels and, when ``min_degrees`` > 0, that many degrees)."""
+    degrees = np.zeros(len(records), dtype=np.float32)
+    pixels = np.zeros(len(records), dtype=np.int64)
+    for index, record in enumerate(records):
+        target = cast(dict[str, Any], record.get("target") or {})
+        pixels[index] = int(target.get("visible_pixels") or 0)
+        centroid = target.get("visible_centroid_xy")
+        if pixels[index] > 0 and isinstance(centroid, list):
+            elevation = 90.0 - 160.0 * float(cast(list[float], centroid)[1]) / height
+            area = (310.0 / width) * (160.0 / height) * np.cos(np.radians(elevation))
+            degrees[index] = np.sqrt(pixels[index] * area)
+    visible = pixels >= max(min_pixels, 1)
+    if min_degrees > 0:
+        visible &= degrees >= min_degrees
+    return degrees, visible
+
+
 def _check_chosen_from(record: Mapping[str, Any], tick: object) -> None:
     """A command the teacher chose on a sighting names the tick it saw the honey at."""
     belief = cast(dict[str, Any], record["tick_labels"]).get("belief")
@@ -134,6 +188,12 @@ class CachedClipDataset:
     # (frames,): ticks after the clip reached the honey (dataset bias 10); all False without
     # labels. ``metadata["linger_labels"]`` is true when the source labelled them.
     linger: NDArray[np.bool_] = dataclass_field(default_factory=_no_clearance_mask)
+    # (frames,): what the teacher knew when it chose the row's command (audit 7):
+    # ``BELIEF_CODES`` (0 none, 1 memory, 2 seen), -1 unknown or in older caches.
+    belief: NDArray[np.int8] = dataclass_field(default_factory=lambda: np.zeros(0, np.int8))
+    # (frames,): the honey's visible size in degrees (side of a square of its solid angle),
+    # NaN when unknown.
+    visible_degrees: NDArray[np.float32] = dataclass_field(default_factory=_no_distance)
 
     def __post_init__(self) -> None:
         sensory = np.asarray(self.sensory_features, dtype=np.float32)
@@ -180,6 +240,20 @@ class CachedClipDataset:
         )
         if linger.shape != (frames,):
             raise ValueError("cached clip linger flags must name every frame")
+        belief = (
+            np.full(frames, -1, np.int8)
+            if np.size(self.belief) == 0
+            else np.asarray(self.belief, dtype=np.int8)
+        )
+        degrees = (
+            np.full(frames, np.nan, np.float32)
+            if np.size(self.visible_degrees) == 0
+            else np.asarray(self.visible_degrees, dtype=np.float32)
+        )
+        if belief.shape != (frames,) or degrees.shape != (frames,):
+            raise ValueError("cached clip beliefs and visible angles must name every frame")
+        if np.any((belief < -1) | (belief > 2)):
+            raise ValueError("cached clip beliefs must be -1, 0, 1 or 2")
         if distance.shape != (frames,) or np.any(distance[np.isfinite(distance)] < 0):
             raise ValueError("cached clip distances must name every frame and not be negative")
         numerical = (sensory, context, presence, direction, actions, clearance)
@@ -210,6 +284,8 @@ class CachedClipDataset:
             ("clearance_mask", clearance_mask),
             ("distance", distance),
             ("linger", linger),
+            ("belief", belief),
+            ("visible_degrees", degrees),
         ):
             object.__setattr__(self, name, readonly(value))
 
@@ -345,6 +421,64 @@ class CachedClipDataset:
                 result[row, : stop - start] = True
         return result
 
+    def _padded(self, split: str, values: NDArray[Any], fill: object) -> NDArray[Any]:
+        """``values`` (frames,) laid out like ``batch(split)`` (B, T)."""
+        selected = [index for index, value in enumerate(self.splits) if value == split]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
+        maximum = max(int(self.offsets[index + 1] - self.offsets[index]) for index in selected)
+        result = np.full((len(selected), maximum), fill, dtype=values.dtype)
+        for row, clip_index in enumerate(selected):
+            start, stop = self.offsets[clip_index : clip_index + 2]
+            result[row, : stop - start] = values[start:stop]
+        return result
+
+    @property
+    def has_beliefs(self) -> bool:
+        return bool(np.any(self.belief >= 0))
+
+    def knowledge_masks(self, split: str) -> dict[str, NDArray[np.bool_]]:
+        """``batch(split)``-aligned masks for report splits: each teacher belief (when the cache
+        has them) and each clip type (audit 7)."""
+        masks: dict[str, NDArray[np.bool_]] = {}
+        if self.has_beliefs:
+            for name in BELIEF_CODES:
+                masks[f"belief_{name}"] = self.belief_mask(split, name)
+        types = {t for t, s in zip(self.clip_types, self.splits, strict=True) if s == split}
+        for clip_type in sorted(types):
+            masks[f"clip_type_{clip_type}"] = self.clip_type_mask(split, clip_type)
+        return masks
+
+    def belief_mask(self, split: str, source: str) -> NDArray[np.bool_]:
+        """Frames whose command the teacher chose with this belief (``seen``, ``memory``,
+        ``none``), aligned with ``batch(split)``."""
+        if source not in BELIEF_CODES:
+            raise ValueError(f"belief source must be one of {sorted(BELIEF_CODES)}")
+        return self._padded(split, self.belief == BELIEF_CODES[source], False)
+
+    def localisation_targets(self, split: str, targets: str) -> "ClipLocalisationTargets":
+        """Presence targets and scored frames for the localisation loss (audit 7).
+
+        ``truth``: presence is the honey being in the scene, on every frame. ``teacher_belief``:
+        presence is the teacher knowing where honey is (seen or remembered), so the bearing is
+        asked for only then; frames with an unknown belief are not scored."""
+        if targets == "truth":
+            presence = self._padded(split, self.presence, 0.0)
+            return ClipLocalisationTargets(
+                presence, self._padded(split, np.ones_like(self.visible), False)
+            )
+        if targets != "teacher_belief":
+            raise ValueError("localisation targets must be 'teacher_belief' or 'truth'")
+        if not self.has_beliefs:
+            raise ValueError(
+                "this cache has no teacher beliefs; rebuild it, or train with "
+                "localisation_targets 'truth'"
+            )
+        known = (self.belief >= BELIEF_CODES["memory"]).astype(np.float32)
+        return ClipLocalisationTargets(
+            self._padded(split, known, 0.0), self._padded(split, self.belief >= 0, False)
+        )
+
     def distance_band_mask(self, split: str, low: float, high: float) -> NDArray[np.bool_]:
         """A padded mask of the split's frames whose honey is ``low`` to ``high`` blocks away
         (low inclusive); frames without a known distance are never selected."""
@@ -409,21 +543,25 @@ class CachedClipDataset:
         include_sensory: bool = True,
         include_hidden: bool = False,
         pad_to: int = 1,
+        beliefs: Sequence[str] = (),
     ) -> "ClipActionSource":
         """The clips of ``action_batch(split, ...)``, gathered on demand (audit 2): a raw
         receptor cache is too wide to pad every clip at once. ``context_columns`` picks
         motion-context columns to append after the sensory features."""
         return ClipActionSource(
             self,
-            tuple(self._action_rows(split, include_hidden)),
+            tuple(self._action_rows(split, include_hidden, beliefs)),
             tuple(int(c) for c in context_columns),
             include_sensory,
             include_hidden,
             pad_to,
+            tuple(beliefs),
         )
 
-    def _action_rows(self, split: str, include_hidden: bool) -> list[int]:
-        labelled = self._action_mask(include_hidden)
+    def _action_rows(
+        self, split: str, include_hidden: bool, beliefs: Sequence[str] = ()
+    ) -> list[int]:
+        labelled = self._action_mask(include_hidden, beliefs)
         selected = [
             index
             for index, value in enumerate(self.splits)
@@ -443,9 +581,19 @@ class CachedClipDataset:
             visible[row, :length] = self.visible[start : start + length]
         return visible
 
-    def _action_mask(self, include_hidden: bool) -> NDArray[np.bool_]:
+    def _action_mask(self, include_hidden: bool, beliefs: Sequence[str] = ()) -> NDArray[np.bool_]:
         mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
-        return mask if include_hidden else mask & np.asarray(self.visible, dtype=np.bool_)
+        if not include_hidden:
+            mask = mask & np.asarray(self.visible, dtype=np.bool_)
+        if beliefs:
+            unknown = set(beliefs) - set(BELIEF_CODES)
+            if unknown or not self.has_beliefs:
+                raise ValueError(
+                    f"cannot select action beliefs {sorted(beliefs)}: "
+                    + (f"unknown {sorted(unknown)}" if unknown else "the cache has none")
+                )
+            mask = mask & np.isin(self.belief, [BELIEF_CODES[name] for name in beliefs])
+        return mask
 
     def clearance_targets(self, split: str) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
         """Clearance nearness ``1 - min(d, 6) / 6`` and its mask, aligned with ``batch(split)``.
@@ -475,6 +623,7 @@ class CachedClipDataset:
         still_weight: float | None = None,
         mask_final_linger: bool = False,
         mask_linger: bool = True,
+        beliefs: Sequence[str] = (),
     ) -> ActionTargets:
         """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``.
 
@@ -491,7 +640,7 @@ class CachedClipDataset:
             raise ValueError(f"cached clip dataset has no {split!r} clips")
         lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
         maximum = max(lengths)
-        labelled = self._action_mask(include_hidden)
+        labelled = self._action_mask(include_hidden, beliefs)
         actions = np.zeros(
             (len(selected), maximum, self.teacher_actions.shape[1]), dtype=np.float32
         )
@@ -532,6 +681,8 @@ class CachedClipDataset:
             clearance_mask=self.clearance_mask,
             distance=self.distance,
             linger=self.linger,
+            belief=self.belief,
+            visible_degrees=self.visible_degrees,
             clip_ids=np.asarray(self.clip_ids),
             scene_ids=np.asarray(self.scene_ids),
             splits=np.asarray(self.splits),
@@ -564,6 +715,12 @@ class CachedClipDataset:
                 ),
                 distance=(values["distance"] if "distance" in values.files else _no_distance()),
                 linger=(values["linger"] if "linger" in values.files else _no_clearance_mask()),
+                belief=(values["belief"] if "belief" in values.files else np.zeros(0, np.int8)),
+                visible_degrees=(
+                    values["visible_degrees"]
+                    if "visible_degrees" in values.files
+                    else _no_distance()
+                ),
             )
 
 
@@ -578,6 +735,7 @@ class ClipActionSource:
     include_sensory: bool = True
     include_hidden: bool = False
     pad_to: int = 1
+    beliefs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         width = self.dataset.motion_context.shape[1]
@@ -635,13 +793,36 @@ class ClipActionSource:
         self, index: NDArray[np.int64]
     ) -> tuple[NDArray[np.bool_], NDArray[np.bool_], NDArray[np.float32]]:
         """Sequence mask, action mask and teacher commands for ``frame_rows`` output."""
-        labelled = self.dataset._action_mask(self.include_hidden)  # pyright: ignore[reportPrivateUsage]
+        labelled = self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
+            self.include_hidden, self.beliefs
+        )
         sequence = index >= 0
         return (
             sequence,
             self._gather(labelled, index) & sequence,
             self._gather(self.dataset.teacher_actions, index),
         )
+
+    def frame_values(
+        self, values: NDArray[Any], index: NDArray[np.int64] | None = None
+    ) -> NDArray[Any]:
+        """Any per-frame array (frames, ...) laid out like ``frame_rows`` (B, T, ...)."""
+        return self._gather(np.asarray(values), self.frame_rows() if index is None else index)
+
+    def knowledge_masks(
+        self, index: NDArray[np.int64] | None = None
+    ) -> dict[str, NDArray[np.bool_]]:
+        """Masks for report splits: the teacher's belief (when known) and each clip type."""
+        layout = self.frame_rows() if index is None else index
+        masks: dict[str, NDArray[np.bool_]] = {}
+        if self.dataset.has_beliefs:
+            belief = self.frame_values(self.dataset.belief, layout)
+            for name, code in BELIEF_CODES.items():
+                masks[f"belief_{name}"] = (belief == code) & (layout >= 0)
+        types = np.asarray(self.dataset.clip_types)[list(self.clips)]
+        for clip_type in sorted(set(types.tolist())):
+            masks[f"clip_type_{clip_type}"] = (types == clip_type)[:, None] & (layout >= 0)
+        return masks
 
     def gather(self, rows: Sequence[int] | None = None) -> ActionTemporalBatch:
         index = self.frame_rows(rows)
@@ -675,6 +856,8 @@ _ALIGNED_CLIP_FIELDS = (
     "clearance_mask",
     "distance",
     "linger",
+    "belief",
+    "visible_degrees",
     "clip_ids",
     "scene_ids",
     "splits",
@@ -753,6 +936,8 @@ def combine_clip_features(
         clearance_mask=first.clearance_mask,
         distance=first.distance,
         linger=first.linger,
+        belief=first.belief,
+        visible_degrees=first.visible_degrees,
         clip_ids=first.clip_ids,
         scene_ids=first.scene_ids,
         splits=first.splits,
@@ -830,6 +1015,14 @@ def convert_honey_factory_clips(
     action_mask_rows: list[NDArray[np.bool_]] = []
     clearance_rows: list[NDArray[np.float32]] = []
     clearance_mask_rows: list[NDArray[np.bool_]] = []
+    belief_rows: list[NDArray[np.int8]] = []
+    degree_rows: list[NDArray[np.float32]] = []
+    teacher = cast(
+        dict[str, Any],
+        cast(dict[str, Any], manifest.get("generator") or {}).get("clips", {}).get("teacher", {}),
+    )
+    min_pixels = int(teacher.get("min_visible_pixels", 1))
+    min_degrees = float(teacher.get("min_visible_degrees", 0.0))
     offsets = [0]
     clip_ids: list[str] = []
     scene_ids: list[str] = []
@@ -883,9 +1076,14 @@ def convert_honey_factory_clips(
         presence, direction, visible = _clip_localisation_targets(records)
         distance_rows.append(_clip_distances(records))
         lingers = _clip_lingers(records)
+        degrees, teacher_visible = teacher_visibility(
+            records, width=width, height=height, min_pixels=min_pixels, min_degrees=min_degrees
+        )
         presence_rows.append(presence)
         direction_rows.append(direction)
-        visible_rows.append(visible)
+        # Audit 7: "visible" is the teacher's rule, not one pixel.
+        visible_rows.append(teacher_visible if min_degrees > 0 else visible)
+        degree_rows.append(degrees)
         teacher = teacher_adapter.add_to(
             BrainTargets(time_mask=np.ones(len(records), dtype=np.bool_)), records
         )
@@ -898,6 +1096,7 @@ def convert_honey_factory_clips(
         action_mask_rows.append(action_mask)
         # Linger flags mark commands given after the honey was reached: they move with them.
         linger_rows.append((source >= 0) & lingers[np.maximum(source, 0)])
+        belief_rows.append(clip_beliefs(records, source))
         clearance, clearance_mask = clearance_adapter.convert(records)
         clearance_rows.append(clearance)
         clearance_mask_rows.append(clearance_mask)
@@ -932,6 +1131,8 @@ def convert_honey_factory_clips(
         clearance_mask=np.concatenate(clearance_mask_rows),
         distance=np.concatenate(distance_rows),
         linger=np.concatenate(linger_rows),
+        belief=np.concatenate(belief_rows),
+        visible_degrees=np.concatenate(degree_rows),
         clip_ids=tuple(clip_ids),
         scene_ids=tuple(scene_ids),
         splits=tuple(splits),
@@ -952,6 +1153,11 @@ def convert_honey_factory_clips(
             "frame_selection": frame_selection,
             "linger_labels": True,
             "action_alignment": OBSERVATION_ALIGNMENT,
+            "visible_rule": (
+                {"min_visible_pixels": min_pixels, "min_visible_degrees": min_degrees}
+                if min_degrees > 0
+                else "any_pixel"
+            ),
             **({} if panorama is None else {"panorama": panorama}),
         },
     )

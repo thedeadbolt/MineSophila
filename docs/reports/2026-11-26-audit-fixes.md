@@ -11,3 +11,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 2 | Receptor path cannot run | fixed: no frontend needed; raw-receptor cache, receptor GRU, CNN + GRU; run-live drives all three |
 | 3 | Spatial-coverage cache can train a "receptor" model | fixed: frontend kind and checkpoint checked in training and live; GRU refuses frontend outputs unless a named shortcut arm |
 | 6 | Body senses predict the turn; GRU got the last command | fixed: named context columns (default = connectome senses), copycat arm guard, senses-only baseline in every action report, sign-change turn agreement |
+| 7 | Targets ask for what the fly cannot know | fixed: teacher belief and 2.5° visibility in caches; localisation targets from the belief by default, weight configurable; reports split by belief and clip type; ADR 0035 on search labels |

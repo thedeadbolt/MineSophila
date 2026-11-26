@@ -25,7 +25,7 @@ from fly_brain.adapters.honey_factory import CONTEXT_NAMES
 from fly_brain.cli.common import ACTION_NAMES, COMPARED_ACTION_COLUMNS, git_revision
 from fly_brain.cli.evaluation import evaluate_actions
 from fly_brain.datasets import CachedClipDataset
-from fly_brain.datasets.clips import load_panorama
+from fly_brain.datasets.clips import ClipActionSource, load_panorama
 from fly_brain.experiments import save_checkpoint
 from fly_brain.experiments.runs import finish_run, start_run
 from fly_brain.models import (
@@ -63,6 +63,8 @@ class ActionConfig:
     shortcut_arm: bool = False
     # Audit 6: the previous command lets a model copy the teacher; only as a named arm.
     copycat_arm: bool = False
+    # ADR 0035 arm: train only on frames chosen with these teacher beliefs (empty: all).
+    action_beliefs: tuple[str, ...] = ()
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
     @property
@@ -98,6 +100,7 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             include_hidden=bool(model.pop("include_hidden", False)),
             shortcut_arm=bool(model.pop("shortcut_arm", False)),
             copycat_arm=bool(model.pop("copycat_arm", False)),
+            action_beliefs=tuple(str(b) for b in model.pop("action_beliefs", ())),
             extra=model,
         )
     except (KeyError, TypeError, ValueError) as error:
@@ -171,15 +174,17 @@ def _finish(
 
 
 def action_report(
-    dataset: CachedClipDataset,
+    source: ClipActionSource,
     test: ActionTemporalBatch,
     prediction: ActionPrediction,
     include_hidden: bool,
 ) -> dict[str, object]:
-    """The same imitation scores as the connectome action head, for comparison."""
-    visible = dataset.action_visible("test", include_hidden=include_hidden)
-    visible = visible[:, : test.sequence_mask.shape[1]]
-    visible = np.pad(visible, [(0, 0), (0, test.sequence_mask.shape[1] - visible.shape[1])])
+    """The same imitation scores as the connectome action head, for comparison, also split by
+    the teacher's belief and by clip type (audit 7)."""
+    index = source.frame_rows()
+    steps = test.sequence_mask.shape[1]
+    index = np.pad(index, [(0, 0), (0, steps - index.shape[1])], constant_values=-1)
+    visible = source.frame_values(source.dataset.visible, index) & (index >= 0)
     predicted = prediction.values[..., list(COMPARED_ACTION_COLUMNS)]
     names = tuple(ACTION_NAMES[column] for column in COMPARED_ACTION_COLUMNS)
     labelled = test.action_mask & test.sequence_mask
@@ -194,6 +199,7 @@ def action_report(
         "all": score(labelled),
         "visible": score(labelled & visible),
         "hidden": score(labelled & ~visible),
+        **{name: score(labelled & mask) for name, mask in source.knowledge_masks(index).items()},
     }
 
 
@@ -209,6 +215,7 @@ def _gru(
             include_sensory=include_sensory,
             include_hidden=config.include_hidden,
             pad_to=config.training.truncation_steps,
+            beliefs=config.action_beliefs if split == "train" else (),
         )
         for split in ("train", "validation", "test")
     )
@@ -238,9 +245,7 @@ def _gru(
         },
         "validation": evaluate_actions(validation_prediction, validation_targets),
         "test": evaluate_actions(test_prediction, test_targets),
-        "test_actions": action_report(
-            dataset, test_targets, test_prediction, config.include_hidden
-        ),
+        "test_actions": action_report(test, test_targets, test_prediction, config.include_hidden),
     }
     return block, result.parameters, model
 
@@ -343,8 +348,10 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
     columns = config.column_indexes
     training = config.training
 
+    sources: dict[str, ClipActionSource] = {}
+
     def batch(split: str) -> PanoramaActionBatch:
-        source = dataset.action_source(
+        source = sources[split] = dataset.action_source(
             split,
             context_columns=columns or (0,),
             include_sensory=False,
@@ -403,7 +410,7 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
         "validation": evaluate_actions(validation_prediction, validation_targets),
         "test": evaluate_actions(test_prediction, test_targets),
         "test_actions": action_report(
-            dataset, test_targets, test_prediction, config.include_hidden
+            sources["test"], test_targets, test_prediction, config.include_hidden
         ),
     }
     report = _with_baseline(dataset, config, report)

@@ -98,6 +98,9 @@ class ConnectomeModelConfig:
     # count this much (None: 1), and the stand-still run ending a clip can be dropped.
     action_still_weight: float | None = None
     action_mask_final_linger: bool = False
+    # ADR 0035 arm: only frames whose command the teacher chose with these beliefs ("seen",
+    # "memory", "none") train the action head. Empty: every belief.
+    action_beliefs: tuple[str, ...] = ()
     # Clearance readout (ADR 0034): ray nearness read from these components' release, as an
     # auxiliary target weighted by clearance_weight. Empty: no clearance readout.
     clearance_components: tuple[str, ...] = ()
@@ -116,6 +119,9 @@ class ConnectomeModelConfig:
         object.__setattr__(self, "action_cell_types", tuple(self.action_cell_types))
         if self.action_cell_types and not self.action_components:
             raise ValueError("action_cell_types extend an action head; set action_components too")
+        object.__setattr__(self, "action_beliefs", tuple(self.action_beliefs))
+        if not set(self.action_beliefs) <= {"seen", "memory", "none"}:
+            raise ValueError("action_beliefs must name seen, memory or none")
         if self.action_still_weight is not None and not 0.0 <= self.action_still_weight <= 1.0:
             raise ValueError("action_still_weight must lie in [0, 1]")
         object.__setattr__(self, "action_columns", tuple(int(c) for c in self.action_columns))

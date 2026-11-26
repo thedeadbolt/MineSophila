@@ -42,6 +42,15 @@ public record FrameRecord(
 
 	/** What the teacher believed of the honey's position when it decided this tick. */
 	public record Belief(Source source, int @Nullable [] position, int observedTick) {
+		/** {@code {"source", "position", "observed_tick"}}, as tick labels and live teacher labels give it. */
+		public JsonObject toJson() {
+			JsonObject belief = new JsonObject();
+			belief.addProperty("source", this.source.jsonName());
+			belief.add("position", JsonWrite.nullable(this.position));
+			belief.addProperty("observed_tick", this.observedTick);
+			return belief;
+		}
+
 		public enum Source implements JsonEnum {
 			/** Visible in the observed frame: the teacher used its true position. */
 			SEEN,
@@ -128,15 +137,7 @@ public record FrameRecord(
 			tick.add("executed", labels.executed() == null ? JsonNull.INSTANCE : labels.executed().toJson());
 			tick.add("teacher", labels.teacher() == null ? JsonNull.INSTANCE : labels.teacher().toJson());
 			tick.add("teacher_mode", JsonWrite.nullable(labels.mode() == null ? null : labels.mode().jsonName()));
-			if (labels.belief() == null) {
-				tick.add("belief", JsonNull.INSTANCE);
-			} else {
-				JsonObject belief = new JsonObject();
-				belief.addProperty("source", labels.belief().source().jsonName());
-				belief.add("position", JsonWrite.nullable(labels.belief().position()));
-				belief.addProperty("observed_tick", labels.belief().observedTick());
-				tick.add("belief", belief);
-			}
+			tick.add("belief", labels.belief() == null ? JsonNull.INSTANCE : labels.belief().toJson());
 
 			tick.addProperty("drifting", labels.drifting());
 			tick.add("driver", JsonWrite.nullable(labels.driver() == null ? null : labels.driver().jsonName()));

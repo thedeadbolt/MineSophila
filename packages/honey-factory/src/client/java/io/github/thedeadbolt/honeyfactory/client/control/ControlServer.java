@@ -414,6 +414,10 @@ public final class ControlServer {
 			JsonObject label = new JsonObject();
 			label.add("command", decision.command().toJson());
 			label.addProperty("mode", decision.mode().jsonName());
+			// What the teacher knew when it chose (fly-brain audit 7), as clip tick labels give it.
+			if (decision.belief() != null) {
+				label.add("belief", decision.belief().toJson());
+			}
 			header.add("teacher_label", label);
 		}
 

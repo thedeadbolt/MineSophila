@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import io.github.thedeadbolt.honeyfactory.ContractExamples;
@@ -13,6 +14,19 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ContractPrimitivesTest {
+	@Test
+	void aBeliefWritesItsSourcePositionAndObservedTick() {
+		// Live teacher labels and clip tick labels share this form (fly-brain audit 7).
+		JsonObject seen = new FrameRecord.Belief(FrameRecord.Belief.Source.SEEN, new int[] {1, 64, -3}, 41).toJson();
+		JsonObject none = new FrameRecord.Belief(FrameRecord.Belief.Source.NONE, null, -1).toJson();
+
+		assertEquals("seen", seen.get("source").getAsString());
+		assertEquals(41, seen.get("observed_tick").getAsInt());
+		assertEquals(64, seen.getAsJsonArray("position").get(1).getAsInt());
+		assertEquals("none", none.get("source").getAsString());
+		assertTrue(none.get("position").isJsonNull());
+	}
+
 	@Test
 	void targetStatusFollowsTheSpecifiedOrder() {
 		assertEquals(TargetStatus.ABSENT, TargetStatus.derive(false, false, 0, 0));
