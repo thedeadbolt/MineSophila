@@ -118,9 +118,29 @@ def _forward(parameters: Parameters, images: jax.Array) -> jax.Array:
     return logits[:, :height, :width]
 
 
+def _component(mask: NDArray[np.bool_], seed: tuple[int, int]) -> NDArray[np.bool_]:
+    """The 4-connected part of ``mask`` that contains ``seed``."""
+    part = np.zeros_like(mask)
+    part[seed] = True
+    while True:
+        grown = part.copy()
+        grown[1:] |= part[:-1]
+        grown[:-1] |= part[1:]
+        grown[:, 1:] |= part[:, :-1]
+        grown[:, :-1] |= part[:, 1:]
+        grown &= mask
+        if (grown == part).all():
+            return part
+        part = grown
+
+
 def decode_heatmap(logits: NDArray[np.float32], window: int = 2) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """Per frame: presence (sigmoid of the peak), and the probability-weighted centre of the
-    ``2 window + 1`` square around the peak, in continuous pixel coordinates (centres at +0.5)."""
+    blob around the peak, in continuous pixel coordinates (centres at +0.5).
+
+    The blob is the 4-connected region of probability at least 0.5 that holds the peak, so a
+    near honey covering many pixels is centred as a whole, wherever its peak falls; a weak
+    peak (below 0.5) uses the ``2 window + 1`` square around it instead."""
     logits = np.asarray(logits, np.float64)
     count, height, width = logits.shape
     flat = logits.reshape(count, -1)
@@ -130,10 +150,14 @@ def decode_heatmap(logits: NDArray[np.float32], window: int = 2) -> tuple[NDArra
     x = np.empty(count)
     y = np.empty(count)
     for i in range(count):
-        y0, y1 = max(0, py[i] - window), min(height, py[i] + window + 1)
-        x0, x1 = max(0, px[i] - window), min(width, px[i] + window + 1)
-        weights = 1.0 / (1.0 + np.exp(-logits[i, y0:y1, x0:x1]))
-        ys, xs = np.mgrid[y0:y1, x0:x1]
+        probability = 1.0 / (1.0 + np.exp(-logits[i]))
+        if presence[i] >= 0.5:
+            region = _component(probability >= 0.5, (int(py[i]), int(px[i])))
+        else:
+            region = np.zeros((height, width), bool)
+            region[max(0, py[i] - window) : py[i] + window + 1, max(0, px[i] - window) : px[i] + window + 1] = True
+        ys, xs = np.nonzero(region)
+        weights = probability[ys, xs]
         total = weights.sum()
         x[i] = (weights * (xs + 0.5)).sum() / total
         y[i] = (weights * (ys + 0.5)).sum() / total

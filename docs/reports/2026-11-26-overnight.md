@@ -1,0 +1,108 @@
+# Overnight report, 2026-11-25 → 26
+
+Written as the work went; the newest entries are at the bottom of each section. Everything
+named here is committed on `feat/fly-brain-contracts` unless it says otherwise. Nothing was
+pushed.
+
+## 1. Teacher and generator fixes (before you went to sleep)
+
+| commit | what |
+|---|---|
+| d7574df | Grass floors always failed the in-game arena check (`WORLD_MISMATCH`): the floor palette spelled `grass_block` without its `[snowy=false]` state. Exactly the two grass scenes of the first smoke run crashed. A test now holds every block to one spelling. |
+| 0e37122 | The teacher sees the honey only once it spans **2.5°** (`clips.teacher.min_visible_degrees`, configurable; the validator checks it). The hybrid teacher **scans the blind sector, then walks to unsearched ground and scans again** (ground counts as searched within ~23 blocks, where honey still spans 2.5°). Search and no-honey clips are **400 ticks**. |
+| aff3890 | Dataset-bias issue 13 and the decision-log entry, with the bench table. |
+| 841181a | The level-1 dataset config (2000 scenes × 4 clips; approach, pass-by and scan only, since level 1 has nothing to hide honey behind). |
+
+Bench (level-3 evaluation scenes, simulated, 400 ticks): scan-then-search 18/19 visible
+starts and 53/57 hidden; plain wandering 19/19 and 54/57. At 200 ticks every teacher, A*
+included, missed about 30% of hidden starts, so 200 ticks was cutting searches short.
+
+## 2. In-game smoke test of the new teacher (12 scenes, 48 clips)
+
+- **Two false starts, both build races, not teacher bugs.** The six game instances each run
+  Gradle; when the build is stale (the mod's `buildInfo` records the git state, so any new
+  file in the repo makes it stale) they all recompile the same folder at once and some
+  crash. Fix in practice: build twice until up to date, then launch, and do not touch the
+  repo until every instance has started. Worth a proper fix later (build once in
+  `honey-factory-tools generate` before starting instances).
+- **Third try (`hybrid-l1-smoke4`): 0 validation errors** (including the new 2.5° check),
+  approach clips reached the honey 26/26, 0 falls, 0 teacher failures.
+- **No-honey clips (8):** each scans in place first (first step at ticks 11–31), then walks
+  ~75 blocks and turns 600–1000° in 400 ticks; coverage of the arena 100%. The behaviour you
+  asked for, instead of walking to an edge.
+- **Turned starts with the honey in the blind spot:** the teacher searched 5–6 ticks, saw it,
+  tracked it.
+- On level 1 the honey is always within ~16 blocks, so the 2.5° rule rarely bites there;
+  it matters from level 2 on.
+- Per-clip summary: `/mnt/fastvault/minesophila/work/2026-11-26/smoke4-behaviour.txt`.
+
+## 3. The level-1 dataset (running)
+
+- Config `packages/fly-brain/configs/hybrid-level1-v1.json`, output
+  `/mnt/fastvault/minesophila/datasets/hybrid-l1-v1`, world seed 2026116, started 00:55.
+- **Changed before launch: one frame per tick** (`frames_per_tick: 1`, was 3). Training only
+  ever reads each tick's labelled frame, so two thirds of the capture and encoding was
+  wasted, and six instances already saturate the CPU (load 60 on 32 cores). At 3 frames per
+  tick 2000 scenes would have taken ~14 h. Consequence: clip videos play at tick rate, not
+  three times smoother; nothing in fly-brain reads the in-between frames.
+- Note from the smoke data: no-honey clips are ~17% of clips but ~54% of ticks (400 ticks
+  each against 30–90 for an approach). See fly-brain audit issue 8.
+
+## 4. Non-fly vision model
+
+Research and design (from our data, not the literature):
+- Task per frame: is honey visible, and in which direction (longitude, elevation).
+- The honey is small: 2.5° is ~20 pixels across in the 2480-pixel panorama, ~2.5 pixels at
+  1/8 resolution; at 10 blocks it is ~45 pixels (5.7°).
+- Chosen: **segmentation** (a small U-Net predicting the honey's per-pixel cover, trained on
+  the mask video). Presence is the heatmap's peak; direction is the weighted centre around
+  the peak, converted to angles. Dense targets give a small, far honey many supervised
+  pixels, where a global classifier gets one label per frame.
+- Baseline: **colour only** (each pixel scored by its RGB distance to the honey's mean
+  colour). It measures how much of a level is "find the yellow"; level 1 has nothing
+  honey-coloured but the honey, so colour should already do well there, and level 1b or 2
+  is where a learned model must earn its keep.
+- Evaluation: presence (balanced accuracy, recall, false alarms) and direction error in
+  degrees, by distance band and by the honey's visible size (<1°, 1–2.5°, 2.5–5°, 5°+), and a
+  "teacher-visible" subset (≥2.5°), with 95% intervals over scenes.
+
+Code (8576a4a): `fly-brain prepare-frames`, `fly-brain train-heatmap`;
+`datasets/frames.py`, `models/heatmap.py`, `tasks/heatmap_eval.py`, `experiments/heatmap.py`,
+config `configs/heatmap-level1-v1.json`. Tests: frame cache (synthetic ffmpeg clip), the model
+learning small blobs, the evaluation.
+
+Bug found while testing on real clips: a tick's labelled frame is the one that ends it
+(`partial_tick` 1.0), not sub-frame 0 (which is mid-tick except at tick 0). Fixed before any
+training.
+
+## 5. Fly-brain audit
+
+Done by a subagent, read-only, as a local issue tree: `docs/issues/fly-brain-audit/`
+(README + 14 issues, all open, none on GitHub). The headline issues:
+
+1. **(high) Targets are one tick off from what the model sees.** A clip's target command is
+   stored with the frame recorded after that command ran, but the teacher chose it from the
+   frame before. Offline the model can read the answer off the motion it is shown; live it
+   must decide first. On the smoke data the same-row yaw rate predicts the teacher's turn
+   with 2.47°/tick mean error, against 2.93 for what is available live. DAgger recordings are
+   aligned the live way, so mixing them mixes two alignments.
+2. **(high) The receptor input path cannot run anywhere yet.** Every clip-cache command and
+   `run-live` require `--frontend-checkpoint`, which a receptor config refuses.
+3. **(high) Training does not check which input transform a cache was built with**, so a
+   spatial-coverage (shortcut) cache would silently train a "receptor" config.
+4. **(high) Ommatidia are mapped to photoreceptors by sorted body ID**, which scrambles the
+   image at the first synapse; shared cell-type gains cannot undo it. L1 and Mi1 have column
+   coordinates that could give a proper retinotopic mapping.
+5. **(medium) Learned dense maps outside the connectome carry vision to steering** (all
+   ~9,200 visual projection neurons into a 2-D vector fed to the PFNs), so a steering success
+   cannot yet be credited to the circuit.
+
+Issues 6–14 (medium/low) are: previous-command columns still in the GRU path; targets the fly
+cannot know (truth presence on unseen frames, search labels from the teacher's map); no-honey
+search dominating level-1 ticks; reports not like for like and single seeds; compass gains
+fitted on archived data and stuck at the cap; small honey below one ommatidium; live
+evaluation gaps (200-step default, no hidden or no-honey episodes, seeds that can replay
+training scenes); lossy training frames against raw live frames; configs pointing at archived
+folders. The README lists what was checked and found clean.
+
+I have not acted on any audit issue (you asked for an audit only).

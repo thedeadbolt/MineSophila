@@ -37,6 +37,17 @@ def test_decoding_finds_the_peak_and_its_weighted_centre() -> None:
     assert presence[1] < 0.01
 
 
+def test_the_centre_is_the_whole_blobs_not_the_peaks() -> None:
+    """A near honey covers many pixels; its centre is the blob's, wherever the peak falls in it."""
+    logits = np.full((1, 40, 60), -8.0)
+    logits[0, 10:30, 20:40] = 2.0
+    logits[0, 10, 20] = 6.0  # the peak sits in the blob's corner
+    logits[0, 35, 5] = 1.0  # a separate weaker blob is not part of it
+    presence, x, y = decode_heatmap(logits)
+    assert x[0] == pytest.approx(30.0, abs=0.3)
+    assert y[0] == pytest.approx(20.0, abs=0.3)
+
+
 def test_it_learns_to_find_small_blobs() -> None:
     images, masks, visible, centres = _blobs(600, seed=1)
     config = HeatmapConfig(widths=(8, 16, 16), steps=300, batch_size=32, learning_rate=3e-3)
