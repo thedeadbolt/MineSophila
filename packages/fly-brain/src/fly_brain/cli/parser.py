@@ -86,6 +86,13 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument(
         "--partial", action="store_true", help="accept a stopped run's finished clips"
     )
+    eye_image = commands.add_parser(
+        "derive-eye-image", help="a raw-receptor cache whose panorama is the fly-eye image"
+    )
+    eye_image.add_argument("receptor_cache", type=Path)
+    eye_image.add_argument("--out", required=True, type=Path)
+    eye_image.add_argument("--rows", type=int, default=64)
+    eye_image.add_argument("--columns", type=int, default=128)
     derive = commands.add_parser(
         "derive-port-clips",
         help="compute a receptor config's port-value cache from a raw-receptor cache",
