@@ -140,7 +140,7 @@ def test_an_episode_times_out_or_records_a_failure() -> None:
 
 
 def test_scene_indexes_accept_lists_and_ranges() -> None:
-    from fly_brain.cli import _scene_indexes  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.live import _scene_indexes  # pyright: ignore[reportPrivateUsage]
 
     assert _scene_indexes("0") == [0]
     assert _scene_indexes("1,3") == [1, 3]
@@ -183,7 +183,7 @@ def test_a_turned_start_spins_the_body_before_the_agent_drives() -> None:
 
 
 def test_turn_signs_are_fixed_per_scene_and_use_both_directions() -> None:
-    from fly_brain.cli import _turn_sign  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.live import _turn_sign  # pyright: ignore[reportPrivateUsage]
 
     signs = [_turn_sign(778, index) for index in range(20)]
 
@@ -338,13 +338,13 @@ def test_episode_counts_touch_ticks() -> None:
 def test_live_runs_start_turned_90_degrees_by_default() -> None:
     """The standard live evaluation turns the body 90 degrees before the brain drives, so a
     blind walker gets no free run at honey ahead of the viewpoint; 0 restores the old start."""
-    from fly_brain.cli import _parser  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.parser import build_parser  # pyright: ignore[reportPrivateUsage]
 
     required = ["run-live", "--seed", "778", "--out-dir", "o", "--run-dir", "r"]
     required += ["--layout-cache", "l"]
     required += ["--connectome-root", "c", "--frontend-checkpoint", "f", "--matrix-cache", "m"]
-    assert _parser().parse_args(required).turn_before_deg == 90.0
-    assert _parser().parse_args([*required, "--turn-before-deg", "0"]).turn_before_deg == 0.0
+    assert build_parser().parse_args(required).turn_before_deg == 90.0
+    assert build_parser().parse_args([*required, "--turn-before-deg", "0"]).turn_before_deg == 0.0
 
 
 class FakeVideo:
@@ -366,7 +366,7 @@ def test_an_episode_hands_each_driven_frame_and_its_tick_to_a_video() -> None:
 
 
 def test_an_episode_can_raise_the_honey_and_the_cli_reads_a_height_range() -> None:
-    from fly_brain.cli import _target_height  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.live import _target_height  # pyright: ignore[reportPrivateUsage]
 
     connection = FakeConnection(10.0)
     episode(connection, FakeAgent(1.0), max_steps=1, target={"height_blocks": [1, 3]})
@@ -413,12 +413,13 @@ def test_trace_rows_become_per_step_columns_for_a_live_trace() -> None:
 def test_trace_live_takes_its_caches_from_the_recorded_inputs_unless_given() -> None:
     from pathlib import Path
 
-    from fly_brain.cli import _parser, _trace_live_sources  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.parser import build_parser  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.traces import _trace_live_sources  # pyright: ignore[reportPrivateUsage]
 
     header = {"episode": {"run_dir": "/r", "layout_cache": "/l.npz", "connectome_root": "/c"}}
-    bare = _parser().parse_args(["trace-live", "out"])
+    bare = build_parser().parse_args(["trace-live", "out"])
     assert _trace_live_sources(bare, header) == (Path("/r"), Path("/l.npz"), Path("/c"))
-    given = _parser().parse_args(["trace-live", "out", "--layout-cache", "/x.npz"])
+    given = build_parser().parse_args(["trace-live", "out", "--layout-cache", "/x.npz"])
     assert _trace_live_sources(given, header)[1] == Path("/x.npz")
     with pytest.raises(ValueError, match="layout"):
         _trace_live_sources(bare, {"episode": {"run_dir": "/r"}})

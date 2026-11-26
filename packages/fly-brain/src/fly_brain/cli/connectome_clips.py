@@ -1,0 +1,525 @@
+"""Training and knocking out connectome models on clip caches."""
+
+import argparse
+import json
+import resource
+import sys
+import time
+from dataclasses import asdict, replace
+from typing import Any, cast
+
+import jax
+import numpy as np
+from numpy.typing import NDArray
+
+from fly_brain.adapters.honey_factory import TOUCH_CONTEXT_NAMES
+from fly_brain.cli.build import (
+    PEN_TYPES,
+    SELF_MOTION_PORT,
+    TOUCH_PORT,
+    build_connectome,
+    build_goal_auxiliary,
+    clip_action_head,
+    clip_clearance_head,
+    connectome_clip_batch,
+    fitted_compass,
+    fitted_goal,
+    load_connectome_clip_config,
+    ring_compass_operating_point,
+    self_motion_neurons,
+    touch_neurons,
+    transfer_checkpoint,
+)
+from fly_brain.cli.common import ACTION_NAMES, file_sha256, git_revision
+from fly_brain.cli.evaluation import (
+    evaluate_temporal,
+    select_temporal_threshold,
+    split_scenes,
+    temporal_diagnostics,
+)
+from fly_brain.cli.inputs import cached_sensor_layout, input_map_sha256
+from fly_brain.connectome import (
+    BrainParameters,
+)
+from fly_brain.connectome.central_complex import (
+    GOAL_MEMORY_TYPES,
+)
+from fly_brain.datasets import (
+    CachedClipDataset,
+    CachedStillDataset,
+)
+from fly_brain.experiments import load_checkpoint, save_checkpoint
+from fly_brain.experiments.runs import finish_run, list_runs, start_run
+from fly_brain.models import (
+    ConnectomeClipModel,
+    ConnectomeModelConfig,
+    TemporalBatch,
+    train_connectome_clips,
+)
+from fly_brain.models.connectome_clips import (
+    ClearanceTargets,
+    action_metrics,
+    clearance_metrics,
+)
+from fly_brain.tasks.breakdown import by_distance, scene_intervals
+
+
+def train_connectome_clips_command(args: argparse.Namespace) -> int:
+    """Train, optionally inside a run folder that records everything needed to reproduce it."""
+    if args.run_dir is None:
+        if args.report is None or args.checkpoint is None:
+            raise ValueError("give --report and --checkpoint, or --run-dir")
+        return _train_connectome_clips_into(args)
+    args.report = args.report or args.run_dir / "report.json"
+    args.checkpoint = args.checkpoint or args.run_dir / "checkpoint.npz"
+    inputs = {
+        "cache": args.cache,
+        "layout_cache": args.layout_cache,
+        **({"initial_checkpoint": args.initial_checkpoint} if args.initial_checkpoint else {}),
+    }
+    manifest = start_run(args.run_dir, sys.argv, args.config, inputs)
+    code = 1
+    try:
+        code = _train_connectome_clips_into(args)
+    finally:
+        finish_run(args.run_dir, manifest, exit_code=code)
+    return code
+
+
+def list_runs_command(args: argparse.Namespace) -> int:
+    rows = list_runs(args.root)
+    columns = ("name", "started", "git", "occluded_deg", "visible_deg", "presence", "devices")
+    print("\t".join(columns))
+    for row in rows:
+        print(
+            "\t".join(
+                f"{row[c]:.3f}" if isinstance(row.get(c), float) else str(row.get(c, ""))
+                for c in columns
+            )
+        )
+    return 0
+
+
+def _clearance_targets(dataset: CachedClipDataset, split: str) -> ClearanceTargets:
+    nearness, mask = dataset.clearance_targets(split)
+    if not mask.any():
+        raise ValueError(
+            "this cache has no clearance labels; rebuild it from clips recorded with them"
+        )
+    return ClearanceTargets(nearness, mask)
+
+
+def _clip_clearance_report(
+    model: ConnectomeClipModel,
+    parameters: BrainParameters,
+    dataset: CachedClipDataset,
+    test: TemporalBatch,
+    config: ConnectomeModelConfig,
+) -> dict[str, object] | None:
+    """Clearance readout scores on test, where the cache has clearance labels."""
+    head = model.clearance_head
+    if head is None:
+        return None
+    nearness, mask = dataset.clearance_targets("test")
+    predicted = model.predict_clearance(parameters, test.features, test.time_mask)
+    return {
+        "components": list(config.clearance_components),
+        "neurons": int(np.asarray(head.indexes).size),
+        "weight": head.weight,
+        **clearance_metrics(predicted, nearness, mask & test.time_mask),
+    }
+
+
+def _clip_action_report(
+    model: ConnectomeClipModel,
+    parameters: BrainParameters,
+    dataset: CachedClipDataset,
+    test: TemporalBatch,
+    config: ConnectomeModelConfig,
+) -> dict[str, object] | None:
+    """Teacher-imitation scores on test: every labelled frame, visible and hidden ones."""
+    head = model.action_head
+    if head is None:
+        return None
+    predicted = model.predict_actions(parameters, test.features, test.time_mask)
+    targets = dataset.action_targets("test", include_hidden=True)
+    visible = dataset.interval_mask("test", "visible")
+    names = tuple(ACTION_NAMES[column] for column in head.columns)
+    labelled = targets.mask & test.time_mask
+
+    def score(mask: NDArray[np.bool_]) -> dict[str, object]:
+        return action_metrics(predicted, targets.actions, mask, columns=head.columns, names=names)
+
+    return {
+        "components": list(config.action_components),
+        "neurons": int(np.asarray(head.indexes).size),
+        "columns": list(names),
+        "scales": list(head.scales),
+        "trained_on_hidden_frames": config.action_include_hidden,
+        "all": score(labelled),
+        "visible": score(labelled & visible),
+        "hidden": score(labelled & ~visible),
+    }
+
+
+def _train_connectome_clips_into(args: argparse.Namespace) -> int:
+    started = time.perf_counter()
+    model_config, transitions, training_config = load_connectome_clip_config(args.config)
+    layout_dataset = CachedStillDataset.load(args.layout_cache)
+    layout = cached_sensor_layout([layout_dataset])
+    graph, network, components, input_map, compiler = build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    dataset = CachedClipDataset.load(args.cache)
+    raw_manifest = dataset.metadata.get("sensory_features")
+    manifest = cast(dict[str, Any], raw_manifest) if isinstance(raw_manifest, dict) else {}
+    if manifest.get("kind") != "connectome_port_values":
+        raise ValueError("connectome clip training needs a port-value clip cache")
+    if manifest.get("input_map_sha256") != input_map_sha256(input_map):
+        raise ValueError("port-value cache was built with a different receptor input map")
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
+    if model_config.goal_auxiliary_weight > 0:
+        model = replace(
+            model,
+            goal_auxiliary=build_goal_auxiliary(
+                model.brain, graph, args.connectome_root, model_config
+            ),
+        )
+    if model_config.action_components:
+        model = replace(
+            model, action_head=clip_action_head(model.brain, components, model_config, graph)
+        )
+    model = replace(
+        model, clearance_head=clip_clearance_head(model.brain, components, model_config)
+    )
+    initial: BrainParameters | None = None
+    initial_manifest: dict[str, object] | None = None
+    if args.initial_checkpoint is not None:
+        values, checkpoint_manifest = load_checkpoint(args.initial_checkpoint)
+        checkpoint_connectome = checkpoint_manifest.get("connectome")
+        graph_sha = (
+            cast(dict[str, Any], checkpoint_connectome).get("graph_sha256")
+            if isinstance(checkpoint_connectome, dict)
+            else None
+        )
+        loaded = BrainParameters(**cast(Any, values))
+        fresh = model.initialize(training_config.seed)
+        transfer: dict[str, object] | None = None
+        if graph_sha != graph.graph_sha256:
+            if args.initial_checkpoint_config is None:
+                raise ValueError(
+                    "initial checkpoint graph does not match the compiled graph; pass "
+                    "--initial-checkpoint-config to transfer gains by cell-type pair"
+                )
+            loaded, transfer = transfer_checkpoint(
+                loaded, args.initial_checkpoint_config, layout, args.connectome_root, model, graph
+            )
+        elif loaded.edge_gain.shape != fresh.edge_gain.shape:
+            raise ValueError("initial checkpoint gains do not match the parameter policy")
+        # Keep the circuit; the readout is re-learned because the readout neurons may differ.
+        initial = fresh._replace(edge_gain=loaded.edge_gain, neuron_bias=loaded.neuron_bias)
+        initial_manifest = {
+            "path": str(args.initial_checkpoint),
+            "sha256": file_sha256(args.initial_checkpoint),
+            "reused": ["edge_gain", "neuron_bias"],
+            "transfer": transfer,
+        }
+    operating_point: dict[str, object] | None = None
+    if model_config.compass_operating_point == "fitted":
+        initial, operating_point = fitted_compass(
+            initial if initial is not None else model.initialize(training_config.seed),
+            model.brain,
+            graph,
+            model_config,
+        )
+    goal_point: dict[str, object] | None = None
+    if model_config.goal_operating_point == "fitted":
+        initial, goal_point = fitted_goal(
+            initial if initial is not None else model.initialize(training_config.seed),
+            model.brain,
+            graph,
+            model_config,
+        )
+    if model_config.compass_operating_point == "ring_attractor":
+        initial, operating_point = ring_compass_operating_point(
+            initial if initial is not None else model.initialize(training_config.seed),
+            model.brain,
+            graph,
+            args.connectome_root,
+            model_config,
+        )
+    train = connectome_clip_batch(dataset, "train", model_config, graph, components)
+    validation = connectome_clip_batch(dataset, "validation", model_config, graph, components)
+    test = connectome_clip_batch(dataset, "test", model_config, graph, components)
+    readout_statistics: dict[str, object] = {"mode": model_config.readout_normalization}
+    if model_config.readout_normalization == "initial":
+        rows = np.random.default_rng(training_config.seed).permutation(train.sequences)[:32]
+        model = model.with_readout_normalization(
+            initial if initial is not None else model.initialize(training_config.seed),
+            train.features[np.sort(rows)],
+            train.time_mask[np.sort(rows)],
+        )
+        assert model.readout_scale is not None
+        readout_statistics.update(
+            {
+                "clips": int(rows.size),
+                "scale_min": float(np.min(model.readout_scale)),
+                "scale_median": float(np.median(model.readout_scale)),
+                "scale_max": float(np.max(model.readout_scale)),
+            }
+        )
+    print(
+        f"training connectome on {train.sequences} clips: {model.brain.neuron_ids.size} neurons, "
+        f"{transitions} transitions per frame",
+        flush=True,
+    )
+    clip_started = time.perf_counter()
+
+    def progress(step: int, loss: float) -> None:
+        elapsed = time.perf_counter() - clip_started
+        remaining = elapsed / step * (training_config.steps - step)
+        print(
+            f"  step {step}/{training_config.steps} loss {loss:.4f} "
+            f"({elapsed / step:.1f} s/step, about {remaining / 60:.0f} min left)",
+            flush=True,
+        )
+
+    train_actions = (
+        None
+        if model.action_head is None
+        else dataset.action_targets(
+            "train",
+            include_hidden=model_config.action_include_hidden,
+            still_weight=model_config.action_still_weight,
+            mask_final_linger=model_config.action_mask_final_linger,
+        )
+    )
+    train_clearance = (
+        _clearance_targets(dataset, "train")
+        if model.clearance_head is not None and model.clearance_head.weight > 0
+        else None
+    )
+    result = train_connectome_clips(
+        model,
+        train,
+        training_config,
+        initial,
+        progress=progress,
+        actions=train_actions,
+        clearance=train_clearance,
+    )
+    parameters = model.fold_readout_normalization(result.parameters)
+    model = model.without_normalization()
+    validation_prediction = model.run(parameters, validation.features, validation.time_mask)
+    threshold = select_temporal_threshold(validation_prediction, validation)
+    test_prediction = model.run(parameters, test.features, test.time_mask)
+    visible = dataset.interval_mask("test", "visible") & test.time_mask
+    occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)
+    test_clip_types = sorted(
+        {
+            value
+            for value, split in zip(dataset.clip_types, dataset.splits, strict=True)
+            if split == "test"
+        }
+    )
+    description = network.describe()
+    report: dict[str, object] = {
+        "format": "fly-brain-connectome-clip-report-v1",
+        "git_revision": git_revision(),
+        "dataset": dataset.metadata,
+        "connectome": {
+            "release_id": graph.release.release_id,
+            "graph_sha256": graph.graph_sha256,
+            "components": dict(description.component_sizes),
+            **network.component_summary(),
+        },
+        "model": {
+            **asdict(model_config),
+            "transitions_per_frame": transitions,
+            "compilation": asdict(compiler.plan()),
+            "readout_statistics": readout_statistics,
+            "initial_checkpoint": initial_manifest,
+            "compass_operating_point": operating_point,
+            "goal_operating_point": goal_point,
+            "self_motion": (
+                None
+                if model_config.self_motion_input == "none"
+                else {
+                    "port": SELF_MOTION_PORT,
+                    "cell_types": list(PEN_TYPES),
+                    "neurons": int(self_motion_neurons(graph).size),
+                    "context_feature": "yaw_rate",
+                    "scale": model_config.self_motion_scale,
+                    "sign": "+1 left, -1 right",
+                    "biological_status": "approximation",
+                }
+            ),
+            "touch": (
+                None
+                if model_config.touch_input == "none"
+                else {
+                    "port": TOUCH_PORT,
+                    "neurons": int(touch_neurons(components).size),
+                    "context_features": list(TOUCH_CONTEXT_NAMES),
+                    "scale": model_config.touch_scale,
+                    "sides": "left touch to L neurons, right to R, front to both",
+                    "biological_status": "approximation",
+                }
+            ),
+        },
+        "training": {
+            **asdict(training_config),
+            "clips": train.sequences,
+            "frames": int(np.count_nonzero(train.time_mask)),
+            "initial_loss": result.losses[0],
+            "final_loss": result.losses[-1],
+            "loss_curve": [
+                float(np.mean(result.losses[start : start + 50]))
+                for start in range(0, len(result.losses), 50)
+            ],
+            "selected_presence_threshold": threshold,
+        },
+        "validation": evaluate_temporal(validation_prediction, validation, threshold),
+        "test": evaluate_temporal(test_prediction, test, threshold),
+        "test_visible": evaluate_temporal(test_prediction, test, threshold, visible),
+        "test_occluded": evaluate_temporal(test_prediction, test, threshold, occluded),
+        "test_by_clip_type": {
+            clip_type: evaluate_temporal(
+                test_prediction, test, threshold, dataset.clip_type_mask("test", clip_type)
+            )
+            for clip_type in test_clip_types
+        },
+        # Dataset bias 6 and 12: by the honey's distance, and intervals over scenes.
+        "test_by_distance": by_distance(
+            test_prediction,
+            test,
+            threshold,
+            lambda low, high: dataset.distance_band_mask("test", low, high),
+            visible,
+        ),
+        "test_scene_intervals": scene_intervals(
+            test_prediction, test, threshold, split_scenes(dataset, "test")
+        ),
+        "temporal_diagnostics": temporal_diagnostics(test_prediction, test, visible),
+        "test_actions": _clip_action_report(model, parameters, dataset, test, model_config),
+        "test_clearance": _clip_clearance_report(model, parameters, dataset, test, model_config),
+        "runtime": {
+            "backend": jax.default_backend(),
+            "wall_seconds": time.perf_counter() - started,
+            "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+        },
+    }
+    report["checkpoint_manifest_sha256"] = save_checkpoint(
+        args.checkpoint, parameters._asdict(), report
+    )
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(
+        f"test balanced {report['test']}\nvisible {report['test_visible']}\n"
+        f"occluded {report['test_occluded']}",
+        flush=True,
+    )
+    return 0
+
+
+_DEFAULT_KNOCKOUTS: dict[str, tuple[str, ...]] = {
+    "PFL3": ("PFL3",),
+    "PFL": ("PFL1", "PFL2", "PFL3"),
+    "FC2": GOAL_MEMORY_TYPES,
+    "EPG": ("EPG",),
+    "DNa02": ("DNa02",),
+}
+
+
+def _knockout_groups(values: list[str] | None) -> dict[str, tuple[str, ...]]:
+    if not values:
+        return dict(_DEFAULT_KNOCKOUTS)
+    groups: dict[str, tuple[str, ...]] = {}
+    for value in values:
+        name, separator, types = value.partition("=")
+        cell_types = tuple(item.strip() for item in types.split(",") if item.strip())
+        if not separator or not name.strip() or not cell_types:
+            raise ValueError(f"--knockout must look like NAME=TYPE[,TYPE...], got {value!r}")
+        groups[name.strip()] = cell_types
+    return groups
+
+
+def knockout_actions_command(args: argparse.Namespace) -> int:
+    """Evaluation-time knockouts: silence cell types in a trained model, score the damage."""
+    config_path = args.run_dir / "config.json"
+    model_config, transitions, _ = load_connectome_clip_config(config_path)
+    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
+    brain = compiler.compile()
+    model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
+    if model_config.action_components:
+        model = replace(model, action_head=clip_action_head(brain, components, model_config, graph))
+    model = replace(model, clearance_head=clip_clearance_head(brain, components, model_config))
+    checkpoint = args.run_dir / "checkpoint.npz"
+    values, _ = load_checkpoint(checkpoint)
+    parameters = BrainParameters(**cast(Any, values))
+    trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
+    threshold = float(trained["training"]["selected_presence_threshold"])
+    dataset = CachedClipDataset.load(args.cache)
+    test = connectome_clip_batch(dataset, "test", model_config, graph, components)
+    visible = dataset.interval_mask("test", "visible") & test.time_mask
+    occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)
+    neurons = graph.neurons
+    types = neurons.cell_types[np.searchsorted(neurons.neuron_ids, brain.neuron_ids)]
+
+    def score(candidate: ConnectomeClipModel) -> dict[str, object]:
+        prediction = candidate.run(parameters, test.features, test.time_mask)
+        return {
+            "test": evaluate_temporal(prediction, test, threshold),
+            "test_visible": evaluate_temporal(prediction, test, threshold, visible),
+            "test_occluded": evaluate_temporal(prediction, test, threshold, occluded),
+            "test_actions": _clip_action_report(candidate, parameters, dataset, test, model_config),
+            "test_clearance": _clip_clearance_report(
+                candidate, parameters, dataset, test, model_config
+            ),
+        }
+
+    results: dict[str, object] = {"intact": score(model)}
+    silenced: dict[str, object] = {}
+    for name, cell_types in _knockout_groups(args.knockout).items():
+        indexes = np.flatnonzero(np.isin(types, cell_types))
+        silenced[name] = {"cell_types": list(cell_types), "neurons": int(indexes.size)}
+        if indexes.size == 0:
+            print(f"{name}: no compiled neurons of {cell_types}; skipped", flush=True)
+            continue
+        print(f"{name}: silencing {indexes.size} neurons", flush=True)
+        results[name] = score(replace(model, brain=brain.with_silenced(indexes)))
+    report = {
+        "format": "fly-brain-knockout-report-v1",
+        "git_revision": git_revision(),
+        "run_dir": str(args.run_dir),
+        "checkpoint_sha256": file_sha256(checkpoint),
+        "presence_threshold": threshold,
+        "knockouts": silenced,
+        "results": results,
+    }
+    out = args.report or args.run_dir / "knockouts.json"
+    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(_knockout_summary(results), indent=2), flush=True)
+    return 0
+
+
+def _knockout_summary(results: dict[str, object]) -> dict[str, dict[str, float | None]]:
+    summary: dict[str, dict[str, float | None]] = {}
+    for name, raw in results.items():
+        result = cast(dict[str, Any], raw)
+        occluded = cast(dict[str, Any], result["test_occluded"] or {})
+        visible = cast(dict[str, Any], result["test_visible"] or {})
+        row: dict[str, float | None] = {
+            "occluded_deg": occluded.get("mean_bearing_error_deg"),
+            "visible_deg": visible.get("mean_bearing_error_deg"),
+        }
+        actions = cast(dict[str, Any] | None, result["test_actions"])
+        if actions is not None:
+            for part in ("visible", "hidden"):
+                row[f"{part}_turn_agreement"] = actions[part].get("turn_direction_agreement")
+                row[f"{part}_turn_mae"] = actions[part]["mean_absolute_error"]["turn_rate"]
+        summary[name] = row
+    return summary

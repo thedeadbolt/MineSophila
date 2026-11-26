@@ -259,7 +259,7 @@ def test_goal_plasticity_requires_its_components() -> None:
 
 
 def test_gains_transfer_by_type_pair_name() -> None:
-    from fly_brain.cli import _transfer_gains  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.build import _transfer_gains  # pyright: ignore[reportPrivateUsage]
 
     old_pairs = ["A>B", "B>C", "C>A"]
     old_raw = np.array([0.5, -1.0, 2.0])
@@ -273,7 +273,7 @@ def test_gains_transfer_by_type_pair_name() -> None:
 
 
 def test_neuron_models_assign_release_per_component() -> None:
-    from fly_brain.cli import _release_settings  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.build import _release_settings  # pyright: ignore[reportPrivateUsage]
     from fly_brain.models import ConnectomeModelConfig
 
     config = ConnectomeModelConfig(

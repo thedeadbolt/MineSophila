@@ -1,0 +1,478 @@
+"""Live control: replay, run-live and drive-student."""
+
+import argparse
+import json
+import subprocess
+import threading
+import time
+from collections.abc import Mapping
+from contextlib import ExitStack
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+import numpy as np
+from numpy.typing import NDArray
+
+from fly_brain.cli.build import (
+    build_connectome,
+    clip_action_head,
+    clip_clearance_head,
+    connectome_clip_batch,
+    load_connectome_clip_config,
+    pen_self_motion_signs,
+    touch_neurons,
+    touch_port_sides,
+)
+from fly_brain.cli.common import git_revision, mean_or_none
+from fly_brain.cli.inputs import cached_sensor_layout, connectome_frontend
+from fly_brain.connectome import (
+    BrainParameters,
+    ConnectomeGraph,
+    NetworkComponent,
+)
+from fly_brain.datasets import (
+    CachedClipDataset,
+    CachedStillDataset,
+)
+from fly_brain.experiments import load_checkpoint
+from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
+from fly_brain.live.agent import ConstantAgent
+from fly_brain.live.dagger import DaggerRecorder
+from fly_brain.live.inputs import EpisodeInputs
+from fly_brain.live.launch import GameSession, live_control_command
+from fly_brain.live.reflex import AvoidanceReflex
+from fly_brain.live.student import answer_student
+from fly_brain.live.video import EpisodeVideo
+from fly_brain.models import (
+    ConnectomeClipModel,
+    ConnectomeModelConfig,
+)
+from fly_vision.config import FlyVisionConfig
+from fly_vision.eye import FlyEye
+from fly_vision.lattice import default_lattice
+from fly_vision.projection import honey_factory_panorama, to_unit
+from honey_factory_tools.clips import iter_clips
+from honey_factory_tools.control import ControlClient
+from honey_factory_tools.student import StudentClient
+
+
+@dataclass(frozen=True)
+class _LiveSession:
+    model: ConnectomeClipModel
+    parameters: BrainParameters
+    encoder: FrameEncoder
+    model_config: ConnectomeModelConfig
+    graph: ConnectomeGraph
+    components: dict[str, NetworkComponent]
+
+
+def _live_session(args: argparse.Namespace) -> _LiveSession:
+    """The trained run's model and the frame encoder its port-value cache was built with."""
+    model_config, transitions, _ = load_connectome_clip_config(args.run_dir / "config.json")
+    if not model_config.action_components:
+        raise ValueError("live control needs a run trained with an action head")
+    layout_dataset = CachedStillDataset.load(args.layout_cache)
+    layout = cached_sensor_layout([layout_dataset])
+    graph, _, components, input_map, compiler = build_connectome(
+        layout, args.connectome_root, model_config
+    )
+    brain = compiler.compile()
+    model = ConnectomeClipModel(
+        brain,
+        transitions,
+        readout_signal=model_config.readout_signal,
+        action_head=clip_action_head(brain, components, model_config, graph),
+        clearance_head=clip_clearance_head(brain, components, model_config),
+    )
+    values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
+    frontend, _ = connectome_frontend(
+        model_config, args.frontend_checkpoint, [layout_dataset], input_map, 64
+    )
+    if frontend is None:
+        raise ValueError("live control needs the frozen frontend the port caches were built with")
+    lattice = default_lattice()
+    eye = FlyEye(
+        lattice,
+        honey_factory_panorama(args.width, args.height),
+        FlyVisionConfig(),
+        cache_dir=args.matrix_cache,
+    )
+    pen = model_config.self_motion_input == "pen_yaw"
+    encoder = FrameEncoder(
+        eye,
+        frontend.transform,
+        valid=np.asarray(eye.sm.valid, dtype=np.bool_),
+        directions=to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]),
+        self_motion_signs=pen_self_motion_signs(graph) if pen else None,
+        self_motion_scale=model_config.self_motion_scale if pen else 0.0,
+        touch_sides=(
+            touch_port_sides(graph, touch_neurons(components))
+            if model_config.touch_input == "ascending"
+            else None
+        ),
+        touch_scale=model_config.touch_scale,
+    )
+    return _LiveSession(
+        model, BrainParameters(**cast(Any, values)), encoder, model_config, graph, components
+    )
+
+
+def replay_clip_command(args: argparse.Namespace) -> int:
+    """Deterministic replay: recorded frames through the live path, against the offline path."""
+    session = _live_session(args)
+    cache = CachedClipDataset.load(args.port_cache)
+    if args.clip_id not in cache.clip_ids:
+        raise ValueError(f"clip {args.clip_id!r} is not in the port cache")
+    index = cache.clip_ids.index(args.clip_id)
+    split = cache.splits[index]
+    row = [i for i, name in enumerate(cache.splits) if name == split].index(index)
+    batch = connectome_clip_batch(
+        cache, split, session.model_config, session.graph, session.components
+    )
+    length = int(batch.time_mask[row].sum())
+    cached = batch.features[row, :length]
+    offline = session.model.run(
+        session.parameters, cached[None], batch.time_mask[row : row + 1, :length]
+    )
+    offline_actions = session.model.predict_actions(
+        session.parameters, cached[None], batch.time_mask[row : row + 1, :length]
+    )[0]
+    clip = next(
+        (c for c in iter_clips(args.dataset) if str(c.record["clip_id"]) == args.clip_id), None
+    )
+    if clip is None:
+        raise ValueError(f"clip {args.clip_id!r} is not in {args.dataset}")
+    agent = BrainAgent(session.model, session.parameters)
+    ports: list[NDArray[np.float32]] = []
+    steps: list[AgentStep] = []
+    encode_seconds: list[float] = []
+    step_seconds: list[float] = []
+    for frame in clip.frames():
+        labels = frame.labels.get("tick_labels")
+        if labels is None:
+            continue
+        started = time.perf_counter()
+        values = session.encoder.encode(np.asarray(frame.rgb, dtype=np.uint8), labels["senses"])
+        encoded = time.perf_counter()
+        steps.append(agent.step(values))
+        encode_seconds.append(encoded - started)
+        step_seconds.append(time.perf_counter() - encoded)
+        ports.append(values)
+    if len(ports) != length:
+        raise ValueError(f"replayed {len(ports)} tick frames, the cache holds {length}")
+    live_ports = np.stack(ports)
+    report = {
+        "format": "fly-brain-replay-report-v1",
+        "git_revision": git_revision(),
+        "run_dir": str(args.run_dir),
+        "clip_id": args.clip_id,
+        "frames": length,
+        "max_abs_port_difference": float(np.max(np.abs(live_ports - cached))),
+        "max_abs_action_difference": float(
+            np.max(np.abs(np.stack([s.actions for s in steps]) - offline_actions))
+        ),
+        "max_abs_presence_difference": float(
+            np.max(
+                np.abs(
+                    np.array([s.presence_probability for s in steps])
+                    - offline.presence_probability[0]
+                )
+            )
+        ),
+        "max_abs_direction_difference": float(
+            np.max(np.abs(np.stack([s.direction for s in steps]) - offline.direction[0]))
+        ),
+        "latency_ms": {
+            "encode_median": 1000 * float(np.median(encode_seconds)),
+            "agent_step_median": 1000 * float(np.median(step_seconds[1:] or step_seconds)),
+            "agent_first_step": 1000 * step_seconds[0],
+        },
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=2, sort_keys=True), flush=True)
+    return 0
+
+
+def _scene_indexes(value: str) -> list[int]:
+    first, separator, last = value.partition("-")
+    if separator:
+        return list(range(int(first), int(last) + 1))
+    return [int(item) for item in value.split(",") if item.strip()]
+
+
+def _pitch_limits(value: str | None) -> tuple[float, float] | None:
+    if value is None:
+        return None
+    low, separator, high = value.partition(",")
+    if not separator:
+        raise ValueError(f"--pitch-limits must be LOW,HIGH, got {value!r}")
+    return float(low), float(high)
+
+
+class _LockedEncoder:
+    """One frame encoder shared by several student threads, one frame at a time."""
+
+    def __init__(self, encoder: FrameEncoder) -> None:
+        self.encoder = encoder
+        self.lock = threading.Lock()
+
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
+        with self.lock:
+            return self.encoder.encode(rgb, senses)
+
+
+def _student_motor(dataset_config: Path) -> dict[str, float]:
+    """The dataset's motor limits: its clips.motor over the mod's defaults."""
+    motor = {
+        "max_turn_rate": 9.0,
+        "max_turn_accel": 1.8,
+        "max_pitch_rate": 6.0,
+        "max_pitch_accel": 1.2,
+    }
+    values = cast(dict[str, Any], json.loads(dataset_config.read_text()))
+    clips = cast(dict[str, Any], values.get("clips") or {})
+    if clips.get("student") is not True:
+        raise ValueError("drive-student needs a dataset config with clips.student: true")
+    motor.update({k: float(v) for k, v in cast(dict[str, Any], clips.get("motor") or {}).items()})
+    return motor
+
+
+def drive_student_command(args: argparse.Namespace) -> int:
+    """Run honey-factory-tools generate on a student config and answer every student link."""
+    motor = _student_motor(args.dataset_config)
+    session = _live_session(args)
+    head = session.model.action_head
+    assert head is not None
+    mapper = ActionMapper(head.columns, motor, pitch_limits=_pitch_limits(args.pitch_limits))
+    encoder = _LockedEncoder(session.encoder)
+    mod = args.mod_dir.resolve()
+    files = [
+        mod / "build" / "run" / f"instance-{i}" / "honey-factory-student.json"
+        for i in range(args.instances)
+    ]
+    for file in files:
+        file.unlink(missing_ok=True)
+    args.root.mkdir(parents=True, exist_ok=True)
+    log = (args.root / "generate.log").open("w")
+    command = [
+        "uv",
+        "run",
+        "honey-factory-tools",
+        "generate",
+        "--instances",
+        str(args.instances),
+        "--root",
+        str(args.root.resolve()),
+        "--project",
+        str(mod),
+        str(args.dataset_config.resolve()),
+    ]
+    generator = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+    summaries: list[dict[str, int]] = []
+    errors: list[BaseException] = []
+
+    def drive(file: Path) -> None:
+        try:
+            deadline = time.monotonic() + args.start_timeout
+            while not file.exists():
+                if generator.poll() is not None:
+                    raise RuntimeError(f"generation ended before {file} appeared")
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f"no {file} within {args.start_timeout:.0f} s")
+                time.sleep(1.0)
+            time.sleep(0.5)
+            with StudentClient.connect(file) as client:
+                agent = BrainAgent(session.model, session.parameters)
+                summary = answer_student(client, encoder, agent, mapper)
+            print(json.dumps({"instance": file.parent.name, **summary}), flush=True)
+            summaries.append(summary)
+        except BaseException as error:  # reported after the run
+            errors.append(error)
+
+    threads = [threading.Thread(target=drive, args=(file,), daemon=True) for file in files]
+    for thread in threads:
+        thread.start()
+    code = generator.wait()
+    for thread in threads:
+        thread.join(timeout=30)
+    log.close()
+    total = {key: sum(s[key] for s in summaries) for key in ("clips", "reached", "ticks")}
+    print(
+        json.dumps({"generate_exit": code, **total, "errors": [str(e) for e in errors]}), flush=True
+    )
+    return 0 if code == 0 and not errors else 1
+
+
+def _target_height(text: str) -> dict[str, Any] | None:
+    """``--target-height``: "1-3" raises the honey 1 to 3 blocks (drawn per scene), "2" two
+    blocks; "0" leaves it on the floor (no ``target`` in the reset)."""
+    low, _, high = text.partition("-")
+    bounds = [int(low), int(high or low)]
+    if bounds == [0, 0]:
+        return None
+    return {"height_blocks": bounds if bounds[0] != bounds[1] else bounds[0]}
+
+
+def _turn_sign(seed: int, scene_index: int) -> float:
+    """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
+    return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
+
+
+def run_live_command(args: argparse.Namespace) -> int:
+    """Closed-loop episodes; truth (privileged connections) only scores them."""
+    session = _live_session(args)
+    scene = json.loads(args.scene)
+    capture = {
+        "mode": "PANORAMA_310",
+        "width": args.width,
+        "height": args.height,
+        "cube_face_size": args.cube_face_size,
+    }
+    head = session.model.action_head
+    assert head is not None
+    agent: BrainAgent | ConstantAgent = BrainAgent(session.model, session.parameters)
+    if args.control_policy == "mean-command":
+        if args.port_cache is None:
+            raise ValueError("--control-policy mean-command needs --port-cache")
+        targets = CachedClipDataset.load(args.port_cache).action_targets("train")
+        labelled = targets.actions[targets.mask][:, list(head.columns)]
+        agent = ConstantAgent(labelled.mean(axis=0).astype(np.float32))
+        print(f"control policy: mean teacher command {agent.actions.tolist()}", flush=True)
+    if args.control_policy == "teacher":
+        # The teacher drives; the brain is not run.
+        agent = ConstantAgent(np.zeros(len(head.columns), dtype=np.float32))
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    episodes_path = args.out_dir / "episodes.jsonl"
+    recorder: DaggerRecorder | None = None
+    if args.record_dagger is not None:
+        if args.port_cache is None:
+            raise ValueError("--record-dagger needs --port-cache (its sensory manifest)")
+        manifest = CachedClipDataset.load(args.port_cache).metadata["sensory_features"]
+        recorder = DaggerRecorder(
+            sensory_manifest=cast(dict[str, Any], manifest),
+            source=f"{args.run_dir.name}-r{args.dagger_round}-s{args.seed}",
+        )
+    results: list[dict[str, Any]] = []
+    with ExitStack() as stack:
+        if args.launch:
+            run_dir = args.game_run_dir.resolve()
+            game = stack.enter_context(
+                GameSession(
+                    live_control_command(
+                        args.mod_dir.resolve(), run_dir, privileged=not args.student
+                    ),
+                    run_dir,
+                    cwd=args.mod_dir.resolve(),
+                    log=args.out_dir / "game.log",
+                )
+            )
+            connection_file = game.connection_file
+        elif args.connection_file is not None:
+            connection_file = args.connection_file
+        else:
+            raise ValueError("give --connection-file, or --launch to start the game")
+        connection = stack.enter_context(ControlClient.connect(connection_file))
+        connection_privileged = connection.privileged
+        if not connection.privileged:
+            print("student connection: episodes cannot be scored for success", flush=True)
+        mapper = ActionMapper(
+            head.columns,
+            cast(dict[str, float], connection.settings["motor"]),
+            pitch_limits=_pitch_limits(args.pitch_limits),
+        )
+        reflex = None
+        if args.avoidance_reflex:
+            if 0 not in head.columns or 2 not in head.columns:
+                raise ValueError("the avoidance reflex needs forward and turn-rate action columns")
+            reflex = AvoidanceReflex(
+                mapper.max_turn_rate,
+                forward_index=head.columns.index(0),
+                turn_index=head.columns.index(2),
+            )
+        for scene_index in _scene_indexes(args.scene_indexes):
+            if recorder is not None and recorder.frames:
+                # Keep what is recorded so far, beside the final file, in case the run fails.
+                partial = cast(Path, args.record_dagger)
+                recorder.save(partial.with_name(partial.name + ".partial.npz"))
+            inputs = EpisodeInputs() if args.inputs and args.control_policy == "brain" else None
+            video = (
+                EpisodeVideo(
+                    args.out_dir / "videos" / f"s{args.seed}-scene{scene_index}.mp4",
+                    max_turn_rate=float(connection.settings["motor"]["max_turn_rate"]),
+                )
+                if args.video
+                else None
+            )
+            result = run_episode(
+                connection,
+                session.encoder,
+                agent,
+                mapper,
+                scene=scene,
+                seed=args.seed,
+                scene_index=scene_index,
+                capture=capture,
+                max_steps=args.max_steps,
+                reach_distance=args.reach_distance,
+                turn_before_deg=_turn_sign(args.seed, scene_index) * args.turn_before_deg,
+                recorder=recorder,
+                episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
+                reflex=reflex,
+                teacher=args.teacher_kind,
+                video=video,
+                target=_target_height(args.target_height),
+                inputs=inputs,
+                follow_teacher=args.control_policy == "teacher",
+            )
+            if video is not None:
+                video.close()
+            summary = result.summary()
+            if inputs is not None:
+                inputs.save(
+                    args.out_dir / "inputs" / f"s{args.seed}-scene{scene_index}.npz",
+                    {
+                        **summary,
+                        "run_dir": str(args.run_dir),
+                        "layout_cache": str(args.layout_cache),
+                        "connectome_root": str(args.connectome_root),
+                    },
+                )
+            results.append(summary)
+            with episodes_path.open("a") as stream:
+                stream.write(json.dumps({**summary, "trace": result.trace}) + "\n")
+            print(json.dumps(summary), flush=True)
+    if recorder is not None:
+        if not connection_privileged:
+            raise ValueError("DAgger needs a privileged connection for the teacher's labels")
+        final = cast(Path, args.record_dagger)
+        recorder.save(final)
+        final.with_name(final.name + ".partial.npz").unlink(missing_ok=True)
+        print(f"DAgger: {recorder.frames} frames -> {final}", flush=True)
+    scored = [r for r in results if r["min_distance"] is not None]
+    report = {
+        "format": "fly-brain-live-report-v1",
+        "git_revision": git_revision(),
+        "run_dir": str(args.run_dir),
+        "policy": args.control_policy,
+        "turn_before_deg": args.turn_before_deg,
+        "target_height": args.target_height,
+        "capture": {"width": args.width, "height": args.height},
+        "pitch_limits": _pitch_limits(args.pitch_limits),
+        "turn_toward_fraction": mean_or_none([r["turn_toward_fraction"] for r in results]),
+        "scene": scene,
+        "seed": args.seed,
+        "episodes": len(results),
+        "privileged_scoring": bool(scored),
+        "success_rate": (sum(r["reached"] for r in scored) / len(scored)) if scored else None,
+        "failures": sum(r["failure"] is not None for r in results),
+        "median_reach_step": (
+            float(np.median([r["reach_step"] for r in results if r["reached"]]))
+            if any(r["reached"] for r in results)
+            else None
+        ),
+    }
+    (args.out_dir / "summary.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=2, sort_keys=True), flush=True)
+    return 0

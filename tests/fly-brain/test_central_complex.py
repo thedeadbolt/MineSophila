@@ -109,7 +109,7 @@ def test_goal_tangentials_component_selects_fb5a() -> None:
 
 
 def test_cell_types_without_fan_shaped_body_are_unchanged() -> None:
-    from fly_brain.cli import _connectome_cell_types  # pyright: ignore[reportPrivateUsage]
+    from fly_brain.cli.build import _connectome_cell_types  # pyright: ignore[reportPrivateUsage]
     from fly_brain.connectome import FAN_SHAPED_BODY_COMPONENTS, fan_shaped_body_cell_types
     from fly_brain.models import ConnectomeModelConfig
 
