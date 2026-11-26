@@ -1,3 +1,5 @@
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
+# pyright: reportUnknownArgumentType=false
 """Activity calibration of a connectome model before training (ADR 0037).
 
 Sum-to-one inputs and saturating gains made activity fall about 200-fold from the eye to the
@@ -9,14 +11,17 @@ connectome is unchanged: the same edges, counts and signs; only the type-pair ga
 training sets anyway, start elsewhere.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from numpy.typing import NDArray
+from scipy.sparse.linalg import LinearOperator, eigs
 
-from fly_brain.connectome.compiler import BrainParameters, CompiledBrain
+from fly_brain.connectome.compiler import BrainParameters, BrainState, CompiledBrain
 
 
 def calibration_factors(
@@ -25,12 +30,18 @@ def calibration_factors(
     target: float,
     exponent: float = 0.7,
     bounds: tuple[float, float] = (0.25, 4.0),
+    floor: float = 0.0,
 ) -> dict[str, float]:
-    """Per type, ``(target / measured) ** exponent`` within ``bounds`` (silent types get the
-    upper bound). ``exponent`` below 1 damps the passes, since types feed one another."""
+    """Per type, ``(target / measured) ** exponent`` within ``bounds``. ``exponent`` below 1
+    damps the passes, since types feed one another. Types measured at or below ``floor``
+    keep a factor of 1: they get no effective input on these clips, and growing their gains
+    only compounds over passes (to 455-fold on level 1), which made training diverge."""
     low, high = bounds
     factors: dict[str, float] = {}
     for name, value in measured.items():
+        if value <= floor:
+            factors[name] = 1.0
+            continue
         ratio = high if value <= 0 else (target / value) ** exponent
         factors[name] = float(min(max(ratio, low), high))
     return factors
@@ -61,9 +72,7 @@ def scale_type_inputs(
     for name, factor in scales.items():
         groups = np.unique(brain.edge_group_indexes[(target_types == name) & feedforward])
         gains[groups] *= factor
-    return parameters._replace(
-        edge_gain=jnp.asarray(brain.raw_edge_gain(gains), dtype=jnp.float32)  # pyright: ignore[reportUnknownMemberType]
-    )
+    return parameters._replace(edge_gain=jnp.asarray(brain.raw_edge_gain(gains), dtype=jnp.float32))
 
 
 def activity_spread(
@@ -122,7 +131,7 @@ def shift_type_bias(
         if chosen.size != 1:
             raise ValueError(f"cell type {name!r} matches no compiled type")
         bias[chosen[0]] += shift
-    return parameters._replace(type_bias=jnp.asarray(bias))  # pyright: ignore[reportUnknownMemberType]
+    return parameters._replace(type_bias=jnp.asarray(bias))
 
 
 def limit_saturation(
@@ -189,4 +198,239 @@ def load_neuron_shift(
     position = np.minimum(position, brain.neuron_ids.size - 1)
     found = brain.neuron_ids[position] == ids
     bias[position[found]] += shift[found]
-    return parameters._replace(neuron_bias=jnp.asarray(bias))  # pyright: ignore[reportUnknownMemberType]
+    return parameters._replace(neuron_bias=jnp.asarray(bias))
+
+
+def cap_total_scale(
+    factors: Mapping[str, float], totals: Mapping[str, float], *, maximum: float = 20.0
+) -> dict[str, float]:
+    """Factors trimmed so no type's accumulated input scale (``totals`` times the factor)
+    leaves ``[1 / maximum, maximum]``."""
+    capped: dict[str, float] = {}
+    for name, factor in factors.items():
+        total = totals.get(name, 1.0)
+        capped[name] = float(min(max(factor, 1.0 / (maximum * total)), maximum / total))
+    return capped
+
+
+def leading_mode(
+    brain: CompiledBrain,
+    parameters: BrainParameters,
+    state: BrainState,
+    external_input: jax.Array,
+    *,
+    seed: int = 0,
+) -> tuple[float, NDArray[np.float64]]:
+    """The magnitude of the leading eigenvalue of one transition's Jacobian (state to state)
+    at ``state``, and the real part of its mode (unit norm). The same estimator as
+    ``radius_sensitivity``, so a stopping test and a gradient never disagree.
+
+    Above 1 the linearised network is unstable: the forward pass stays bounded because
+    release saturates, but backpropagation through hundreds of transitions multiplies by
+    the radius at every step and overflows (Pascanu, Mikolov and Bengio, 2013)."""
+
+    def product(direction: jax.Array) -> jax.Array:
+        def transition(activity: jax.Array) -> jax.Array:
+            return brain.step(
+                parameters, state._replace(activity=activity), external_input
+            ).activity
+
+        return jax.jvp(transition, (state.activity,), (direction[None, :],))[1][0]
+
+    values, vectors = eigenpairs(product, int(state.activity.shape[1]), count=6, seed=seed)
+    value, vector = values[0], vectors[:, 0]
+    mode = vector.real if np.linalg.norm(vector.real) > 0 else vector.imag
+    return abs(value), mode / np.linalg.norm(mode)
+
+
+def scale_type_pairs(
+    parameters: BrainParameters,
+    brain: CompiledBrain,
+    types: NDArray[np.str_],
+    scales: Mapping[str, float],
+) -> BrainParameters:
+    """Multiply the gains of ``SOURCE>TARGET`` cell-type pairs (pairs absent here are skipped)."""
+    if not scales:
+        return parameters
+    gains = np.asarray(brain.effective_edge_gain(parameters), dtype=np.float64).copy()
+    pairs = np.char.add(
+        np.char.add(types[brain.source_indexes].astype(str), ">"),
+        types[brain.target_indexes].astype(str),
+    )
+    for key, factor in scales.items():
+        gains[np.unique(brain.edge_group_indexes[pairs == key])] *= factor
+    return parameters._replace(edge_gain=jnp.asarray(brain.raw_edge_gain(gains), dtype=jnp.float32))
+
+
+def eigenpairs(
+    product: Callable[[jax.Array], jax.Array], size: int, *, count: int, seed: int
+) -> tuple[NDArray[np.complex128], NDArray[np.complex128]]:
+    """The ``count`` largest-magnitude eigenvalues of a linear map and their eigenvectors
+    (columns, unit norm), largest first. Implicitly restarted Arnoldi (ARPACK, through
+    ``scipy.sparse.linalg.eigs``) on large maps: it converges where subspace iteration
+    stalls on clustered spectra. Small maps are solved exactly from their dense matrix."""
+    apply = jax.jit(product)
+
+    def matvec(vector: NDArray[np.float64]) -> NDArray[np.float64]:
+        flat = np.asarray(vector, dtype=np.float32).reshape(size)
+        return np.asarray(apply(jnp.asarray(flat)), dtype=np.float64)
+
+    if size <= 64:
+        dense = np.stack([matvec(column) for column in np.eye(size)], axis=1)
+        values, vectors = np.linalg.eig(dense)
+    else:
+        operator = LinearOperator((size, size), matvec=matvec, dtype=np.float64)
+        start = np.random.default_rng(seed).normal(size=size)
+        values, vectors = eigs(
+            operator, k=min(count, size - 2), which="LM", v0=start, tol=1e-6, maxiter=5000
+        )
+    order = np.argsort(-np.abs(values))[:count]
+    chosen = np.asarray(vectors[:, order], dtype=np.complex128)
+    return np.asarray(values[order], dtype=np.complex128), chosen / np.linalg.norm(chosen, axis=0)
+
+
+def radius_sensitivity(
+    brain: CompiledBrain,
+    parameters: BrainParameters,
+    state: BrainState,
+    external_input: jax.Array,
+    *,
+    seed: int = 0,
+) -> tuple[NDArray[np.float64], float]:
+    """How the leading eigenvalue's magnitude of one transition's Jacobian moves with each
+    edge-gain parameter, and that magnitude.
+
+    First-order eigenvalue perturbation: with right and left eigenvectors ``v`` and ``u``
+    (``J v = lambda v``, ``J^T u = lambda u``), ``d lambda = u^T dJ v / (u^T v)``. Both may be
+    complex (an oscillating mode); the magnitude then moves by
+    ``Re(conj(lambda) d lambda) / |lambda|``. All gains at once, by differentiating that
+    scalar with ``u`` and ``v`` held fixed."""
+    width = int(state.activity.shape[1])
+
+    def jacobian_product(theta: BrainParameters, direction: jax.Array) -> jax.Array:
+        def transition(activity: jax.Array) -> jax.Array:
+            return brain.step(theta, state._replace(activity=activity), external_input).activity
+
+        return jax.jvp(transition, (state.activity,), (direction[None, :],))[1][0]
+
+    def transpose_product(direction: jax.Array) -> jax.Array:
+        def transition(activity: jax.Array) -> jax.Array:
+            return brain.step(
+                parameters, state._replace(activity=activity), external_input
+            ).activity
+
+        _, pullback = jax.vjp(transition, state.activity)
+        return pullback(direction[None, :])[0][0]
+
+    values, rights = eigenpairs(partial(jacobian_product, parameters), width, count=6, seed=seed)
+    value, right = complex(values[0]), rights[:, 0]
+    left_values, lefts = eigenpairs(transpose_product, width, count=6, seed=seed + 1)
+    # The left eigenvector of lambda: J^T u = lambda u (for a pair, the conjugate's partner).
+    distance = np.abs(left_values - value)
+    match = int(np.argmin(distance))
+    if distance[match] > 1e-3 * max(abs(value), 1e-6):
+        raise FloatingPointError(f"no left eigenvalue matches {value}: {left_values.tolist()}")
+    left = lefts[:, match]
+    overlap = complex(left @ right)
+    if abs(overlap) < 1e-8:
+        raise FloatingPointError("left and right leading eigenvectors are orthogonal")
+    weight = np.conj(value) / (abs(value) * overlap)
+    v_real = jnp.asarray(right.real, dtype=jnp.float32)
+    v_imag = jnp.asarray(right.imag, dtype=jnp.float32)
+    u_real = jnp.asarray(np.real(left), dtype=jnp.float32)
+    u_imag = jnp.asarray(np.imag(left), dtype=jnp.float32)
+
+    def magnitude_change(theta: BrainParameters) -> jax.Array:
+        jv_real = jacobian_product(theta, v_real)
+        jv_imag = jacobian_product(theta, v_imag)
+        real = jnp.sum(u_real * jv_real) - jnp.sum(u_imag * jv_imag)
+        imag = jnp.sum(u_real * jv_imag) + jnp.sum(u_imag * jv_real)
+        return weight.real * real - weight.imag * imag
+
+    gradient = jax.grad(magnitude_change)(parameters)
+    return np.asarray(gradient.edge_gain, dtype=np.float64), abs(value)
+
+
+def search_step(
+    radius_at: Callable[[float], float],
+    *,
+    target: float,
+    low: float = 0.9,
+    iterations: int = 10,
+) -> tuple[float, float]:
+    """The fraction of a step at which the radius falls into ``[low * target, target]``,
+    by bisection (the radius falls as the fraction grows). The full step is taken when it
+    stays above the target, since the next round continues from there."""
+    full = radius_at(1.0)
+    if full >= low * target:
+        return 1.0, full
+    below, above = 0.0, 1.0  # radius above target at ``below``, under ``low`` at ``above``
+    fraction, radius = 1.0, full
+    for _ in range(iterations):
+        fraction = 0.5 * (below + above)
+        radius = radius_at(fraction)
+        if radius > target:
+            below = fraction
+        elif radius < low * target:
+            above = fraction
+        else:
+            break
+    return fraction, radius
+
+
+def stabilise_gains(
+    brain: CompiledBrain,
+    parameters: BrainParameters,
+    operating_points: Sequence[tuple[BrainState, jax.Array]],
+    frozen: NDArray[np.bool_],
+    *,
+    target: float = 0.98,
+    rounds: int = 12,
+    max_step: float = float(np.log(2.0)),
+) -> tuple[BrainParameters, list[dict[str, float]]]:
+    """Lower the gains that drive the leading eigenvalue of one transition's Jacobian until
+    its magnitude is at most ``target`` at every operating point (state and input).
+
+    Each round takes the worst operating point and makes a Newton step on the radius along
+    its sensitivity (``radius_sensitivity``): only gains that raise the radius move, each by
+    at most ``max_step`` in log gain. ``frozen`` marks gain parameters that stay (the fitted
+    compass). Above 1, backpropagation through hundreds of transitions overflows."""
+    log: list[dict[str, float]] = []
+    for _ in range(rounds):
+        radii = [
+            leading_mode(brain, parameters, state, external)[0]
+            for state, external in operating_points
+        ]
+        worst = int(np.argmax(radii))
+        radius = radii[worst]
+        log.append({"radius": radius})
+        if radius <= target:
+            break
+        state, external = operating_points[worst]
+        sensitivity, _ = radius_sensitivity(brain, parameters, state, external)
+        direction = np.where(frozen | (sensitivity < 0), 0.0, sensitivity)
+        squared = float(np.sum(direction**2))
+        if squared == 0.0:
+            break
+        step = np.clip(-(radius - target) / squared * direction, -max_step, 0.0)
+        start = parameters
+
+        def stepped(
+            fraction: float, start: BrainParameters = start, step: NDArray[np.float64] = step
+        ) -> BrainParameters:
+            change = jnp.asarray(fraction * step, dtype=jnp.float32)
+            return start._replace(edge_gain=start.edge_gain + change)
+
+        def worst_radius(fraction: float) -> float:
+            candidate = stepped(fraction)
+            return max(
+                leading_mode(brain, candidate, point_state, point_input)[0]
+                for point_state, point_input in operating_points
+            )
+
+        fraction, after = search_step(worst_radius, target=target)
+        log[-1].update(
+            {"changed_gains": float(np.count_nonzero(step)), "fraction": fraction, "after": after}
+        )
+        parameters = stepped(fraction)
+    return parameters, log

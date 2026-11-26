@@ -50,17 +50,20 @@ from fly_brain.cli.evaluation import (
 from fly_brain.cli.inputs import check_cache_frontend, input_map_sha256, sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
+    BrainState,
     ConnectomeGraph,
     NetworkComponent,
 )
 from fly_brain.connectome.calibration import (
     calibration_factors,
+    cap_total_scale,
     centring_shifts,
     limit_saturation,
     load_neuron_shift,
     save_neuron_shift,
     scale_type_inputs,
     shift_type_bias,
+    stabilise_gains,
     type_moments,
 )
 from fly_brain.connectome.central_complex import (
@@ -340,6 +343,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         }
     if (
         model_config.type_input_scale
+        or model_config.type_pair_scale
         or model_config.type_resting_shift
         or model_config.neuron_resting_shift_file
     ) and args.initial_checkpoint is None:
@@ -744,6 +748,7 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
     scales = dict(model_config.type_input_scale)
     shifts = dict(model_config.type_resting_shift)
     neuron_shift = np.zeros(brain.neuron_ids.size)
+    pair_scales = dict(model_config.type_pair_scale)
     stages_of = stage_of_type(graph, components)
     dataset = CachedClipDataset.load(args.cache)
     check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
@@ -835,12 +840,14 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
             target=target,
             exponent=args.exponent / shrink**0.5,
             bounds=(1.0 / high, high),
+            floor=1e-3,
         )
         type_saturated = {
             name: float(saturated[index].mean() / max(frames, 1))
             for name, index in index_of.items()
         }
         factors = limit_saturation(factors, type_saturated, maximum=args.max_saturated)
+        factors = cap_total_scale(factors, scales, maximum=args.max_scale)
         neuron_centre = np.where(gate, thresholds, 0.0)
         centring, remainder = centring_shifts(
             state_sum / max(frames, 1), neuron_centre, index_of, damping=0.5 / shrink**0.5
@@ -862,12 +869,22 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
         "cache": str(args.cache),
         "target_state_std": target,
         "max_saturated": args.max_saturated,
+        "max_scale": args.max_scale,
         "passes": args.passes,
         "excluded_fitted_types": sorted(fitted),
         "type_input_scale": dict(sorted(scales.items())),
         "type_resting_shift": dict(sorted(shifts.items())),
+        "max_radius": args.max_radius,
         "history": history,
     }
+    # Last, once the activity is set: keep the linearised network stable for training.
+    parameters, factors_by_pair, stability = _stabilise(
+        model, parameters, batch, rows, types, fitted, args.max_radius
+    )
+    for key, factor in factors_by_pair.items():
+        pair_scales[key] = pair_scales.get(key, 1.0) * factor
+    report["stability"] = stability
+    report["type_pair_scale"] = dict(sorted(pair_scales.items()))
     rest_path = args.out.with_suffix(".neuron-rest.npz")
     if model_config.neuron_resting_shift_file is not None:
         # Calibrating from a calibrated config: keep the earlier per-neuron shifts.
@@ -886,10 +903,58 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
         values_json = cast(dict[str, Any], json.loads(args.config.read_text()))
         values_json["model"]["type_input_scale"] = dict(sorted(scales.items()))
         values_json["model"]["type_resting_shift"] = dict(sorted(shifts.items()))
+        values_json["model"]["type_pair_scale"] = dict(sorted(pair_scales.items()))
         values_json["model"]["neuron_resting_shift_file"] = str(rest_path.resolve())
         values_json.setdefault("provenance", {})["calibration"] = str(args.out)
         args.write_config.write_text(json.dumps(values_json, indent=2) + "\n")
     return 0
+
+
+def _stabilise(
+    model: ConnectomeClipModel,
+    parameters: BrainParameters,
+    batch: TemporalBatch,
+    rows: NDArray[np.integer],
+    types: NDArray[np.str_],
+    fitted: set[str],
+    max_radius: float,
+    *,
+    clips: int = 8,
+    frames: tuple[int, ...] = (32, 64, 128),
+) -> tuple[BrainParameters, dict[str, float], dict[str, Any]]:
+    """Keep the linearised network stable (ADR 0037) at the operating states of a few real
+    clips, at several ``frames``: ``stabilise_gains`` lowers the gains that drive the leading
+    eigenvalue of one transition's Jacobian to ``max_radius`` at all of them (the radius
+    depends strongly on the state: 0.27 on one clip, 1.14 on another). Returns the parameters, the
+    resulting factor per ``SOURCE>TARGET`` pair, and the log."""
+    brain = model.brain
+    if brain.parameter_policy.gain_parameterization != "log":
+        raise ValueError("stabilisation records pair factors for log gains only")
+    every = np.arange(brain.neuron_ids.size)
+    points: list[tuple[BrainState, jax.Array]] = []
+    for row in rows[:clips]:
+        length = int(batch.time_mask[row].sum())
+        values = batch.features[row : row + 1, :length]
+        states = model.activity(parameters, values, batch.time_mask[row : row + 1, :length], every)
+        for frame in sorted({min(f, length) for f in frames}):
+            state = brain.initialize_state(1)._replace(
+                activity=jnp.asarray(states[:, frame - 1])  # pyright: ignore[reportUnknownMemberType]
+            )
+            points.append((state, jnp.asarray(values[:, frame - 1])))  # pyright: ignore[reportUnknownMemberType]
+    groups = np.asarray(brain.edge_group_indexes)
+    first = np.full(int(groups.max()) + 1, -1)
+    first[groups[::-1]] = np.arange(groups.size)[::-1]
+    source = types[np.asarray(brain.source_indexes)[first]]
+    target = types[np.asarray(brain.target_indexes)[first]]
+    frozen = np.isin(target, list(fitted))
+    stable, log = stabilise_gains(brain, parameters, points, frozen, target=max_radius)
+    change = np.asarray(stable.edge_gain, np.float64) - np.asarray(parameters.edge_gain, np.float64)
+    factors = {f"{source[g]}>{target[g]}": float(np.exp(change[g])) for g in np.flatnonzero(change)}
+    return (
+        stable,
+        factors,
+        {"rounds": log, "final_radius": log[-1]["radius"], "pairs": len(factors)},
+    )
 
 
 def probe_stage_signal_command(args: argparse.Namespace) -> int:

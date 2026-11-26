@@ -35,6 +35,9 @@ class ConnectomeClipTrainingConfig:
     batch_size: int = 4
     learning_rate: float = 1e-3
     weight_decay: float = 1e-5
+    # Global gradient-norm clip (None: off, as before ADR 0037). A batch whose gradient is
+    # not finite is skipped either way.
+    gradient_clip: float | None = None
     truncation_steps: int = 16
     seed: int = 0
     # Audit 7: the presence and bearing readout loss, weighted (0 turns it off), and its
@@ -524,6 +527,7 @@ def train_connectome_clips(
         static_argnames=(),
     )
     losses: list[float] = []
+    skipped = 0
     for step in range(1, config.steps + 1):
         rows = rng.integers(0, batch.sequences, size=config.batch_size)
         # Pad each draw to a multiple of the truncation length to bound recompilation.
@@ -558,6 +562,12 @@ def train_connectome_clips(
             jnp.asarray(batch.direction[rows, :width]),
             **extra,
         )
+        gradients, finite = guard_gradients(gradients, maximum_norm=config.gradient_clip)
+        if not finite or not np.isfinite(float(loss)):
+            skipped += 1
+            if skipped > max(10, config.steps // 10):
+                raise FloatingPointError(f"{skipped} batches gave non-finite gradients")
+            continue
         first_moment = jax.tree.map(
             lambda moment, gradient: 0.9 * moment + 0.1 * gradient, first_moment, gradients
         )
@@ -582,6 +592,21 @@ def train_connectome_clips(
         if progress is not None and (step % progress_interval == 0 or step == config.steps):
             progress(step, float(np.mean(losses[-progress_interval:])))
     return ConnectomeClipTrainingResult(parameters, tuple(losses))
+
+
+def guard_gradients(gradients: Any, *, maximum_norm: float | None) -> tuple[Any, bool]:
+    """Gradients made safe for one update: all zero (and ``False``) when any is not finite,
+    else scaled down to ``maximum_norm`` in global norm when that is set."""
+    leaves = jax.tree.leaves(gradients)
+    finite = bool(all(bool(jnp.all(jnp.isfinite(leaf))) for leaf in leaves))
+    if not finite:
+        return jax.tree.map(jnp.zeros_like, gradients), False
+    if maximum_norm is None:
+        return gradients, True
+    norm = float(jnp.sqrt(sum(jnp.sum(jnp.square(leaf)) for leaf in leaves)))
+    if norm <= maximum_norm:
+        return gradients, True
+    return jax.tree.map(lambda leaf: leaf * (maximum_norm / norm), gradients), True
 
 
 CLEARANCE_MAX_BLOCKS = 6.0

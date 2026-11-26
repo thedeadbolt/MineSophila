@@ -92,6 +92,49 @@ outputs (0.63 to 0.58). Calibration restores the signal's size, so the image and
 reach the end. Routing the honey's bearing into steering is still training's job, and Check B
 measures it.
 
+## Training stability (added the same day)
+
+**What went wrong.** The first steering run on level 1 trained on NaN from its first
+logged step (loss NaN by step 50). The failure was traced, not guessed:
+- `JAX_DEBUG_NANS` put the NaN in the backward pass, inside the scan over transitions.
+- The non-finite gradients sat on the L1 and Mi1 types and their two connecting pairs
+  (L1>Mi1, Mi1>L1): a recurrent loop in the medulla.
+- The gradient norm grew with the truncation length (2.7 at 4 frames, 7 at 128 with NaN
+  from 64). From the uncalibrated start it was flat (0.12 to 0.15).
+- The leading eigenvalue of one transition's Jacobian was 1.96 calibrated, 0.99
+  uncalibrated. Above 1 the forward pass stays bounded, because release saturates, but
+  backpropagation multiplies by about the radius at every step and overflows. This is the
+  exploding-gradient problem of recurrent networks (Pascanu, Mikolov and Bengio, 2013).
+- The cause is the spread step: it raises gains until each type varies enough, and nothing
+  kept the loops it built below 1. Without a stability step the radius reached 6.4.
+
+**The corrections, and how standard each is:**
+
+| Correction | Standing |
+|---|---|
+| Gradient clipping by global norm (`gradient_clip`, 1.0 in the dynamics config) | Standard for recurrent networks (Pascanu et al., 2013) |
+| Skipping a batch whose loss or gradient is not finite (training stops after 10% skipped) | Standard (mixed-precision training skips such steps) |
+| Centre each neuron and size each type's spread from data | Data-dependent initialisation (LSUV, Mishkin and Matas, 2016; batch normalisation at the start of training), here per cell type |
+| Bring the leading eigenvalue below 0.98 before training | Standard for recurrent networks and echo-state networks (radius 0.9–0.99) |
+| Which gains to lower: the eigenvalue's sensitivity `d lambda = u^T dJ v / (u^T v)`, and for the magnitude `Re(conj(lambda) d lambda) / abs(lambda)`, for every type-pair gain at once | Textbook first-order eigenvalue perturbation. Checked against the exact (dense) eigenvalues of small excitatory and inhibitory (oscillating) loops |
+| The leading eigenvalue and its left and right eigenvectors, by subspace iteration with Rayleigh-Ritz on 4 vectors (Jacobian-vector and vector-Jacobian products) | Standard (Saad, *Numerical Methods for Large Eigenvalue Problems*). Plain power iteration finds the magnitude but not the eigenvector of a complex pair. The first version used it, read a wrong 0.28 where the radius was 1.14, and stopped early. Every estimate now uses one estimator, which fails loudly if the left and right estimates disagree |
+| A Newton step on the radius along that sensitivity, with a bisection line search so it stops at the target (one full step overshot to 0.27) | Standard numerical optimisation |
+| Over 8 clips at frames 32, 64 and 128 (the radius depends on the state: 0.27 on one clip, 1.14 on another) | Our choice |
+
+What is **ours**:
+- Applying these per cell type to a connectome model, combined into one calibration. The
+  closest published model (flyvis, Lappalainen et al. 2024) starts from small gains and
+  trains, without calibration.
+- The radius is a local proxy, one transition at a few states. What decides explosion is the
+  product of Jacobians along whole trajectories. The acceptance test is therefore direct:
+  on clips the calibration did not see, the gradient norm must stay finite and level off
+  from 4 to 128 frames of truncation.
+
+**How it will be judged.** Calibration is a hypothesis, not a given. Train the calibrated
+model and the uncalibrated start (with gradient clipping) on the same data and seeds, and
+compare them on the shared action evaluation and live. If calibration gives better results,
+that is a finding worth reporting. If not, the uncalibrated start is the method.
+
 ## Consequences
 
 - The fade can be checked before any training: `probe-stage-signal` on the calibrated,

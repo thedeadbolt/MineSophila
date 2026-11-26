@@ -51,6 +51,8 @@ class ConnectomeModelConfig:
     type_resting_shift: dict[str, float] = field(default_factory=dict[str, float])
     # Per-neuron resting shifts (an .npz from calibrate-dynamics), added to the fixed bias.
     neuron_resting_shift_file: str | None = None
+    # SOURCE>TARGET gain factors that keep the linearised network stable (calibrate-dynamics).
+    type_pair_scale: dict[str, float] = field(default_factory=dict[str, float])
     components: tuple[str, ...] = (
         "photoreceptors",
         "lamina_relays",

@@ -196,6 +196,10 @@ def build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument(
         "--max-saturated", type=float, default=0.05, help="per type, share of saturated frames"
     )
+    calibrate.add_argument("--max-scale", type=float, default=20.0, help="per type, total scale")
+    calibrate.add_argument(
+        "--max-radius", type=float, default=0.98, help="leading eigenvalue of one transition"
+    )
     calibrate.add_argument("--out", required=True, type=Path)
     calibrate.add_argument("--write-config", type=Path, help="also write the config with them")
     signal = commands.add_parser(

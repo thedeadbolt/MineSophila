@@ -734,3 +734,17 @@ The user asked Claude to decide these.
   - Check B was restarted (`check-b-resume2.sh`, `-r2` run folders). The first run trained
     for 2 hours, then ran out of GPU memory in evaluation before saving. Fixed:
     evaluation runs in chunks of clips, and the checkpoint is saved first.
+
+## 2026-11-26: Calibrated dynamics must be stable; calibration is tested against no calibration
+
+- **Decision:** `calibrate-dynamics` ends with a stability step. Using the eigenvalue
+  sensitivity, a Newton step with a line search lowers the gains that drive the leading
+  eigenvalue of one transition's Jacobian to 0.98, over 8 clips at 3 frames each. Training
+  clips gradients (norm 1.0) and skips non-finite batches. Calibration is kept only if the
+  trained calibrated model beats the uncalibrated start, both with clipping.
+- **Evidence:** the first level-1 steering run was NaN from step 50. The trace pointed to
+  the backward pass, and the L1/Mi1 medulla loop. The leading eigenvalue was 1.96
+  calibrated and 0.99 uncalibrated, and the gradient norm grew with the truncation length.
+  ADR 0037, "Training stability", has the details and which corrections are standard.
+- **Consequences:** a held-out gradient check (truncation 4 to 128 frames) gates every
+  calibrated config before training. The level-1 comparison adds the uncalibrated arm.

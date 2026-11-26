@@ -35,6 +35,7 @@ from fly_brain.connectome import (
 from fly_brain.connectome.calibration import (
     load_neuron_shift,
     scale_type_inputs,
+    scale_type_pairs,
     shift_type_bias,
 )
 from fly_brain.connectome.central_complex import (
@@ -812,6 +813,8 @@ def apply_calibration(
         parameters = scale_type_inputs(
             parameters, brain, types, config.type_input_scale, stage_of_type(graph, components)
         )
+    if config.type_pair_scale:
+        parameters = scale_type_pairs(parameters, brain, types, config.type_pair_scale)
     if config.type_resting_shift:
         parameters = shift_type_bias(parameters, brain, types, config.type_resting_shift)
     if config.neuron_resting_shift_file is not None:
@@ -829,7 +832,12 @@ def initial_parameters(
     """A model's starting parameters: fresh, the calibrated type input scales (ADR 0037),
     then the fitted compass, when the config has them."""
     parameters = brain.initialize_parameters(seed)
-    if config.type_input_scale or config.type_resting_shift or config.neuron_resting_shift_file:
+    if (
+        config.type_input_scale
+        or config.type_pair_scale
+        or config.type_resting_shift
+        or config.neuron_resting_shift_file
+    ):
         parameters = apply_calibration(parameters, brain, graph, components, config)
     if config.compass_operating_point == "fitted":
         parameters, _ = fitted_compass(parameters, brain, graph, config)
