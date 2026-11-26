@@ -15,6 +15,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import CONTEXT_NAMES
+from fly_brain.cli.actions import CNN_GRU_FORMAT, GRU_FORMAT
 from fly_brain.cli.build import (
     build_connectome,
     clip_action_head,
@@ -32,7 +33,6 @@ from fly_brain.cli.common import (
     mean_or_none,
 )
 from fly_brain.cli.inputs import check_cache_frontend, connectome_frontend, sensor_layout
-from fly_brain.cli.recurrent import CNN_GRU_FORMAT
 from fly_brain.connectome import (
     BrainParameters,
     ConnectomeGraph,
@@ -129,7 +129,7 @@ def _live_controller(args: argparse.Namespace) -> _LiveController:
     columns = _context_indexes(report)
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     scales = tuple(float(v) for v in model["action_scales"])
-    if kind == "fly-brain-recurrent-action-experiment-v1":
+    if kind == GRU_FORMAT:
         if model.get("input_kind") != RAW_RECEPTOR_KIND:
             raise ValueError(
                 "live, a GRU run must read raw receptors; this one read "

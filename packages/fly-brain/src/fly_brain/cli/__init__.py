@@ -3,6 +3,7 @@
 import json
 import sys
 
+from fly_brain.cli.actions import train_cnn_gru_actions_command, train_recurrent_actions_command
 from fly_brain.cli.clips import (
     combine_clip_features_command,
     merge_clip_caches_command,
@@ -27,11 +28,7 @@ from fly_brain.cli.fits import (
 from fly_brain.cli.inputs import load_spatial_config
 from fly_brain.cli.live import drive_student_command, replay_clip_command, run_live_command
 from fly_brain.cli.parser import build_parser
-from fly_brain.cli.recurrent import (
-    train_cnn_gru_actions_command,
-    train_recurrent_actions_command,
-    train_recurrent_command,
-)
+from fly_brain.cli.recurrent import train_recurrent_command
 from fly_brain.cli.stills import (
     audit_stills_command,
     prepare_stills_command,

@@ -2,7 +2,6 @@
   "format": "fly-brain-recurrent-action-experiment-v1",
   "model": {
     "hidden_width": 64,
-    "include_context": true,
     "action_scales": [
       1.0,
       1.0,
@@ -11,7 +10,8 @@
       1.0,
       1.0
     ],
-    "include_hidden": true
+    "include_hidden": true,
+    "shortcut_arm": true
   },
   "training": {
     "steps": 2000,

@@ -77,7 +77,7 @@ def test_the_gru_refuses_frontend_outputs_unless_named_as_a_shortcut_arm(
     cache = frontend_cache(tmp_path)
     config: dict[str, Any] = {
         "format": "fly-brain-recurrent-action-experiment-v1",
-        "model": {"hidden_width": 2, "include_context": False, "action_scales": [1.0] * 6},
+        "model": {"hidden_width": 2, "action_scales": [1.0] * 6},
         "training": {"steps": 1, "batch_size": 1, "truncation_steps": 2},
     }
     path = tmp_path / "config.json"

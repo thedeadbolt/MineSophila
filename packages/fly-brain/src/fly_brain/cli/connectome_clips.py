@@ -13,6 +13,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import TOUCH_CONTEXT_NAMES
+from fly_brain.cli.actions import ActionConfig, gain_over, senses_only_baseline
 from fly_brain.cli.build import (
     PEN_TYPES,
     SELF_MOTION_PORT,
@@ -60,6 +61,7 @@ from fly_brain.models.connectome_clips import (
     action_metrics,
     clearance_metrics,
 )
+from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 
 
@@ -158,6 +160,47 @@ def _clip_action_report(
         "all": score(labelled),
         "visible": score(labelled & visible),
         "hidden": score(labelled & ~visible),
+    }
+
+
+def connectome_body_senses(config: ConnectomeModelConfig) -> tuple[str, ...]:
+    """The motion-context columns the connectome reads: yaw rate through the PEN port and
+    touch through the touch port, when configured."""
+    columns: tuple[str, ...] = ()
+    if config.self_motion_input == "pen_yaw":
+        columns += ("yaw_rate",)
+    if config.touch_input == "ascending":
+        columns += TOUCH_CONTEXT_NAMES
+    return columns
+
+
+def _senses_only(
+    dataset: CachedClipDataset,
+    config: ConnectomeModelConfig,
+    seed: int,
+    test_actions: dict[str, object] | None,
+) -> dict[str, object]:
+    """Audit 6: a GRU on the connectome's own body senses with no vision, and the connectome's
+    gain over it."""
+    columns = connectome_body_senses(config)
+    if test_actions is None or not columns:
+        return {"senses_only_baseline": None}
+    baseline = senses_only_baseline(
+        dataset,
+        ActionConfig(
+            hidden_width=64,
+            action_scales=(1.0, 1.0, 9.0, 6.0, 1.0, 1.0),
+            training=RecurrentTrainingConfig(seed=seed),
+            context_columns=columns,
+            include_sensory=False,
+            include_hidden=config.action_include_hidden,
+        ),
+    )
+    return {
+        "senses_only_baseline": baseline,
+        "gain_over_senses_only": gain_over(
+            cast(dict[str, Any], test_actions), cast(dict[str, Any], baseline["test_actions"])
+        ),
     }
 
 
@@ -326,6 +369,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         }
     )
     description = network.describe()
+    test_actions = _clip_action_report(model, parameters, dataset, test, model_config)
     report: dict[str, object] = {
         "format": "fly-brain-connectome-clip-report-v1",
         "git_revision": git_revision(),
@@ -406,7 +450,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             test_prediction, test, threshold, split_scenes(dataset, "test")
         ),
         "temporal_diagnostics": temporal_diagnostics(test_prediction, test, visible),
-        "test_actions": _clip_action_report(model, parameters, dataset, test, model_config),
+        "test_actions": test_actions,
         "test_clearance": _clip_clearance_report(model, parameters, dataset, test, model_config),
         "runtime": {
             "backend": jax.default_backend(),
@@ -414,6 +458,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
         },
     }
+    report.update(_senses_only(dataset, model_config, training_config.seed, test_actions))
     report["checkpoint_manifest_sha256"] = save_checkpoint(
         args.checkpoint, parameters._asdict(), report
     )

@@ -273,7 +273,7 @@ def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
     configs: dict[str, dict[str, Any]] = {
         "gru": {
             "format": "fly-brain-recurrent-action-experiment-v1",
-            "model": {"hidden_width": 4, "include_context": True, "action_scales": [1.0] * 6},
+            "model": {"hidden_width": 4, "action_scales": [1.0] * 6},
         },
         "cnn": {
             "format": "fly-brain-cnn-gru-action-experiment-v1",
@@ -281,7 +281,6 @@ def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
                 "widths": [2],
                 "feature_width": 4,
                 "hidden_width": 4,
-                "include_context": True,
                 "action_scales": [1.0] * 6,
             },
         },

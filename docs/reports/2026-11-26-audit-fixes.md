@@ -10,3 +10,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 14 | Inputs point at archived data | fixed: layout from the default lattice, archived paths refused, configs moved |
 | 2 | Receptor path cannot run | fixed: no frontend needed; raw-receptor cache, receptor GRU, CNN + GRU; run-live drives all three |
 | 3 | Spatial-coverage cache can train a "receptor" model | fixed: frontend kind and checkpoint checked in training and live; GRU refuses frontend outputs unless a named shortcut arm |
+| 6 | Body senses predict the turn; GRU got the last command | fixed: named context columns (default = connectome senses), copycat arm guard, senses-only baseline in every action report, sign-change turn agreement |

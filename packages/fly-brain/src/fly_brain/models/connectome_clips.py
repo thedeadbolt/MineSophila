@@ -1002,8 +1002,13 @@ def action_metrics(
 ) -> dict[str, object]:
     """Imitation scores on ``mask`` frames: mean absolute error per command, how often the
     predicted turn has the teacher's direction (where the teacher turns faster than
-    ``turn_threshold`` degrees per tick), and the error of always predicting the mean."""
+    ``turn_threshold`` degrees per tick), and the error of always predicting the mean.
+
+    Turn agreement is also given on sign changes (audit 6): the turning frames whose turn has
+    the other sign from the clip's previous turning frame, where continuing the current
+    motion fails. ``predicted`` and ``mask`` are (B, T, ...) clips."""
     chosen = np.asarray(mask, dtype=np.bool_)
+    changes = _turn_sign_changes(np.asarray(actions)[..., _TURN_COLUMN], chosen, turn_threshold)
     guess = np.asarray(predicted, dtype=np.float64)[chosen]
     truth = np.asarray(actions, dtype=np.float64)[chosen][:, list(columns)]
     frames = int(guess.shape[0])
@@ -1025,4 +1030,27 @@ def action_metrics(
             if turning.any()
             else None
         )
+        changed = changes[chosen]
+        metrics["turn_sign_change_frames"] = int(changed.sum())
+        metrics["turn_direction_agreement_on_sign_changes"] = (
+            float(np.mean(np.sign(guess[changed, turn]) == np.sign(truth[changed, turn])))
+            if changed.any()
+            else None
+        )
     return metrics
+
+
+def _turn_sign_changes(
+    turns: NDArray[np.floating], mask: NDArray[np.bool_], threshold: float
+) -> NDArray[np.bool_]:
+    """(B, T): turning frames whose sign differs from the clip's previous turning frame."""
+    changes = np.zeros(mask.shape, dtype=np.bool_)
+    if turns.ndim != 2:
+        return changes
+    for row in range(mask.shape[0]):
+        previous = 0.0
+        for step in np.flatnonzero(mask[row] & (np.abs(turns[row]) > threshold)):
+            sign = float(np.sign(turns[row, step]))
+            changes[row, step] = previous != 0.0 and sign != previous
+            previous = sign
+    return changes
