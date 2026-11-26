@@ -1,0 +1,16 @@
+# Fly-brain approach audit (issue tree)
+
+Opened on 2026-11-26 from `docs/reports/2026-11-26-approach-audit.md`: what stands between
+the honest model (raw receptors, no frontend, retinotopic eye) and a fly that recognises the
+honey, goes to it, finds a way round obstacles and finds honey it cannot see. Each issue
+ends with a **Resolution** section when it is fixed.
+
+| # | Issue | Severity | Status | GitHub |
+|---|---|---|---|---|
+| [1](01.md) | The simulated optic lobe carries little to the visual projection neurons | critical | open | not yet |
+| [2](02.md) | Vision reaches steering through the learned egocentric map, not the circuit | high | open | not yet |
+| [3](03.md) | The fly's own object-steering route is missing | high | open | not yet |
+| [4](04.md) | Obstacles: no obstacle senses in the model, and an unrealizable teacher | high | open | not yet |
+| [5](05.md) | Hidden honey depends on fits that are not yet on new data | medium | open | not yet |
+| [6](06.md) | Tests a non-seeing brain cannot pass | medium | open | not yet |
+| [7](07.md) | Dynamics | medium | open | not yet |
