@@ -17,3 +17,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 4 | Eye wired to photoreceptors by body-ID order | fixed: retinotopic map from partner columns (neighbours 5.0° apart vs 55.9° for the rank map), rank map kept as control, left/right drive reported, probe-turn-bias |
 | 5 | Learned maps outside the connectome carry vision | fixed: no-egocentric, routed-sources (998 of 9,201 VPNs) and open-gate arms; parameter split in every report (inside 7,202 vs outside 27,952 for fb-threshold); egocentric knockout offline and live |
 | 11 | Far honey below one ommatidium, detectability unmeasured | fixed: Check A per band and angle on new data; 2.5° threshold kept as a logged decision (no smaller honey at level 1); contrast-normalised receptor arm |
+| 13 | Training frames lossy, live not | closed (user decision: lossy is fine); the unmeasured difference is noted for far-honey results |
