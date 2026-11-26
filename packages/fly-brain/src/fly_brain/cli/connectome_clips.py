@@ -37,7 +37,7 @@ from fly_brain.cli.evaluation import (
     split_scenes,
     temporal_diagnostics,
 )
-from fly_brain.cli.inputs import input_map_sha256, sensor_layout
+from fly_brain.cli.inputs import check_cache_frontend, input_map_sha256, sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
 )
@@ -177,6 +177,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         raise ValueError("connectome clip training needs a port-value clip cache")
     if manifest.get("input_map_sha256") != input_map_sha256(input_map):
         raise ValueError("port-value cache was built with a different receptor input map")
+    check_cache_frontend(model_config, manifest)
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
@@ -328,6 +329,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     report: dict[str, object] = {
         "format": "fly-brain-connectome-clip-report-v1",
         "git_revision": git_revision(),
+        # Audit 3: what reached the photoreceptors, stated in every report.
+        "input_kind": cast(dict[str, Any], manifest["frontend"])["kind"],
         "dataset": dataset.metadata,
         "connectome": {
             "release_id": graph.release.release_id,
@@ -465,6 +468,7 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
     dataset = CachedClipDataset.load(args.cache)
     if model_config.action_components:
         dataset.require_observation_alignment()
+    check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
     test = connectome_clip_batch(dataset, "test", model_config, graph, components)
     visible = dataset.interval_mask("test", "visible") & test.time_mask
     occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)

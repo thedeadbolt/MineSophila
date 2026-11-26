@@ -9,3 +9,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 1 | Targets one tick off | fixed: commands paired with the frame they were chosen from; old caches refused |
 | 14 | Inputs point at archived data | fixed: layout from the default lattice, archived paths refused, configs moved |
 | 2 | Receptor path cannot run | fixed: no frontend needed; raw-receptor cache, receptor GRU, CNN + GRU; run-live drives all three |
+| 3 | Spatial-coverage cache can train a "receptor" model | fixed: frontend kind and checkpoint checked in training and live; GRU refuses frontend outputs unless a named shortcut arm |

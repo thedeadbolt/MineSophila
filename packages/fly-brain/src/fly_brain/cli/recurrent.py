@@ -5,7 +5,7 @@ import json
 import resource
 import sys
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -202,12 +202,21 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
     """The GRU action model on any clip cache: on a raw-receptor cache, the receptor GRU
     control (audit 2). Clips are gathered a few at a time, so wide caches fit in memory."""
     started = time.perf_counter()
-    include_context, hidden_width, action_scales, training_config, include_hidden = (
-        _load_action_config(args.config)
+    config = _load_action_config(args.config)
+    include_context, hidden_width, action_scales = (
+        config.include_context,
+        config.hidden_width,
+        config.action_scales,
     )
-    manifest = _run_paths(args, {"cache": args.cache})
+    training_config, include_hidden = config.training, config.include_hidden
     dataset = CachedClipDataset.load(args.cache)
     dataset.require_observation_alignment()
+    if is_shortcut_input(dataset) and not config.shortcut_arm:
+        raise ValueError(
+            f"this cache's inputs ({input_kind(dataset)}) are a frozen frontend's outputs, "
+            'the shortcut the reset removed; set "shortcut_arm": true to train it as that arm'
+        )
+    manifest = _run_paths(args, {"cache": args.cache})
     columns = context_columns(dataset, include_context)
     train, validation, test = (
         dataset.action_source(
@@ -236,6 +245,7 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
             "action_scales": action_scales,
             "include_context": include_context,
             "context_columns": [CONTEXT_NAMES[c] for c in columns],
+            "shortcut_arm": config.shortcut_arm,
             "parameter_count": sum(int(value.size) for value in result.parameters),
         },
         "training": {
@@ -370,11 +380,24 @@ def context_columns(dataset: CachedClipDataset, include_context: bool) -> tuple[
 
 
 def input_kind(dataset: CachedClipDataset) -> str:
-    """The cache's sensory feature kind, for every report (audit 3)."""
+    """The cache's sensory feature kind, for every report (audit 3); port caches add the
+    frontend they were built through."""
     manifest = dataset.metadata.get("sensory_features")
-    if isinstance(manifest, dict):
-        return str(cast(dict[str, Any], manifest).get("kind", "unknown"))
-    return "frozen_spatial_coverage_outputs" if isinstance(manifest, list) else "unknown"
+    if isinstance(manifest, list):
+        return "frozen_spatial_coverage_outputs"
+    if not isinstance(manifest, dict):
+        return "unknown"
+    values = cast(dict[str, Any], manifest)
+    kind = str(values.get("kind", "unknown"))
+    frontend = values.get("frontend")
+    if isinstance(frontend, dict):
+        kind += f"/{cast(dict[str, Any], frontend).get('kind')}"
+    return kind
+
+
+def is_shortcut_input(dataset: CachedClipDataset) -> bool:
+    """Whether a cache's inputs went through the frozen spatial-coverage frontend."""
+    return "frozen_spatial_coverage" in input_kind(dataset)
 
 
 def _recurrent_action_report(
@@ -402,9 +425,18 @@ def _recurrent_action_report(
     }
 
 
-def _load_action_config(
-    path: Path,
-) -> tuple[bool, int, tuple[float, ...], RecurrentTrainingConfig, bool]:
+@dataclass(frozen=True)
+class ActionConfig:
+    include_context: bool
+    hidden_width: int
+    action_scales: tuple[float, ...]
+    training: RecurrentTrainingConfig
+    include_hidden: bool = False
+    # Audit 3: frontend outputs hand a model the answer; they train only as a named arm.
+    shortcut_arm: bool = False
+
+
+def _load_action_config(path: Path) -> ActionConfig:
     raw_values: Any = json.loads(path.read_text())
     if not isinstance(raw_values, dict):
         raise ValueError("recurrent action config must be a JSON object")
@@ -417,13 +449,16 @@ def _load_action_config(
         raise ValueError("recurrent action config requires model and training objects")
     model_config = cast(dict[str, Any], model_values)
     try:
-        include_context = bool(model_config["include_context"])
-        hidden_width = int(model_config["hidden_width"])
-        action_scales = tuple(float(value) for value in model_config["action_scales"])
-        include_hidden = bool(model_config.get("include_hidden", False))
-        training = RecurrentTrainingConfig(**cast(dict[str, Any], training_values))
+        config = ActionConfig(
+            include_context=bool(model_config["include_context"]),
+            hidden_width=int(model_config["hidden_width"]),
+            action_scales=tuple(float(value) for value in model_config["action_scales"]),
+            training=RecurrentTrainingConfig(**cast(dict[str, Any], training_values)),
+            include_hidden=bool(model_config.get("include_hidden", False)),
+            shortcut_arm=bool(model_config.get("shortcut_arm", False)),
+        )
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"invalid recurrent action setting: {error}") from error
-    if hidden_width < 1 or len(action_scales) != 6:
+    if config.hidden_width < 1 or len(config.action_scales) != 6:
         raise ValueError("action model requires positive hidden width and six action scales")
-    return include_context, hidden_width, action_scales, training, include_hidden
+    return config

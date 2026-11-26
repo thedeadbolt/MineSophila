@@ -23,7 +23,7 @@ when it is done. They are kept here until they are mirrored on GitHub.
 |---|---|---|---|---|
 | [1](01.md) | Clip targets are paired with the frame and senses recorded after the command ran | high | fixed | not yet |
 | [2](02.md) | The receptor input path cannot run: caches, live runs and both controls are missing | high | fixed | not yet |
-| [3](03.md) | Nothing stops a spatial-coverage cache from training a "receptor" model | high | open | not yet |
+| [3](03.md) | Nothing stops a spatial-coverage cache from training a "receptor" model | high | fixed | not yet |
 | [4](04.md) | The eye is wired to the photoreceptors by body-ID order, so the image is scrambled | high | open | not yet |
 | [5](05.md) | Learned maps outside the connectome carry vision to steering | medium | open | not yet |
 | [6](06.md) | Body senses predict the teacher's turn, and the GRU control still gets the last command | medium | open | not yet |

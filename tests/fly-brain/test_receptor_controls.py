@@ -1,6 +1,7 @@
 """Audit 2: the receptor input path, the raw-receptor GRU control and the CNN + GRU ceiling."""
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -269,7 +270,7 @@ def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
     from fly_brain.cli import live, main
 
     cache = control_cache(tmp_path)
-    configs = {
+    configs: dict[str, dict[str, Any]] = {
         "gru": {
             "format": "fly-brain-recurrent-action-experiment-v1",
             "model": {"hidden_width": 4, "include_context": True, "action_scales": [1.0] * 6},
@@ -285,7 +286,11 @@ def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
             },
         },
     }
-    monkeypatch.setattr(live, "_live_eye", lambda args: LiveEye())
+
+    def fake_eye(args: object) -> LiveEye:
+        return LiveEye()
+
+    monkeypatch.setattr(live, "_live_eye", fake_eye)
     command = {"gru": "train-recurrent-actions", "cnn": "train-cnn-gru-actions"}
     for name, config in configs.items():
         config["training"] = {"steps": 2, "batch_size": 2, "truncation_steps": 2}

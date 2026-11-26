@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -152,6 +153,44 @@ def connectome_batch(
         spatial.presence,
         direction,
     )
+
+
+#: The ``sensory_features.frontend.kind`` each ``input_transform`` writes into a port cache.
+FRONTEND_KINDS = {
+    "receptor": "direct_receptor",
+    "per_eye_mean": "per_eye_mean",
+    "regional_mean": "regional_mean",
+    "spatial_coverage": "frozen_spatial_coverage",
+}
+
+
+def check_cache_frontend(
+    config: ConnectomeModelConfig,
+    manifest: Mapping[str, Any],
+    *,
+    frontend_sha256: str | None = None,
+) -> None:
+    """Refuse a port cache built through another input transform than ``config``'s (audit 3).
+
+    The receptor input map does not depend on the transform, so its hash alone would let a
+    spatial-coverage cache train a "receptor" model. For a learned frontend, a given
+    ``frontend_sha256`` (live) must also be the checkpoint the cache was built with."""
+    raw = manifest.get("frontend")
+    if not isinstance(raw, dict):
+        raise ValueError("the port cache does not record its frontend; rebuild it")
+    frontend = cast(dict[str, Any], raw)
+    expected = FRONTEND_KINDS.get(config.input_transform, config.input_transform)
+    if frontend.get("kind") != expected:
+        raise ValueError(
+            f"the config's input_transform {config.input_transform!r} needs a cache built "
+            f"through {expected!r}, but this one was built through {frontend.get('kind')!r}"
+        )
+    recorded = frontend.get("checkpoint_sha256")
+    if frontend_sha256 is not None and recorded != frontend_sha256:
+        raise ValueError(
+            f"the frontend checkpoint ({frontend_sha256[:12]}) is not the one the cache was "
+            f"built with ({str(recorded)[:12]})"
+        )
 
 
 def connectome_frontend(
