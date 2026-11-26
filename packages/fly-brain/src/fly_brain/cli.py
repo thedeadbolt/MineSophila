@@ -555,6 +555,22 @@ def _parser() -> argparse.ArgumentParser:
     connectome.add_argument("--report", required=True, type=Path)
     connectome.add_argument("--checkpoint", required=True, type=Path)
     connectome.add_argument("--frontend-checkpoint", type=Path)
+    frames = commands.add_parser(
+        "prepare-frames", help="cache strided clip frames and visible masks, downsampled, for vision models"
+    )
+    frames.add_argument("datasets", nargs="+", type=Path, help="clip dataset or slice folders")
+    frames.add_argument("--out", required=True, type=Path)
+    frames.add_argument("--factor", type=int, default=8)
+    frames.add_argument("--tick-stride", type=int, default=10)
+    frames.add_argument("--max-per-clip", type=int, default=24)
+    frames.add_argument("--workers", type=int, default=8)
+    heatmap = commands.add_parser(
+        "train-heatmap", help="train and evaluate the non-fly honey heatmap (U-Net) on a frame cache"
+    )
+    heatmap.add_argument("cache", type=Path)
+    heatmap.add_argument("--config", required=True, type=Path)
+    heatmap.add_argument("--run-dir", required=True, type=Path)
+    heatmap.add_argument("--bootstrap", type=int, default=1000)
     return parser
 
 
@@ -4591,6 +4607,17 @@ def main(argv: list[str] | None = None) -> int:
             return _train_image(args)
         if args.command == "train-image-cnn":
             return _train_image_cnn(args)
+        if args.command == "prepare-frames":
+            from fly_brain.datasets.frames import FrameCacheSpec, build_frame_cache
+
+            spec = FrameCacheSpec(args.factor, args.tick_stride, args.max_per_clip)
+            print(json.dumps(build_frame_cache(args.datasets, args.out, spec, args.workers), indent=2))
+            return 0
+        if args.command == "train-heatmap":
+            from fly_brain.experiments.heatmap import load_config, run
+
+            run(args.cache, load_config(args.config), args.run_dir, bootstrap=args.bootstrap)
+            return 0
         if args.command == "train-spatial":
             return _train_spatial(args)
         if args.command == "train-connectome":

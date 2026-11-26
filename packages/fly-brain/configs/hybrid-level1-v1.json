@@ -16,7 +16,10 @@
   },
   "target": {
     "present_fraction": 0.85,
-    "height_blocks": [0, 2]
+    "height_blocks": [
+      0,
+      2
+    ]
   },
   "splits": {
     "train": 0.7,
@@ -24,6 +27,7 @@
     "test": 0.2
   },
   "clips": {
+    "frames_per_tick": 1,
     "clips_per_scene": 4,
     "mix": {
       "approach": 0.6,

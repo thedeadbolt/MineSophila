@@ -1,0 +1,11 @@
+{
+  "format": "fly-brain-heatmap-experiment-v1",
+  "widths": [16, 32, 64],
+  "steps": 4000,
+  "batch_size": 32,
+  "learning_rate": 0.002,
+  "positive_weight": 20.0,
+  "dice_weight": 1.0,
+  "presence_weight": 1.0,
+  "seed": 0
+}
