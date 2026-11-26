@@ -171,6 +171,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         layout, args.connectome_root, model_config
     )
     dataset = CachedClipDataset.load(args.cache)
+    if model_config.action_components:
+        dataset.require_observation_alignment()
     raw_manifest = dataset.metadata.get("sensory_features")
     manifest = cast(dict[str, Any], raw_manifest) if isinstance(raw_manifest, dict) else {}
     if manifest.get("kind") != "connectome_port_values":
@@ -463,6 +465,8 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
     trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
     threshold = float(trained["training"]["selected_presence_threshold"])
     dataset = CachedClipDataset.load(args.cache)
+    if model_config.action_components:
+        dataset.require_observation_alignment()
     test = connectome_clip_batch(dataset, "test", model_config, graph, components)
     visible = dataset.interval_mask("test", "visible") & test.time_mask
     occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)

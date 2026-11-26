@@ -1,0 +1,9 @@
+# Fly-brain audit fixes (2026-11-26)
+
+Working through the 14 issues of `docs/issues/fly-brain-audit/`, one commit per issue, after
+splitting the 4,670-line `cli.py` into the `fly_brain/cli/` subpackage (`e87659f`). Each
+issue file now ends with a **Resolution** section; this report keeps the running summary.
+
+| # | Issue | Result |
+|---|---|---|
+| 1 | Targets one tick off | fixed: commands paired with the frame they were chosen from; old caches refused |

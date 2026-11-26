@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -5,6 +6,7 @@ import numpy as np
 import pytest
 
 from fly_brain.datasets import CachedClipDataset
+from fly_brain.datasets.clips import OBSERVATION_ALIGNMENT
 from fly_brain.live.dagger import DaggerRecorder, merge_clip_caches, truth_targets
 
 MANIFEST = {"kind": "connectome_port_values", "width": 2, "input_map_sha256": "ab"}
@@ -55,15 +57,17 @@ def label(turn: float) -> dict[str, Any]:
     }
 
 
-def test_recorder_pairs_each_frame_with_the_previous_frames_label(tmp_path: Path) -> None:
+def test_recorder_pairs_each_frame_with_the_label_decided_from_it(tmp_path: Path) -> None:
+    # Audit 1: live, the teacher decides from the frame the brain sees, so a row's target is
+    # the label returned with that row's observation.
     recorder = DaggerRecorder(sensory_manifest=MANIFEST, source="test")
     recorder.start("dagger-r1-s7-0", "dagger-s7-0")
-    for index, turn in enumerate([1.0, 2.0, 3.0]):
+    for index, turn in enumerate([1.0, 2.0, None]):
         recorder.add(
             ports=np.full(2, index, dtype=np.float32),
             motion=[float(index)] * 14,
             truth=truth(0.0),
-            teacher_label=label(turn),
+            teacher_label=None if turn is None else label(turn),
         )
     recorder.finish()
     path = recorder.save(tmp_path / "dagger.fly-brain.npz")
@@ -71,10 +75,11 @@ def test_recorder_pairs_each_frame_with_the_previous_frames_label(tmp_path: Path
     cached = CachedClipDataset.load(path)
     assert cached.clip_ids == ("dagger-r1-s7-0",)
     assert cached.splits == ("train",)
-    assert cached.teacher_action_mask.tolist() == [False, True, True]
-    np.testing.assert_allclose(cached.teacher_actions[1:, 2], [1.0, 2.0])
+    assert cached.teacher_action_mask.tolist() == [True, True, False]
+    np.testing.assert_allclose(cached.teacher_actions[:2, 2], [1.0, 2.0])
     np.testing.assert_allclose(cached.sensory_features[:, 0], [0.0, 1.0, 2.0])
     assert cached.metadata["sensory_features"] == MANIFEST
+    assert cached.action_alignment == OBSERVATION_ALIGNMENT
 
 
 def test_merging_clip_caches_appends_clips_and_checks_their_inputs(tmp_path: Path) -> None:
@@ -155,3 +160,17 @@ def test_recorded_frames_keep_the_honeys_distance_through_a_merge(tmp_path: Path
     merged = merge_clip_caches([recorded, recorded])
     assert merged.distance.shape == (4,)
     assert merged.distance[2] == pytest.approx(4.5)
+
+
+def test_merging_refuses_caches_with_different_action_alignments(tmp_path: Path) -> None:
+    recorder = DaggerRecorder(sensory_manifest=MANIFEST, source="a")
+    recorder.start("a-clip", "a-scene")
+    recorder.add(np.zeros(2, np.float32), [0.0] * 14, truth(0.0), label(0.0))
+    recorder.finish()
+    live = recorder.dataset()
+    legacy = replace(
+        live, metadata={k: v for k, v in live.metadata.items() if k != "action_alignment"}
+    )
+
+    with pytest.raises(ValueError, match="alignment"):
+        merge_clip_caches([live, legacy])

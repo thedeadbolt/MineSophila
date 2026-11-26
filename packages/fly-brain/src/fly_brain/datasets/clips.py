@@ -1,6 +1,7 @@
 """Compact temporal caches derived from Honey Factory clips."""
 
 import hashlib
+import itertools
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -38,6 +39,59 @@ from honey_factory_tools.clips import iter_clips
 # A teacher command that stands still without turning (see action_targets).
 STILL_FORWARD = 0.1
 STILL_TURN = 1.0
+
+#: ``metadata["action_alignment"]`` of caches whose teacher command at a row was chosen from
+#: that row's frame and senses, as live (audit 1).
+OBSERVATION_ALIGNMENT = "chosen_from_this_frame"
+#: Caches without the key: a row holds the command executed during its tick, chosen from the
+#: previous tick's frame, next to the frame and senses recorded after it ran.
+LEGACY_ALIGNMENT = "executed_this_tick"
+
+
+def _check_chosen_from(record: Mapping[str, Any], tick: object) -> None:
+    """A command the teacher chose on a sighting names the tick it saw the honey at."""
+    belief = cast(dict[str, Any], record["tick_labels"]).get("belief")
+    if not isinstance(belief, dict):
+        return
+    values = cast(dict[str, Any], belief)
+    observed = values.get("observed_tick")
+    if values.get("source") == "seen" and isinstance(tick, int) and observed != tick:
+        raise ValueError(
+            f"the command at tick {record.get('tick')} was observed at tick {observed}, "
+            f"not at the previous tick {tick}"
+        )
+
+
+def align_commands_to_observations(
+    records: Sequence[Mapping[str, Any]],
+    actions: NDArray[np.float32],
+    mask: NDArray[np.bool_],
+) -> tuple[NDArray[np.float32], NDArray[np.bool_], NDArray[np.int64]]:
+    """Pair each teacher command with the frame it was chosen from (audit 1).
+
+    ``ClipGenerator`` records under tick ``t`` the command run during tick ``t`` and the frame
+    and senses captured after it; the teacher chose that command from tick ``t - 1``'s end
+    frame. So the target of the tick-end row of tick ``t`` is the command recorded at the next
+    tick-end row. Rows without tick labels and the clip's last tick get no target. Returns the
+    aligned actions and mask and, per row, the index of the record the target came from
+    (``-1`` without one), so other per-command labels can be moved the same way. A recorded
+    ``belief.observed_tick`` that disagrees with this pairing is an error.
+    """
+    rows = len(records)
+    if actions.shape[0] != rows or mask.shape != (rows,):
+        raise ValueError("records, actions and mask must have one row per frame")
+    ticks = [index for index, record in enumerate(records) if record.get("tick_labels")]
+    aligned = np.zeros_like(actions)
+    aligned_mask = np.zeros(rows, dtype=np.bool_)
+    source = np.full(rows, -1, dtype=np.int64)
+    for here, after in itertools.pairwise(ticks):
+        if not mask[after]:
+            continue
+        _check_chosen_from(records[after], records[here].get("tick"))
+        aligned[here] = actions[after]
+        aligned_mask[here] = True
+        source[here] = after
+    return aligned, aligned_mask, source
 
 
 def _no_clearance() -> NDArray[np.float32]:
@@ -166,6 +220,20 @@ class CachedClipDataset:
     @property
     def frame_count(self) -> int:
         return self.sensory_features.shape[0]
+
+    @property
+    def action_alignment(self) -> str:
+        """How teacher commands are paired with frames (``OBSERVATION_ALIGNMENT`` or legacy)."""
+        return str(self.metadata.get("action_alignment", LEGACY_ALIGNMENT))
+
+    def require_observation_alignment(self) -> None:
+        """Refuse caches whose targets sit beside the frame recorded after them (audit 1)."""
+        if self.action_alignment != OBSERVATION_ALIGNMENT:
+            raise ValueError(
+                f"this cache's action alignment is {self.action_alignment!r}: each "
+                "target sits beside the frame recorded after it ran; rebuild the cache so every "
+                f"command is paired with the frame it was chosen from ({OBSERVATION_ALIGNMENT!r})"
+            )
 
     def sensory_feature_indexes(self, group: str) -> NDArray[np.int64]:
         raw_manifest = self.metadata.get("sensory_features")
@@ -678,7 +746,7 @@ def convert_honey_factory_clips(
         context_rows.append(context.values)
         presence, direction, visible = _clip_localisation_targets(records)
         distance_rows.append(_clip_distances(records))
-        linger_rows.append(_clip_lingers(records))
+        lingers = _clip_lingers(records)
         presence_rows.append(presence)
         direction_rows.append(direction)
         visible_rows.append(visible)
@@ -687,8 +755,13 @@ def convert_honey_factory_clips(
         )
         assert teacher.teacher_actions is not None
         assert teacher.teacher_action_mask is not None
-        action_rows.append(teacher.teacher_actions.values)
-        action_mask_rows.append(teacher.teacher_action_mask)
+        actions, action_mask, source = align_commands_to_observations(
+            records, teacher.teacher_actions.values, teacher.teacher_action_mask
+        )
+        action_rows.append(actions)
+        action_mask_rows.append(action_mask)
+        # Linger flags mark commands given after the honey was reached: they move with them.
+        linger_rows.append((source >= 0) & lingers[np.maximum(source, 0)])
         clearance, clearance_mask = clearance_adapter.convert(records)
         clearance_rows.append(clearance)
         clearance_mask_rows.append(clearance_mask)
@@ -731,6 +804,7 @@ def convert_honey_factory_clips(
             "frontend_checkpoint_sha256": frontend_checkpoint_sha256,
             "frame_selection": frame_selection,
             "linger_labels": True,
+            "action_alignment": OBSERVATION_ALIGNMENT,
         },
     )
     result.save(output_path)

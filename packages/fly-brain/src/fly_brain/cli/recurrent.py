@@ -170,6 +170,7 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
         _load_action_config(args.config)
     )
     dataset = CachedClipDataset.load(args.cache)
+    dataset.require_observation_alignment()
     train, validation, test = (
         dataset.action_batch(split, include_context=include_context, include_hidden=include_hidden)
         for split in ("train", "validation", "test")

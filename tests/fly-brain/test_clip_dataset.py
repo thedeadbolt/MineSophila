@@ -1,10 +1,16 @@
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from fly_brain.datasets import CachedClipDataset, combine_clip_features
+from fly_brain.datasets.clips import (
+    LEGACY_ALIGNMENT,
+    OBSERVATION_ALIGNMENT,
+    align_commands_to_observations,
+)
 
 
 def dataset() -> CachedClipDataset:
@@ -347,3 +353,61 @@ def test_caches_without_linger_labels_keep_every_frame() -> None:
 
     assert not unlabelled.linger.any()
     assert unlabelled.action_targets("test", include_hidden=True).mask.tolist() == [[True] * 3]
+
+
+def generated_tick(tick: int, yaw_rate: float, turn: float | None) -> dict[str, Any]:
+    """A tick-end frame record as ClipGenerator writes it: the senses measured while the
+    tick's command ran, and that command, which the teacher chose from tick - 1's frame."""
+    labels: dict[str, Any] = {"senses": {"yaw_rate": yaw_rate}}
+    if turn is not None:
+        labels["teacher"] = {"turn_rate": turn}
+        labels["belief"] = {"source": "seen", "observed_tick": tick - 1}
+    return {"tick": tick, "tick_labels": labels}
+
+
+def test_commands_are_paired_with_the_frame_they_were_chosen_from() -> None:
+    # Audit 1: in a recorded clip the yaw rate measured at a row must come before the row's
+    # target command, as it does live. Tick 0 is the start frame; the teacher turns -9 from
+    # tick 1 and the body speeds up (-1.8, -3.6), then it goes straight again at tick 3.
+    records = [
+        generated_tick(0, 0.0, None),
+        {"tick": 1},  # a sub-frame without tick labels
+        generated_tick(1, -1.8, -9.0),
+        generated_tick(2, -3.6, -9.0),
+        generated_tick(3, -1.8, 0.0),
+    ]
+    actions = np.zeros((5, 6), dtype=np.float32)
+    actions[:, 2] = [0.0, 0.0, -9.0, -9.0, 0.0]
+    mask = np.array([False, False, True, True, True])
+
+    aligned, aligned_mask, source = align_commands_to_observations(records, actions, mask)
+
+    assert aligned_mask.tolist() == [True, False, True, True, False]
+    np.testing.assert_allclose(aligned[:, 2], [-9.0, 0.0, -9.0, 0.0, 0.0])
+    assert source.tolist() == [2, -1, 3, 4, -1]
+    for row in np.flatnonzero(aligned_mask):
+        chosen_from = cast(dict[str, Any], records[source[row]]["tick_labels"])["belief"]
+        assert records[row]["tick"] == chosen_from["observed_tick"]
+    # The first turning target sits on the start frame, whose yaw rate is still 0.
+    assert cast(dict[str, Any], records[0]["tick_labels"])["senses"]["yaw_rate"] == 0.0
+
+
+def test_a_belief_that_disagrees_with_the_tick_order_is_refused() -> None:
+    records = [generated_tick(0, 0.0, None), generated_tick(1, 0.0, 1.0)]
+    records[1]["tick_labels"]["belief"]["observed_tick"] = 1
+    actions = np.zeros((2, 6), dtype=np.float32)
+
+    with pytest.raises(ValueError, match="observed"):
+        align_commands_to_observations(records, actions, np.array([False, True]))
+
+
+def test_training_refuses_caches_with_the_old_action_alignment() -> None:
+    legacy = dataset()
+    aligned = replace(
+        legacy, metadata={**legacy.metadata, "action_alignment": OBSERVATION_ALIGNMENT}
+    )
+
+    assert legacy.action_alignment == LEGACY_ALIGNMENT
+    with pytest.raises(ValueError, match="alignment"):
+        legacy.require_observation_alignment()
+    aligned.require_observation_alignment()

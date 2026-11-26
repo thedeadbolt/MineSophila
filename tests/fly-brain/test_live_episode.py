@@ -267,8 +267,9 @@ def test_an_episode_can_record_dagger_data_for_the_ticks_the_brain_drives() -> N
     assert result.steps == 3
     assert len(encoder.frames) == 3  # each frame is sampled once
     assert data.clip_ids == ("dagger-r1-s7-2",)
-    assert data.teacher_action_mask.tolist() == [False, True, True]
-    np.testing.assert_allclose(data.teacher_actions[1:, 2], [0.0, 1.0])
+    # Audit 1: each observation's own label (decided on it) is its row's target.
+    assert data.teacher_action_mask.tolist() == [True, True, True]
+    np.testing.assert_allclose(data.teacher_actions[:, 2], [0.0, 1.0, 2.0])
     np.testing.assert_allclose(data.sensory_features[:, 0], 7.0)
 
 

@@ -7,9 +7,9 @@ and writes them as a clip cache in the same format as ``prepare-port-clips``, so
 merge them with the original clips (``merge_clip_caches``).
 
 Conventions follow the clip datasets exactly:
-- a frame at tick t carries the teacher's decision made from frame t - 1, and the first frame
-  of an episode carries none (``ClipGenerator``: the teacher decides from the previous end
-  frame);
+- a frame carries the teacher's decision made from that frame (``OBSERVATION_ALIGNMENT``,
+  audit 1): live, the label comes back with the observation it was decided on, and clip
+  conversion pairs the generator's commands the same way;
 - direction is the honey's bearing relative to the body's yaw from the eye
   (``ClipLabels.bearing``), as a (forward, right, up) unit vector;
 - visible means at least one visible-mask pixel.
@@ -24,7 +24,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import CLEARANCE_MAX_BLOCKS, CLEARANCE_RAYS
-from fly_brain.datasets.clips import CachedClipDataset
+from fly_brain.datasets.clips import OBSERVATION_ALIGNMENT, CachedClipDataset
 from fly_vision.projection import to_unit
 
 EYE_HEIGHT_BLOCKS = 1.62
@@ -94,7 +94,7 @@ class DaggerRecorder:
     def start(self, clip_id: str, scene_id: str) -> None:
         if self._current is not None:
             raise ValueError("finish the current DAgger episode first")
-        self._current = {"clip_id": clip_id, "scene_id": scene_id, "rows": [], "label": None}
+        self._current = {"clip_id": clip_id, "scene_id": scene_id, "rows": []}
 
     def add(
         self,
@@ -103,11 +103,11 @@ class DaggerRecorder:
         truth: Mapping[str, Any],
         teacher_label: Mapping[str, Any] | None,
     ) -> None:
-        """One observed tick: what the brain saw, the truth, and the teacher's next decision."""
+        """One observed tick: what the brain saw, the truth, and the teacher's decision on it."""
         current = self._current
         if current is None:
             raise ValueError("start a DAgger episode first")
-        action, labelled = _command_row(current["label"])
+        action, labelled = _command_row(teacher_label)
         clearance, cleared = clearance_row(truth)
         current["rows"].append(
             (
@@ -121,7 +121,6 @@ class DaggerRecorder:
                 truth_distance(truth),
             )
         )
-        current["label"] = teacher_label
 
     def finish(self) -> None:
         current = self._current
@@ -159,6 +158,7 @@ class DaggerRecorder:
             metadata={
                 "format": "fly-brain-cached-clips-v1",
                 "frame_selection": "tick",
+                "action_alignment": OBSERVATION_ALIGNMENT,
                 "source_dataset_id": f"dagger:{self.source}",
                 "sensory_features": dict(self.sensory_manifest),
             },
@@ -181,6 +181,11 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
             raise ValueError("clip caches with different sensory features cannot be merged")
         if other.motion_context.shape[1] != first.motion_context.shape[1]:
             raise ValueError("clip caches with different motion context cannot be merged")
+        if other.action_alignment != first.action_alignment:
+            raise ValueError(
+                "clip caches with different action alignments cannot be merged: "
+                f"{first.action_alignment!r} and {other.action_alignment!r}"
+            )
     starts = np.cumsum([0] + [int(d.offsets[-1]) for d in datasets[:-1]])
     offsets = np.concatenate(
         [first.offsets]
