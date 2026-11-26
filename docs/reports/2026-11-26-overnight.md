@@ -54,6 +54,27 @@ included, missed about 30% of hidden starts, so 200 ticks was cutting searches s
 - Note from the smoke data: no-honey clips are ~17% of clips but ~54% of ticks (400 ticks
   each against 30–90 for an approach). See fly-brain audit issue 8.
 
+### The level-1 run was stopped at 296 scenes (low memory), not restarted
+
+- At **02:05 Claude Code stopped the generation itself because the machine was critically
+  low on memory** (its background-task guard). The six instances had accepted **296 of
+  2000 scenes (1,188 finished clips)** in 70 minutes. Its rule is not to restart such a job
+  without you, so **I did not restart it**.
+- **Likely cause:** the game clients ran without `-Xmx`, so each JVM may grow its heap to a
+  quarter of the machine (~11.5 GB); six of them could claim ~69 GB of 46. Heaps grow
+  lazily, which fits an hour of normal running followed by the squeeze.
+- **Fix (de63a9a):** each game client now gets `-Xmx4G` (override with
+  `-Dhoneyfactory.clientHeap=3G` etc.). I checked the run task carries the flag without
+  launching the game; **it is not yet checked in a long run.** If you restart, I suggest
+  watching `free -g` for the first hour, or starting Claude Code with
+  `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` only if you are sure memory is fine.
+- **The partial slices are intact** under
+  `/mnt/fastvault/minesophila/datasets/hybrid-l1-v1/slices/` (lifecycle "generating", not
+  merged). I trained the vision model on their finished clips (snapshot of finished clip
+  records with complete videos: `/mnt/fastvault/minesophila/work/2026-11-26/snap-0205/`).
+  Whether `generate` can resume a partial run I have not checked; a restart into a new root
+  is the safe option.
+
 ## 4. Non-fly vision model
 
 Research and design (from our data, not the literature):
