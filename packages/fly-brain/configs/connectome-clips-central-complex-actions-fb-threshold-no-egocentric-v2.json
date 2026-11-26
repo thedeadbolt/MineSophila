@@ -28,7 +28,7 @@
       "steering",
       "steering_outputs"
     ],
-    "input_transform": "spatial_coverage",
+    "input_transform": "receptor",
     "readout_normalization": "initial",
     "transitions_per_frame": 4,
     "compass_operating_point": "fitted",
@@ -76,7 +76,7 @@
       "PFNv": 0.0
     },
     "release_threshold_sharpness": 20.0,
-    "egocentric_input": "pfn_vector",
+    "egocentric_input": "none",
     "goal_plasticity": "tangential_fc2",
     "readout_signal": "release",
     "action_components": [
@@ -104,7 +104,7 @@
     "weight_decay": 1e-05,
     "truncation_steps": 128,
     "seed": 0,
-    "localisation_weight": 0.0,
+    "localisation_weight": 1.0,
     "localisation_targets": "teacher_belief"
   }
 }
