@@ -70,7 +70,7 @@ As implemented, and decided while doing it:
 - The arm `…-fb-threshold-dynamics-v2` has these dynamics. Its `type_input_scale` comes from
   `calibrate-dynamics` on the level-1 port cache. Check B compares it with v2's old dynamics.
 
-**Pilot (48 smoke clips, untrained, 10 passes to a mean |activity| of 0.1):** every stage
+**Pilot (untrained; calibrated on 8 smoke clips, 10 passes to a mean |activity| of 0.1; probed on 24 clips, 2,610 frames):** every stage
 ends at 0.08–0.11, except the compass (0.044, left out). The steering outputs rise from 0.0017
 to 0.10. Side decodability barely moves in the visual stages (VPNs 0.79), and rises in the
 goal circuit (0.61 to 0.69) and PFN vector inputs (0.60 to 0.66), but not in the steering

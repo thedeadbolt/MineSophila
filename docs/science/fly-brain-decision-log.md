@@ -705,7 +705,7 @@ The user asked Claude to decide these.
   - The old dynamics stay as Check B's "before" arm. Raw count weights (`"counts"`) are
     implemented but not used in v2, because the compass and goal fitters need gains of
     order 1.
-- **Evidence:** untrained, on 48 smoke clips:
+- **Evidence:** untrained, calibrated on 8 smoke clips and probed on 24 (2,610 frames):
   - Activity fell from 0.37 in the photoreceptors to 0.0016 at steering (approach issue 7).
     After calibration every stage sits at 0.08–0.11. The steering outputs reach 0.10.
   - The honey's side stays decodable through the VPNs (AUC 0.79). It rises in the goal
