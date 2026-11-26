@@ -11,6 +11,7 @@ from fly_brain.cli.clips import (
     prepare_port_clips_command,
     probe_clip_features_command,
 )
+from fly_brain.cli.common import refuse_archived_paths
 from fly_brain.cli.connectome_clips import (
     knockout_actions_command,
     list_runs_command,
@@ -42,6 +43,7 @@ from fly_brain.cli.traces import trace_circuits_command, trace_clip_command, tra
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        refuse_archived_paths(args)
         if args.command == "prepare-stills":
             return prepare_stills_command(args)
         if args.command == "prepare-clips":

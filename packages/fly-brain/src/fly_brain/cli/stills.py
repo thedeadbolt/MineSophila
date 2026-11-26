@@ -400,7 +400,7 @@ def train_connectome_command(args: argparse.Namespace) -> int:
     plan = compiler.plan()
     model = ConnectomeLocalizationModel(compiler.compile(), model_config.settling_steps)
     frontend, frontend_manifest = connectome_frontend(
-        model_config, args.frontend_checkpoint, datasets, input_map, training_config.batch_size
+        model_config, args.frontend_checkpoint, layout, input_map, training_config.batch_size
     )
     train = connectome_batch(datasets, "train", input_map, frontend)
     validation = connectome_batch(datasets, "validation", input_map, frontend)

@@ -9,5 +9,5 @@
     "mix": {"approach": 0.25, "pass_by": 0.0, "scan": 0.05, "occlusion": 0.2, "detour": 0.35, "search": 0.15},
     "teacher": {"kind": "reactive"}
   },
-  "output": {"root": "/mnt/fastvault/minesophila/pilot/fly-brain-reactive"}
+  "output": {"root": "/mnt/fastvault/minesophila/datasets/reactive-level3-v1"}
 }

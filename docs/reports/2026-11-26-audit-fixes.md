@@ -7,3 +7,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | # | Issue | Result |
 |---|---|---|
 | 1 | Targets one tick off | fixed: commands paired with the frame they were chosen from; old caches refused |
+| 14 | Inputs point at archived data | fixed: layout from the default lattice, archived paths refused, configs moved |

@@ -7,9 +7,19 @@ from fly_brain.connectome.visual import (
     VISUAL_KENYON_COMPONENT,
 )
 
+LAYOUT_CACHE_HELP = (
+    "optional: a stills cache whose eye layout must match fly-vision's default layout, which "
+    "is used without one"
+)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fly-brain")
+    parser.add_argument(
+        "--allow-archived",
+        action="store_true",
+        help="allow paths under the archive (FLY_BRAIN_ARCHIVE_ROOT), refused by default",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("prepare-stills")
     prepare.add_argument("datasets", nargs="+", type=Path)
@@ -27,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_connectome_clips.add_argument("dataset", type=Path)
     prepare_connectome_clips.add_argument("--out", required=True, type=Path)
     prepare_connectome_clips.add_argument("--matrix-cache", required=True, type=Path)
-    prepare_connectome_clips.add_argument("--layout-cache", required=True, type=Path)
+    prepare_connectome_clips.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     prepare_connectome_clips.add_argument("--connectome-root", required=True, type=Path)
     prepare_connectome_clips.add_argument("--config", required=True, type=Path)
     prepare_connectome_clips.add_argument("--connectome-checkpoint", required=True, type=Path)
@@ -77,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument("dataset", type=Path)
     port_clips.add_argument("--out", required=True, type=Path)
     port_clips.add_argument("--matrix-cache", required=True, type=Path)
-    port_clips.add_argument("--layout-cache", required=True, type=Path)
+    port_clips.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     port_clips.add_argument("--connectome-root", required=True, type=Path)
     port_clips.add_argument("--config", required=True, type=Path)
     port_clips.add_argument("--frontend-checkpoint", required=True, type=Path)
@@ -87,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
         "train-connectome-clips", help="train a connectome on clips with state carried over frames"
     )
     clip_connectome.add_argument("cache", type=Path)
-    clip_connectome.add_argument("--layout-cache", required=True, type=Path)
+    clip_connectome.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     clip_connectome.add_argument("--connectome-root", required=True, type=Path)
     clip_connectome.add_argument("--config", required=True, type=Path)
     clip_connectome.add_argument("--initial-checkpoint", type=Path)
@@ -110,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="measure compass activity, eigenmodes and EPG bump tracking of a clip checkpoint",
     )
     compass_probe.add_argument("cache", type=Path)
-    compass_probe.add_argument("--layout-cache", required=True, type=Path)
+    compass_probe.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     compass_probe.add_argument("--connectome-root", required=True, type=Path)
     compass_probe.add_argument("--config", required=True, type=Path)
     compass_probe.add_argument("--checkpoint", required=True, type=Path)
@@ -121,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="measure whether the fan-shaped-body goal store writes, holds and causes memory",
     )
     store.add_argument("cache", type=Path)
-    store.add_argument("--layout-cache", required=True, type=Path)
+    store.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     store.add_argument("--connectome-root", required=True, type=Path)
     store.add_argument("--config", required=True, type=Path)
     store.add_argument("--checkpoint", required=True, type=Path)
@@ -133,7 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="silence chosen cell types in a trained model and score localisation and actions",
     )
     knockout.add_argument("cache", type=Path, help="port-value clip cache")
-    knockout.add_argument("--layout-cache", required=True, type=Path)
+    knockout.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     knockout.add_argument("--connectome-root", required=True, type=Path)
     knockout.add_argument("--run-dir", required=True, type=Path, help="a trained run folder")
     knockout.add_argument(
@@ -264,7 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="write per-frame activity, decoded outputs and circuit flow for one clip",
     )
     trace.add_argument("cache", type=Path, help="port-value clip cache")
-    trace.add_argument("--layout-cache", required=True, type=Path)
+    trace.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     trace.add_argument("--connectome-root", required=True, type=Path)
     trace.add_argument("--config", required=True, type=Path)
     trace.add_argument("--checkpoint", required=True, type=Path)
@@ -289,7 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="fit the fan-shaped-body goal memory in stages (ADR 0030)",
     )
     goal.add_argument("yaw_cache", type=Path, help="clip cache whose train split gives turns")
-    goal.add_argument("--layout-cache", required=True, type=Path)
+    goal.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     goal.add_argument("--connectome-root", required=True, type=Path)
     goal.add_argument("--config", required=True, type=Path, help="connectome clip config")
     goal.add_argument("--initial-checkpoint", required=True, type=Path)
@@ -301,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="fit the compass as an angular integrator on recorded yaw (ADR 0028)",
     )
     integrator.add_argument("yaw_cache", type=Path, help="clip cache whose train split gives yaw")
-    integrator.add_argument("--layout-cache", required=True, type=Path)
+    integrator.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     integrator.add_argument("--connectome-root", required=True, type=Path)
     integrator.add_argument("--config", required=True, type=Path, help="connectome clip config")
     integrator.add_argument("--initial-checkpoint", required=True, type=Path)
@@ -401,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
-    parser.add_argument("--layout-cache", required=True, type=Path)
+    parser.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     parser.add_argument("--connectome-root", required=True, type=Path)
     parser.add_argument("--frontend-checkpoint", required=True, type=Path)
     parser.add_argument("--matrix-cache", required=True, type=Path)

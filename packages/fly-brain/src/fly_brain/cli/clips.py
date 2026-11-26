@@ -13,17 +13,16 @@ from fly_brain.cli.build import build_connectome, load_connectome_config
 from fly_brain.cli.common import balanced_threshold, file_sha256, git_revision, named_option
 from fly_brain.cli.evaluation import still_targets
 from fly_brain.cli.inputs import (
-    cached_sensor_layout,
     connectome_frontend,
     input_map_sha256,
     load_spatial_frontend,
+    sensor_layout,
 )
 from fly_brain.connectome import (
     BrainParameters,
 )
 from fly_brain.datasets import (
     CachedClipDataset,
-    CachedStillDataset,
     combine_clip_features,
     convert_honey_factory_clips,
 )
@@ -63,8 +62,7 @@ def prepare_clips_command(args: argparse.Namespace) -> int:
 
 def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
     model_config, training_config = load_connectome_config(args.config)
-    layout_dataset = CachedStillDataset.load(args.layout_cache)
-    layout = cached_sensor_layout([layout_dataset])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, input_map, compiler = build_connectome(
         layout, args.connectome_root, model_config
     )
@@ -82,7 +80,7 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
     frontend, frontend_manifest = connectome_frontend(
         model_config,
         args.frontend_checkpoint,
-        [layout_dataset],
+        layout,
         input_map,
         training_config.batch_size,
     )
@@ -247,13 +245,12 @@ def probe_clip_features_command(args: argparse.Namespace) -> int:
 
 def prepare_port_clips_command(args: argparse.Namespace) -> int:
     model_config, training_config = load_connectome_config(args.config)
-    layout_dataset = CachedStillDataset.load(args.layout_cache)
-    layout = cached_sensor_layout([layout_dataset])
+    layout = sensor_layout(args.layout_cache)
     graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
     frontend, frontend_manifest = connectome_frontend(
         model_config,
         args.frontend_checkpoint,
-        [layout_dataset],
+        layout,
         input_map,
         training_config.batch_size,
     )

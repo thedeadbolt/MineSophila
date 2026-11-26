@@ -21,7 +21,7 @@ from fly_brain.cli.build import (
     type_pair_names,
 )
 from fly_brain.cli.common import file_sha256, git_revision
-from fly_brain.cli.inputs import cached_sensor_layout
+from fly_brain.cli.inputs import sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
     ConnectomeGraph,
@@ -48,7 +48,6 @@ from fly_brain.connectome.trace import (
 )
 from fly_brain.datasets import (
     CachedClipDataset,
-    CachedStillDataset,
 )
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live.inputs import trace_columns
@@ -160,7 +159,7 @@ def _brain_trace(
 def trace_clip_command(args: argparse.Namespace) -> int:
     """Write a fly-brain-clip-trace-v1 npz for one clip (see the plan's trace-clip section)."""
     model_config, transitions, _ = load_connectome_clip_config(args.config)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
@@ -239,22 +238,19 @@ def trace_clip_command(args: argparse.Namespace) -> int:
 
 def _trace_live_sources(
     args: argparse.Namespace, header: Mapping[str, Any]
-) -> tuple[Path, Path, Path]:
-    """The model run, layout cache and connectome root for trace-live: given on the command
-    line, or as recorded in a live episode's inputs header."""
+) -> tuple[Path, Path | None, Path]:
+    """The model run, the optional layout cache and the connectome root for trace-live: given
+    on the command line, or as recorded in a live episode's inputs header."""
     episode = cast(Mapping[str, Any], header.get("episode") or {})
     found: list[Path] = []
-    for name, given in (
-        ("run_dir", None),
-        ("layout_cache", args.layout_cache),
-        ("connectome_root", args.connectome_root),
-    ):
+    for name, given in (("run_dir", None), ("connectome_root", args.connectome_root)):
         value = given or episode.get(name)
         if not value:
             label = name.replace("_", " ")
             raise ValueError(f"no {label}: pass --{name.replace('_', '-')} (older live runs)")
         found.append(Path(value))
-    return found[0], found[1], found[2]
+    layout = args.layout_cache or episode.get("layout_cache")
+    return found[0], Path(layout) if layout else None, found[1]
 
 
 def trace_live_command(args: argparse.Namespace) -> int:
@@ -273,7 +269,7 @@ def trace_live_command(args: argparse.Namespace) -> int:
     )
     args.connectome_root = connectome_root
     model_config, transitions, _ = load_connectome_clip_config(run_dir / "config.json")
-    layout = cached_sensor_layout([CachedStillDataset.load(layout_cache)])
+    layout = sensor_layout(layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, connectome_root, model_config)
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal

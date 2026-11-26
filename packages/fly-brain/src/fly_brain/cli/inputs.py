@@ -30,7 +30,8 @@ from fly_brain.models import (
     SpatialTrainingConfig,
     build_angular_topology,
 )
-from fly_vision.lattice import default_lattice
+from fly_vision.config import FlyVisionConfig, config_hash
+from fly_vision.lattice import default_lattice, lattice_hash
 from fly_vision.projection import to_unit
 
 
@@ -72,6 +73,41 @@ def load_spatial_frontend(
         radius_deg=config.neighbor_radius_deg,
     )
     return model, parameters, topology
+
+
+def default_sensor_layout() -> SensorLayout:
+    """The eye layout of fly-vision's default lattice and sensor config (audit 14).
+
+    It is the layout a stills cache built with them records, without needing one."""
+    lattice = default_lattice()
+    layout_id = f"{lattice.version}:{lattice_hash(lattice)}:{config_hash(FlyVisionConfig())}"
+    return SensorLayout(
+        layout_id,
+        lattice.ommatidium_id.astype(np.int64),
+        tuple(Eye.LEFT if value == "L" else Eye.RIGHT for value in lattice.eye),
+        to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]).astype(np.float32),
+        tuple(str(value) for value in lattice.subtype),
+        ("R1_6", "R7", "R8"),
+        "fly-vision-cache-v1",
+        layout_id,
+        config_hash(FlyVisionConfig()),
+    )
+
+
+def sensor_layout(layout_cache: Path | None) -> SensorLayout:
+    """The default layout; a given stills cache (the old ``--layout-cache``) must match it."""
+    layout = default_sensor_layout()
+    if layout_cache is None:
+        return layout
+    cached = cached_sensor_layout([CachedStillDataset.load(layout_cache)])
+    if cached.layout_id != layout.layout_id or not np.allclose(
+        cached.directions, layout.directions, atol=1e-5
+    ):
+        raise ValueError(
+            f"the layout of {layout_cache} ({cached.layout_id}) is not the default fly-vision "
+            f"layout ({layout.layout_id}); leave out --layout-cache"
+        )
+    return layout
 
 
 def cached_sensor_layout(datasets: list[CachedStillDataset]) -> SensorLayout:
@@ -120,7 +156,7 @@ def connectome_batch(
 def connectome_frontend(
     config: ConnectomeModelConfig,
     checkpoint: Path | None,
-    datasets: list[CachedStillDataset],
+    layout: SensorLayout,
     input_map: ReceptorInputMap,
     batch_size: int,
 ) -> tuple[ConnectomeInputTransform | None, dict[str, object]]:
@@ -131,7 +167,6 @@ def connectome_frontend(
     if config.input_transform in {"per_eye_mean", "regional_mean"}:
         if checkpoint is not None:
             raise ValueError("pooling input transforms do not use a frontend checkpoint")
-        layout = cached_sensor_layout(datasets)
         transform = ReceptorPoolingInputTransform(
             cast(Literal["per_eye_mean", "regional_mean"], config.input_transform),
             layout.eyes,
@@ -155,7 +190,6 @@ def connectome_frontend(
     model_values = cast(dict[str, Any], raw_model_values)
     if model_values.get("kind") != ("spatial_coverage_localisation"):
         raise ValueError("frontend checkpoint is not a spatial coverage model")
-    spatial = spatial_batch(datasets, "train")
     config_fields = SpatialModelConfig.__dataclass_fields__
     spatial_config = SpatialModelConfig(
         **{name: value for name, value in model_values.items() if name in config_fields}
@@ -168,7 +202,7 @@ def connectome_frontend(
     parameters = SpatialParameters(**cast(Any, values))
     lattice = default_lattice()
     topology = build_angular_topology(
-        spatial.directions,
+        layout.directions,
         lattice.eye,
         neighbor_count=spatial_config.neighbor_count,
         radius_deg=spatial_config.neighbor_radius_deg,

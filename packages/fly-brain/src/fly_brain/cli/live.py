@@ -25,7 +25,7 @@ from fly_brain.cli.build import (
     touch_port_sides,
 )
 from fly_brain.cli.common import git_revision, mean_or_none
-from fly_brain.cli.inputs import cached_sensor_layout, connectome_frontend
+from fly_brain.cli.inputs import connectome_frontend, sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
     ConnectomeGraph,
@@ -33,7 +33,6 @@ from fly_brain.connectome import (
 )
 from fly_brain.datasets import (
     CachedClipDataset,
-    CachedStillDataset,
 )
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
@@ -72,8 +71,7 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
     model_config, transitions, _ = load_connectome_clip_config(args.run_dir / "config.json")
     if not model_config.action_components:
         raise ValueError("live control needs a run trained with an action head")
-    layout_dataset = CachedStillDataset.load(args.layout_cache)
-    layout = cached_sensor_layout([layout_dataset])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, input_map, compiler = build_connectome(
         layout, args.connectome_root, model_config
     )
@@ -86,9 +84,7 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
         clearance_head=clip_clearance_head(brain, components, model_config),
     )
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
-    frontend, _ = connectome_frontend(
-        model_config, args.frontend_checkpoint, [layout_dataset], input_map, 64
-    )
+    frontend, _ = connectome_frontend(model_config, args.frontend_checkpoint, layout, input_map, 64)
     if frontend is None:
         raise ValueError("live control needs the frozen frontend the port caches were built with")
     lattice = default_lattice()
@@ -435,7 +431,7 @@ def run_live_command(args: argparse.Namespace) -> int:
                     {
                         **summary,
                         "run_dir": str(args.run_dir),
-                        "layout_cache": str(args.layout_cache),
+                        "layout_cache": args.layout_cache and str(args.layout_cache),
                         "connectome_root": str(args.connectome_root),
                     },
                 )

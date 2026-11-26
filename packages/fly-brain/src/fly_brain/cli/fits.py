@@ -22,7 +22,7 @@ from fly_brain.cli.build import (
     load_connectome_clip_config,
 )
 from fly_brain.cli.common import file_sha256, git_revision
-from fly_brain.cli.inputs import cached_sensor_layout
+from fly_brain.cli.inputs import sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
     CompiledBrain,
@@ -76,7 +76,6 @@ from fly_brain.connectome.trace import (
 )
 from fly_brain.datasets import (
     CachedClipDataset,
-    CachedStillDataset,
 )
 from fly_brain.experiments import load_checkpoint
 from fly_brain.models import (
@@ -87,7 +86,7 @@ from fly_brain.models import (
 
 def probe_compass_command(args: argparse.Namespace) -> int:
     model_config, transitions, _ = load_connectome_clip_config(args.config)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
@@ -156,7 +155,7 @@ def probe_compass_command(args: argparse.Namespace) -> int:
 def probe_goal_store_command(args: argparse.Namespace) -> int:
     """Levels 1-3 of 'is the goal stored?' on a trained goal-store checkpoint (ADR 0032)."""
     model_config, transitions, _ = load_connectome_clip_config(args.config)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     if brain.plastic_edge_indexes is None or brain.gate_source_indexes is None:
@@ -340,7 +339,7 @@ def fit_goal_memory_command(args: argparse.Namespace) -> int:
     if "goal_memory" not in model_config.components:
         raise ValueError("fit-goal-memory needs a config with the goal_memory component")
     hold_config, harmonic = _load_goal_fit_config(args.fit_config)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     neurons = graph.neurons
@@ -600,7 +599,7 @@ def fit_compass_integrator_command(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model_config, _, _ = load_connectome_clip_config(args.config)
     fit_config, harmonic = _load_integrator_fit_config(args.fit_config)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, _, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     circuit, groups, members, _ = _compass_circuit(brain, graph, args.connectome_root)

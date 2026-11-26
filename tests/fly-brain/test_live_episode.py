@@ -422,7 +422,12 @@ def test_trace_live_takes_its_caches_from_the_recorded_inputs_unless_given() -> 
     assert _trace_live_sources(bare, header) == (Path("/r"), Path("/l.npz"), Path("/c"))
     given = build_parser().parse_args(["trace-live", "out", "--layout-cache", "/x.npz"])
     assert _trace_live_sources(given, header)[1] == Path("/x.npz")
-    with pytest.raises(ValueError, match="layout"):
+    # Audit 14: without a recorded layout cache the default layout is used.
+    assert (
+        _trace_live_sources(bare, {"episode": {"run_dir": "/r", "connectome_root": "/c"}})[1]
+        is None
+    )
+    with pytest.raises(ValueError, match="connectome"):
         _trace_live_sources(bare, {"episode": {"run_dir": "/r"}})
 
 

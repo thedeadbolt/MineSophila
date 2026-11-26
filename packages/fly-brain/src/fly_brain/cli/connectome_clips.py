@@ -37,7 +37,7 @@ from fly_brain.cli.evaluation import (
     split_scenes,
     temporal_diagnostics,
 )
-from fly_brain.cli.inputs import cached_sensor_layout, input_map_sha256
+from fly_brain.cli.inputs import input_map_sha256, sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
 )
@@ -46,7 +46,6 @@ from fly_brain.connectome.central_complex import (
 )
 from fly_brain.datasets import (
     CachedClipDataset,
-    CachedStillDataset,
 )
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
@@ -74,7 +73,7 @@ def train_connectome_clips_command(args: argparse.Namespace) -> int:
     args.checkpoint = args.checkpoint or args.run_dir / "checkpoint.npz"
     inputs = {
         "cache": args.cache,
-        "layout_cache": args.layout_cache,
+        **({"layout_cache": args.layout_cache} if args.layout_cache else {}),
         **({"initial_checkpoint": args.initial_checkpoint} if args.initial_checkpoint else {}),
     }
     manifest = start_run(args.run_dir, sys.argv, args.config, inputs)
@@ -165,8 +164,7 @@ def _clip_action_report(
 def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model_config, transitions, training_config = load_connectome_clip_config(args.config)
-    layout_dataset = CachedStillDataset.load(args.layout_cache)
-    layout = cached_sensor_layout([layout_dataset])
+    layout = sensor_layout(args.layout_cache)
     graph, network, components, input_map, compiler = build_connectome(
         layout, args.connectome_root, model_config
     )
@@ -452,7 +450,7 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
     """Evaluation-time knockouts: silence cell types in a trained model, score the damage."""
     config_path = args.run_dir / "config.json"
     model_config, transitions, _ = load_connectome_clip_config(config_path)
-    layout = cached_sensor_layout([CachedStillDataset.load(args.layout_cache)])
+    layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
