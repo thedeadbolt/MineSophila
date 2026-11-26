@@ -773,6 +773,13 @@ def pen_self_motion_signs(graph: ConnectomeGraph) -> NDArray[np.float32]:
     return np.where(sides == "L", 1.0, -1.0).astype(np.float32)
 
 
+def blind_port_values(
+    ports: NDArray[np.float32], config: ConnectomeModelConfig
+) -> NDArray[np.float32]:
+    """The photoreceptor port values, zeroed for the blind control (approach issue 6)."""
+    return np.zeros_like(ports) if config.blind else ports
+
+
 def connectome_clip_batch(
     dataset: CachedClipDataset,
     split: str,
@@ -784,11 +791,17 @@ def connectome_clip_batch(
     pen = config.self_motion_input == "pen_yaw"
     touch = config.touch_input == "ascending"
     if not pen and not touch:
-        return dataset.batch(split)
+        plain = dataset.batch(split)
+        return TemporalBatch(
+            blind_port_values(plain.features, config),
+            plain.time_mask,
+            plain.presence,
+            plain.direction,
+        )
     batch = dataset.batch(split, include_context=True)
     width = batch.input_width - dataset.motion_context.shape[1]
     context = batch.features[:, :, width:]
-    parts = [batch.features[:, :, :width]]
+    parts = [blind_port_values(batch.features[:, :, :width], config)]
     if pen:
         parts.append(
             self_motion_port_values(

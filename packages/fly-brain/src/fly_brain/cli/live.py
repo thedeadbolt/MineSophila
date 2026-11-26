@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 from fly_brain.adapters.honey_factory import CONTEXT_NAMES
 from fly_brain.cli.actions import CNN_GRU_FORMAT, GRU_FORMAT
 from fly_brain.cli.build import (
+    blind_port_values,
     build_connectome,
     clip_action_head,
     clip_clearance_head,
@@ -55,6 +56,7 @@ from fly_brain.live.video import EpisodeVideo
 from fly_brain.models import (
     ConnectomeClipModel,
     ConnectomeModelConfig,
+    SpatialBatch,
 )
 from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
 from fly_brain.models.connectome_clips import without_egocentric
@@ -203,9 +205,13 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
     lattice = default_lattice()
     eye = _live_eye(args)
     pen = model_config.self_motion_input == "pen_yaw"
+
+    def transform(batch: SpatialBatch) -> NDArray[np.float32]:
+        return blind_port_values(frontend.transform(batch), model_config)
+
     encoder = FrameEncoder(
         eye,
-        frontend.transform,
+        transform,
         valid=np.asarray(eye.sm.valid, dtype=np.bool_),
         directions=to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]),
         self_motion_signs=pen_self_motion_signs(graph) if pen else None,

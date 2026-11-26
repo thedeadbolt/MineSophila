@@ -101,3 +101,17 @@ def test_the_arm_settings_are_validated() -> None:
         ConnectomeModelConfig(components=selected, egocentric_sources="some")  # pyright: ignore[reportArgumentType]
     with pytest.raises(ValueError, match="goal_plasticity_gate"):
         ConnectomeModelConfig(components=selected, goal_plasticity_gate="half")  # pyright: ignore[reportArgumentType]
+
+
+def test_the_blind_arm_feeds_the_photoreceptors_nothing() -> None:
+    from fly_brain.cli.build import blind_port_values
+
+    selected = ("photoreceptors", "visual_projection")
+    ports = np.ones((2, 3, 5), np.float32)
+
+    assert ConnectomeModelConfig(components=selected).blind is False
+    blind = blind_port_values(ports, ConnectomeModelConfig(components=selected, blind=True))
+    seeing = blind_port_values(ports, ConnectomeModelConfig(components=selected))
+
+    assert float(np.abs(blind).sum()) == 0.0
+    np.testing.assert_array_equal(seeing, ports)

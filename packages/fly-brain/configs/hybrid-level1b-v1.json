@@ -1,0 +1,50 @@
+{
+  "dataset": {
+    "name": "fly-brain-hybrid-l1b",
+    "seed": 2026112611,
+    "difficulty": 1
+  },
+  "capture": {
+    "mode": "PANORAMA_310",
+    "width": 2480,
+    "height": 1280,
+    "cube_face_size": 1024
+  },
+  "quotas": {
+    "accepted_scenes": 2000,
+    "scene_attempts_per_accepted_scene": 4
+  },
+  "target": {
+    "present_fraction": 0.85,
+    "height_blocks": [
+      0,
+      2
+    ]
+  },
+  "splits": {
+    "train": 0.7,
+    "validation": 0.1,
+    "test": 0.2
+  },
+  "clips": {
+    "frames_per_tick": 1,
+    "clips_per_scene": 4,
+    "mix": {
+      "approach": 0.6,
+      "pass_by": 0.25,
+      "scan": 0.15,
+      "occlusion": 0.0,
+      "detour": 0.0,
+      "search": 0.0
+    },
+    "teacher": {
+      "kind": "hybrid"
+    }
+  },
+  "output": {
+    "root": "/mnt/fastvault/minesophila/datasets/hybrid-level1b-v1"
+  },
+  "scene": {
+    "preset": "level1b"
+  }
+}

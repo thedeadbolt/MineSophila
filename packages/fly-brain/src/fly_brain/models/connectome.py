@@ -58,6 +58,9 @@ class ConnectomeModelConfig:
     # Approach issue 1: with the optic_lobe_columns component, the types giving at least this
     # share of the visual projection neurons' pooled input are simulated too.
     optic_lobe_input_share: float = 0.005
+    # Approach issue 6 control: the photoreceptor ports always 0, so every score that needs
+    # vision must collapse. Body senses (yaw, touch) still arrive.
+    blind: bool = False
     regional_azimuth_bins: int = 8
     regional_elevation_bins: int = 4
     readout_normalization: Literal["none", "initial"] = "none"
