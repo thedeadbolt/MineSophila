@@ -51,9 +51,16 @@ class HeatmapConfig:
             raise ValueError("heatmap steps and batch size must be positive")
 
 
-def _conv(x: jax.Array, kernel: jax.Array, bias: jax.Array, stride: int = 1, dilation: int = 1) -> jax.Array:
+def _conv(
+    x: jax.Array, kernel: jax.Array, bias: jax.Array, stride: int = 1, dilation: int = 1
+) -> jax.Array:
     y = jax.lax.conv_general_dilated(
-        x, kernel, (stride, stride), "SAME", rhs_dilation=(dilation, dilation), dimension_numbers=("NHWC", "HWIO", "NHWC")
+        x,
+        kernel,
+        (stride, stride),
+        "SAME",
+        rhs_dilation=(dilation, dilation),
+        dimension_numbers=("NHWC", "HWIO", "NHWC"),
     )
     return y + bias
 
@@ -66,12 +73,17 @@ def _up(x: jax.Array) -> jax.Array:
 def _layers(widths: tuple[int, ...]) -> list[tuple[str, int, int, int]]:
     a, b, c = widths
     return [
-        ("enc1a", 3, a, 3), ("enc1b", a, a, 3),
-        ("down2", a, b, 3), ("enc2", b, b, 3),
-        ("down3", b, c, 3), ("enc3a", c, c, 3), ("enc3b", c, c, 3),
-        ("dec2", c + b, b, 3), ("dec1", b + a, a, 3),
+        ("enc1a", 3, a, 3),
+        ("enc1b", a, a, 3),
+        ("down2", a, b, 3),
+        ("enc2", b, b, 3),
+        ("down3", b, c, 3),
+        ("enc3a", c, c, 3),
+        ("enc3b", c, c, 3),
+        ("dec2", c + b, b, 3),
+        ("dec1", b + a, a, 3),
         ("head", a, 1, 1),
-    ]  # fmt: skip
+    ]
 
 
 class HeatmapModel:
@@ -92,8 +104,13 @@ class HeatmapModel:
         parameters["scale"] = jnp.asarray(pixels.std(0) + 1e-3)
         return parameters
 
-    def logits(self, parameters: Parameters, images: NDArray[np.uint8], batch_size: int = 64) -> NDArray[np.float32]:
-        out = [np.asarray(_forward(parameters, jnp.asarray(images[i : i + batch_size]))) for i in range(0, len(images), batch_size)]
+    def logits(
+        self, parameters: Parameters, images: NDArray[np.uint8], batch_size: int = 64
+    ) -> NDArray[np.float32]:
+        out = [
+            np.asarray(_forward(parameters, jnp.asarray(images[i : i + batch_size])))
+            for i in range(0, len(images), batch_size)
+        ]
         return np.concatenate(out) if out else np.zeros((0, *images.shape[1:3]), np.float32)
 
 
@@ -134,28 +151,33 @@ def _component(mask: NDArray[np.bool_], seed: tuple[int, int]) -> NDArray[np.boo
         part = grown
 
 
-def decode_heatmap(logits: NDArray[np.float32], window: int = 2) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+def decode_heatmap(
+    logits: NDArray[np.float32], window: int = 2
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """Per frame: presence (sigmoid of the peak), and the probability-weighted centre of the
     blob around the peak, in continuous pixel coordinates (centres at +0.5).
 
     The blob is the 4-connected region of probability at least 0.5 that holds the peak, so a
     near honey covering many pixels is centred as a whole, wherever its peak falls; a weak
     peak (below 0.5) uses the ``2 window + 1`` square around it instead."""
-    logits = np.asarray(logits, np.float64)
-    count, height, width = logits.shape
-    flat = logits.reshape(count, -1)
+    values = np.asarray(logits, np.float64)
+    count, height, width = values.shape
+    flat = values.reshape(count, -1)
     peak = flat.argmax(1)
     presence = 1.0 / (1.0 + np.exp(-flat[np.arange(count), peak]))
     py, px = np.divmod(peak, width)
     x = np.empty(count)
     y = np.empty(count)
     for i in range(count):
-        probability = 1.0 / (1.0 + np.exp(-logits[i]))
+        probability = 1.0 / (1.0 + np.exp(-values[i]))
         if presence[i] >= 0.5:
             region = _component(probability >= 0.5, (int(py[i]), int(px[i])))
         else:
             region = np.zeros((height, width), bool)
-            region[max(0, py[i] - window) : py[i] + window + 1, max(0, px[i] - window) : px[i] + window + 1] = True
+            region[
+                max(0, py[i] - window) : py[i] + window + 1,
+                max(0, px[i] - window) : px[i] + window + 1,
+            ] = True
         ys, xs = np.nonzero(region)
         weights = probability[ys, xs]
         total = weights.sum()
@@ -172,10 +194,18 @@ class HeatmapTrainingResult:
     best_step: int
 
 
-def _loss(parameters: Parameters, images: jax.Array, masks: jax.Array, visible: jax.Array, config: HeatmapConfig) -> jax.Array:
+def _loss(
+    parameters: Parameters,
+    images: jax.Array,
+    masks: jax.Array,
+    visible: jax.Array,
+    config: HeatmapConfig,
+) -> jax.Array:
     logits = _forward(parameters, images)
     target = masks.astype(jnp.float32) / 255.0
-    bce = config.positive_weight * target * jax.nn.softplus(-logits) + (1.0 - target) * jax.nn.softplus(logits)
+    bce = config.positive_weight * target * jax.nn.softplus(-logits) + (
+        1.0 - target
+    ) * jax.nn.softplus(logits)
     probability = jax.nn.sigmoid(logits)
     overlap = (probability * target).sum((1, 2))
     dice = 1.0 - (2.0 * overlap + 1.0) / (probability.sum((1, 2)) + target.sum((1, 2)) + 1.0)
@@ -187,30 +217,53 @@ def _loss(parameters: Parameters, images: jax.Array, masks: jax.Array, visible: 
 
 @partial(jax.jit, static_argnames=("config",))
 def _step(
-    parameters: Parameters, first: Parameters, second: Parameters, step: jax.Array,
-    images: jax.Array, masks: jax.Array, visible: jax.Array, config: HeatmapConfig,
-) -> tuple[Parameters, Parameters, Parameters, jax.Array]:  # fmt: skip
+    parameters: Parameters,
+    first: Parameters,
+    second: Parameters,
+    step: jax.Array,
+    images: jax.Array,
+    masks: jax.Array,
+    visible: jax.Array,
+    config: HeatmapConfig,
+) -> tuple[Parameters, Parameters, Parameters, jax.Array]:
     trainable = {k: v for k, v in parameters.items() if k not in ("mean", "scale")}
     fixed = {k: parameters[k] for k in ("mean", "scale")}
-    loss, grads = jax.value_and_grad(lambda t: _loss({**t, **fixed}, images, masks, visible, config))(trainable)
+    loss, grads = jax.value_and_grad(
+        lambda t: _loss({**t, **fixed}, images, masks, visible, config)
+    )(trainable)
     b1, b2 = 0.9, 0.999
     first = jax.tree.map(lambda m, g: b1 * m + (1 - b1) * g, first, grads)
     second = jax.tree.map(lambda v, g: b2 * v + (1 - b2) * g * g, second, grads)
     c1, c2 = 1 - b1 ** (step + 1), 1 - b2 ** (step + 1)
-    lr = config.learning_rate * jnp.minimum(1.0, (step + 1) / 100.0) * 0.5 * (1 + jnp.cos(jnp.pi * step / config.steps))
+    lr = (
+        config.learning_rate
+        * jnp.minimum(1.0, (step + 1) / 100.0)
+        * 0.5
+        * (1 + jnp.cos(jnp.pi * step / config.steps))
+    )
     trainable = jax.tree.map(
-        lambda w, m, v: w - lr * ((m / c1) / (jnp.sqrt(v / c2) + 1e-8) + config.weight_decay * w), trainable, first, second
+        lambda w, m, v: w - lr * ((m / c1) / (jnp.sqrt(v / c2) + 1e-8) + config.weight_decay * w),
+        trainable,
+        first,
+        second,
     )
     return {**trainable, **fixed}, first, second, loss
 
 
-def _augment(images: NDArray[np.uint8], masks: NDArray[np.uint8], random: np.random.Generator, config: HeatmapConfig) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
+def _augment(
+    images: NDArray[np.uint8],
+    masks: NDArray[np.uint8],
+    random: np.random.Generator,
+    config: HeatmapConfig,
+) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
     if config.flip:
         flip = random.random(len(images)) < 0.5
         images = np.where(flip[:, None, None, None], images[:, :, ::-1], images)
         masks = np.where(flip[:, None, None], masks[:, :, ::-1], masks)
     if config.brightness_jitter > 0:
-        gain = 1.0 + random.uniform(-config.brightness_jitter, config.brightness_jitter, (len(images), 1, 1, 3))
+        gain = 1.0 + random.uniform(
+            -config.brightness_jitter, config.brightness_jitter, (len(images), 1, 1, 3)
+        )
         images = np.clip(images.astype(np.float32) * gain, 0, 255).astype(np.uint8)
     return images, masks
 
@@ -229,7 +282,9 @@ def train_heatmap(
     metric (lower is better; by default the validation loss) at each ``validation_interval``."""
     config = model.config
     random = np.random.default_rng(config.seed)
-    sample = images[np.sort(random.choice(train_rows, size=min(256, len(train_rows)), replace=False))]
+    sample = images[
+        np.sort(random.choice(train_rows, size=min(256, len(train_rows)), replace=False))
+    ]
     parameters = model.initialize(sample, config.seed)
     zeros = {k: jnp.zeros_like(v) for k, v in parameters.items() if k not in ("mean", "scale")}
     first, second = zeros, dict(zeros)
@@ -239,7 +294,15 @@ def train_heatmap(
             return validation_metric(current)
         rows = np.sort(validation_rows[: min(512, len(validation_rows))])
         values = [
-            float(_loss(current, jnp.asarray(images[rows[i : i + 64]]), jnp.asarray(masks[rows[i : i + 64]]), jnp.asarray(visible[rows[i : i + 64]]), config))
+            float(
+                _loss(
+                    current,
+                    jnp.asarray(images[rows[i : i + 64]]),
+                    jnp.asarray(masks[rows[i : i + 64]]),
+                    jnp.asarray(visible[rows[i : i + 64]]),
+                    config,
+                )
+            )
             for i in range(0, len(rows), 64)
         ]
         return float(np.mean(values))
@@ -248,10 +311,23 @@ def train_heatmap(
     history: list[tuple[int, float]] = []
     best: tuple[float, int, Parameters] = (float("inf"), 0, parameters)
     for step in range(config.steps):
-        rows = np.sort(random.choice(train_rows, size=config.batch_size, replace=len(train_rows) < config.batch_size))
-        batch_images, batch_masks = _augment(np.asarray(images[rows]), np.asarray(masks[rows]), random, config)
+        rows = np.sort(
+            random.choice(
+                train_rows, size=config.batch_size, replace=len(train_rows) < config.batch_size
+            )
+        )
+        batch_images, batch_masks = _augment(
+            np.asarray(images[rows]), np.asarray(masks[rows]), random, config
+        )
         parameters, first, second, loss = _step(
-            parameters, first, second, jnp.asarray(step), jnp.asarray(batch_images), jnp.asarray(batch_masks), jnp.asarray(visible[rows]), config
+            parameters,
+            first,
+            second,
+            jnp.asarray(step),
+            jnp.asarray(batch_images),
+            jnp.asarray(batch_masks),
+            jnp.asarray(visible[rows]),
+            config,
         )
         losses.append(float(loss))
         last = step == config.steps - 1
@@ -261,9 +337,14 @@ def train_heatmap(
             if value < best[0]:
                 best = (value, step + 1, parameters)
             if log is not None:
-                log(f"step {step + 1}: train loss {np.mean(losses[-config.validation_interval:]):.4f}, validation {value:.4f}")
+                log(
+                    f"step {step + 1}: train loss "
+                    f"{np.mean(losses[-config.validation_interval :]):.4f}, validation {value:.4f}"
+                )
     final = best[2] if len(validation_rows) else parameters
-    return HeatmapTrainingResult(final, tuple(losses), tuple(history), best[1] if len(validation_rows) else config.steps)
+    return HeatmapTrainingResult(
+        final, tuple(losses), tuple(history), best[1] if len(validation_rows) else config.steps
+    )
 
 
 def parameters_to_numpy(parameters: Parameters) -> dict[str, Any]:

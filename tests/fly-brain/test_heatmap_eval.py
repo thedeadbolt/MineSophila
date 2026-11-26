@@ -12,8 +12,11 @@ W, H = 2480, 1280
 
 
 def test_visible_degrees_is_the_side_of_the_equal_area_square() -> None:
-    # A pixel is 0.125 degrees at the horizon: 400 pixels span 2.5 degrees; at 60 degrees up, half the area.
-    assert visible_degrees(np.array([400.0, 400.0]), np.array([0.0, 60.0]), W, H) == pytest.approx([2.5, 2.5 * np.sqrt(0.5)])
+    # A pixel is 0.125 degrees at the horizon: 400 pixels span 2.5 degrees.
+    # At 60 degrees up a pixel has half the area.
+    assert visible_degrees(np.array([400.0, 400.0]), np.array([0.0, 60.0]), W, H) == pytest.approx(
+        [2.5, 2.5 * np.sqrt(0.5)]
+    )
 
 
 def test_the_threshold_maximises_balanced_accuracy() -> None:
@@ -40,7 +43,17 @@ def test_a_perfect_prediction_scores_perfectly_in_every_band() -> None:
     x = (labels["centroid_lon"] + 155.0) / 310.0 * W / 8
     y = np.full(40, (90.0 / 160.0) * H / 8)
     presence = labels["visible"].astype(float)
-    report = evaluate_frames(presence, np.nan_to_num(x), y, labels, threshold=0.5, factor=8, width=W, height=H, bootstrap=50)
+    report = evaluate_frames(
+        presence,
+        np.nan_to_num(x),
+        y,
+        labels,
+        threshold=0.5,
+        factor=8,
+        width=W,
+        height=H,
+        bootstrap=50,
+    )
     assert report["all"]["presence_balanced_accuracy"] == pytest.approx(1.0)
     assert report["all"]["direction_error_deg"]["median"] == pytest.approx(0.0, abs=1e-6)
     assert report["by_size"][SIZE_BANDS[2][0]]["visible_frames"] == 20  # 900 pixels: 3.75 degrees
@@ -51,7 +64,19 @@ def test_a_perfect_prediction_scores_perfectly_in_every_band() -> None:
 
 def test_misses_and_false_alarms_are_counted() -> None:
     labels = _labels(8)
-    presence = np.array([0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0])  # frame 0 missed, frame 1 false alarm
-    report = evaluate_frames(presence, np.zeros(8), np.zeros(8), labels, threshold=0.5, factor=8, width=W, height=H, bootstrap=10)
+    presence = np.array(
+        [0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
+    )  # frame 0 missed, frame 1 false alarm
+    report = evaluate_frames(
+        presence,
+        np.zeros(8),
+        np.zeros(8),
+        labels,
+        threshold=0.5,
+        factor=8,
+        width=W,
+        height=H,
+        bootstrap=10,
+    )
     assert report["all"]["recall"] == pytest.approx(3 / 4)
     assert report["all"]["false_alarm_rate"] == pytest.approx(1 / 4)

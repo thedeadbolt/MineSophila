@@ -5,7 +5,9 @@ from fly_brain.models.heatmap import HeatmapConfig, HeatmapModel, decode_heatmap
 
 
 def _blobs(count: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """32x62 noisy grey frames; most hold a 3x3 yellow blob. Returns images, masks, visible, centres."""
+    """32x62 noisy grey frames, most holding a 3x3 yellow blob.
+
+    Returns images, masks, visible and centres."""
     random = np.random.default_rng(seed)
     images = random.integers(60, 120, size=(count, 32, 62, 3), dtype=np.uint8)
     masks = np.zeros((count, 32, 62), np.uint8)
@@ -43,7 +45,7 @@ def test_the_centre_is_the_whole_blobs_not_the_peaks() -> None:
     logits[0, 10:30, 20:40] = 2.0
     logits[0, 10, 20] = 6.0  # the peak sits in the blob's corner
     logits[0, 35, 5] = 1.0  # a separate weaker blob is not part of it
-    presence, x, y = decode_heatmap(logits)
+    _, x, y = decode_heatmap(logits)
     assert x[0] == pytest.approx(30.0, abs=0.3)
     assert y[0] == pytest.approx(20.0, abs=0.3)
 
