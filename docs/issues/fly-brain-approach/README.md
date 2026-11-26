@@ -8,7 +8,7 @@ ends with a **Resolution** section when it is fixed.
 | # | Issue | Severity | Status | GitHub |
 |---|---|---|---|---|
 | [1](01.md) | The simulated optic lobe carries little to the visual projection neurons | critical | fixed | not yet |
-| [2](02.md) | Vision reaches steering through the learned egocentric map, not the circuit | high | open | not yet |
+| [2](02.md) | Vision reaches steering through the learned egocentric map, not the circuit | high | measured | not yet |
 | [3](03.md) | The fly's own object-steering route is missing | high | fixed | not yet |
 | [4](04.md) | Obstacles: no obstacle senses in the model, and an unrealizable teacher | high | fixed | not yet |
 | [5](05.md) | Hidden honey depends on fits that are not yet on new data | medium | measured | not yet |
