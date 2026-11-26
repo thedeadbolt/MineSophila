@@ -44,6 +44,10 @@ class Process(Protocol):
 
 
 class Launcher(Protocol):
+    def prepare(self) -> None:
+        """Builds what the instances run, once, before any starts; raises on failure."""
+        ...
+
     def start(self, job: Job) -> Process: ...
 
 
@@ -53,6 +57,15 @@ class GradleLauncher:
 
     def __init__(self, project: Path) -> None:
         self.project = project
+
+    def prepare(self) -> None:
+        """Compiles the client and game-test classes once. Started together on a stale build,
+        every instance recompiles the same output folder at once and some crash."""
+        subprocess.run(
+            [str(self.project / "gradlew"), "compileGametestJava", "compileClientJava", "-q"],
+            cwd=self.project,
+            check=True,
+        )
 
     def start(self, job: Job) -> Process:
         log = job.log.open("w", encoding="utf-8")
@@ -125,6 +138,10 @@ def generate(
         )
         jobs.append(job)
 
+    try:
+        launcher.prepare()
+    except (subprocess.CalledProcessError, OSError, RuntimeError) as error:
+        raise GenerateError(f"building the mod failed: {error}") from error
     processes = [(job, launcher.start(job)) for job in jobs]
     failed: list[str] = []
     for job, process in processes:

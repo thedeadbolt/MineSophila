@@ -27,8 +27,16 @@ class FakeLauncher:
         self.make_slice = make_slice
         self.fail = fail
         self.jobs: list[Job] = []
+        self.events: list[str] = []
+        self.prepare_fails = False
+
+    def prepare(self) -> None:
+        self.events.append("prepare")
+        if self.prepare_fails:
+            raise RuntimeError("compilation failed")
 
     def start(self, job: Job) -> _Done:
+        self.events.append("start")
         self.jobs.append(job)
         config: dict[str, Any] = json.loads(job.config.read_text(encoding="utf-8"))
         part: dict[str, Any] | None = config["output"].get("slice")
@@ -112,3 +120,22 @@ def test_one_instance_writes_the_dataset_without_merging(
     assert result.parent == tmp_path / "out"
     assert "slice" not in json.loads(launcher.jobs[0].config.read_text(encoding="utf-8"))["output"]
     assert dataset.validate(result, schemas).errors == []
+
+
+def test_the_mod_is_built_once_before_any_instance_starts(
+    tmp_path: Path, contract_dir: Path, make_slice: Callable[..., Path], config: Path, schemas: Schemas
+) -> None:
+    """Instances that each find a stale build recompile the same folder at once and crash."""
+    launcher = FakeLauncher(contract_dir / "dataset", make_slice, set())
+    generate(config, 2, tmp_path / "out", launcher, schemas)
+    assert launcher.events == ["prepare", "start", "start"]
+
+
+def test_a_failed_build_starts_no_instance(
+    tmp_path: Path, contract_dir: Path, make_slice: Callable[..., Path], config: Path, schemas: Schemas
+) -> None:
+    launcher = FakeLauncher(contract_dir / "dataset", make_slice, set())
+    launcher.prepare_fails = True
+    with pytest.raises(GenerateError, match="building the mod failed"):
+        generate(config, 2, tmp_path / "out", launcher, schemas)
+    assert launcher.events == ["prepare"]
