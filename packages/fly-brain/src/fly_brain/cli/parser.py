@@ -7,6 +7,7 @@ from fly_brain.connectome.visual import (
     VISUAL_KENYON_COMPONENT,
 )
 
+FRONTEND_HELP = "only for configs whose input_transform is a learned frontend (spatial_coverage)"
 LAYOUT_CACHE_HELP = (
     "optional: a stills cache whose eye layout must match fly-vision's default layout, which "
     "is used without one"
@@ -41,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_connectome_clips.add_argument("--connectome-root", required=True, type=Path)
     prepare_connectome_clips.add_argument("--config", required=True, type=Path)
     prepare_connectome_clips.add_argument("--connectome-checkpoint", required=True, type=Path)
-    prepare_connectome_clips.add_argument("--frontend-checkpoint", required=True, type=Path)
+    prepare_connectome_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     prepare_connectome_clips.add_argument(
         "--activity-components", nargs="+", default=[VISUAL_KENYON_COMPONENT]
     )
@@ -90,9 +91,23 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     port_clips.add_argument("--connectome-root", required=True, type=Path)
     port_clips.add_argument("--config", required=True, type=Path)
-    port_clips.add_argument("--frontend-checkpoint", required=True, type=Path)
+    port_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     port_clips.add_argument("--prediction-batch-size", type=int, default=64)
     port_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
+    receptor_clips = commands.add_parser(
+        "prepare-receptor-clips",
+        help="cache raw receptor values (and downscaled panoramas) per clip frame, no frontend",
+    )
+    receptor_clips.add_argument("dataset", type=Path)
+    receptor_clips.add_argument("--out", required=True, type=Path)
+    receptor_clips.add_argument("--matrix-cache", required=True, type=Path)
+    receptor_clips.add_argument(
+        "--panorama-factor",
+        type=int,
+        default=20,
+        help="also store each panorama downscaled by this factor for the CNN + GRU; 0: none",
+    )
+    receptor_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
     clip_connectome = commands.add_parser(
         "train-connectome-clips", help="train a connectome on clips with state carried over frames"
     )
@@ -322,11 +337,15 @@ def build_parser() -> argparse.ArgumentParser:
     temporal.add_argument("--config", required=True, type=Path)
     temporal.add_argument("--report", required=True, type=Path)
     temporal.add_argument("--checkpoint", required=True, type=Path)
-    actions = commands.add_parser("train-recurrent-actions")
-    actions.add_argument("cache", type=Path)
-    actions.add_argument("--config", required=True, type=Path)
-    actions.add_argument("--report", required=True, type=Path)
-    actions.add_argument("--checkpoint", required=True, type=Path)
+    for name in ("train-recurrent-actions", "train-cnn-gru-actions"):
+        actions = commands.add_parser(name)
+        actions.add_argument("cache", type=Path)
+        actions.add_argument("--config", required=True, type=Path)
+        actions.add_argument("--report", type=Path)
+        actions.add_argument("--checkpoint", type=Path)
+        actions.add_argument(
+            "--run-dir", type=Path, help="write config, manifest, report and checkpoint here"
+        )
     audit = commands.add_parser("audit-stills")
     audit.add_argument("dataset", type=Path)
     audit.add_argument("cache", type=Path)
@@ -412,8 +431,8 @@ def build_parser() -> argparse.ArgumentParser:
 def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
     parser.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
-    parser.add_argument("--connectome-root", required=True, type=Path)
-    parser.add_argument("--frontend-checkpoint", required=True, type=Path)
+    parser.add_argument("--connectome-root", type=Path, help="needed for connectome runs")
+    parser.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     parser.add_argument("--matrix-cache", required=True, type=Path)
     parser.add_argument("--width", type=int, default=2480, help="PANORAMA_310 frame width")
     parser.add_argument("--height", type=int, default=1280, help="PANORAMA_310 frame height")

@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import _context_row  # pyright: ignore[reportPrivateUsage]
 from fly_brain.connectome.pathways import touch_port_values
+from fly_brain.datasets.clips import downscale_panorama
 from fly_brain.models import SpatialBatch
 
 YAW_CONTEXT_INDEX = 3  # yaw_rate in EGOCENTRIC_MOTION_SCHEMA
@@ -94,3 +95,41 @@ class FrameEncoder:
         )
         ports = np.asarray(self.transform(batch), dtype=np.float32)[0]
         return ports, motion_context(senses)
+
+
+def _context(senses: Mapping[str, Any], columns: tuple[int, ...]) -> NDArray[np.float32]:
+    return np.asarray(motion_context(senses), dtype=np.float32)[list(columns)]
+
+
+@dataclass
+class ReceptorEncoder:
+    """Raw receptor values of every site (invalid ones 0), then the chosen motion-context
+    columns: the row a raw-receptor clip cache holds for the receptor GRU (audit 2)."""
+
+    eye: Eye
+    valid: NDArray[np.bool_]
+    context_columns: tuple[int, ...]
+    _mask: NDArray[np.float64] | None = field(default=None, init=False, repr=False)
+
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
+        image = np.asarray(rgb)
+        if self._mask is None or self._mask.shape != image.shape[:2]:
+            self._mask = np.zeros(image.shape[:2], dtype=np.float64)
+        receptors, _ = self.eye.sample_arrays(image, self._mask)
+        flat = np.where(self.valid[:, None], receptors, 0.0).ravel()
+        return np.concatenate([flat, _context(senses, self.context_columns)]).astype(np.float32)
+
+
+@dataclass
+class PanoramaEncoder:
+    """The panorama area-downscaled by ``factor`` (as the clip cache's panoramas), flattened,
+    then the chosen motion-context columns: the CNN + GRU's input (audit 2)."""
+
+    factor: int
+    context_columns: tuple[int, ...]
+
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]:
+        small = downscale_panorama(np.asarray(rgb), self.factor).ravel()
+        return np.concatenate(
+            [small.astype(np.float32), _context(senses, self.context_columns)]
+        ).astype(np.float32)

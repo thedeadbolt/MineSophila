@@ -401,6 +401,27 @@ class CachedClipDataset:
             actions[row, :length] = self.teacher_actions[start:stop]
         return ActionTemporalBatch(features, sequence_mask, action_mask, actions)
 
+    def action_source(
+        self,
+        split: str,
+        *,
+        context_columns: Sequence[int] = (),
+        include_sensory: bool = True,
+        include_hidden: bool = False,
+        pad_to: int = 1,
+    ) -> "ClipActionSource":
+        """The clips of ``action_batch(split, ...)``, gathered on demand (audit 2): a raw
+        receptor cache is too wide to pad every clip at once. ``context_columns`` picks
+        motion-context columns to append after the sensory features."""
+        return ClipActionSource(
+            self,
+            tuple(self._action_rows(split, include_hidden)),
+            tuple(int(c) for c in context_columns),
+            include_sensory,
+            include_hidden,
+            pad_to,
+        )
+
     def _action_rows(self, split: str, include_hidden: bool) -> list[int]:
         labelled = self._action_mask(include_hidden)
         selected = [
@@ -546,6 +567,102 @@ class CachedClipDataset:
             )
 
 
+@dataclass(frozen=True)
+class ClipActionSource:
+    """Clips with teacher commands, padded per request to the longest clip asked for (rounded
+    up to ``pad_to``), with the same frames and masks as ``CachedClipDataset.action_batch``."""
+
+    dataset: CachedClipDataset
+    clips: tuple[int, ...]
+    context_columns: tuple[int, ...]
+    include_sensory: bool = True
+    include_hidden: bool = False
+    pad_to: int = 1
+
+    def __post_init__(self) -> None:
+        width = self.dataset.motion_context.shape[1]
+        if any(not 0 <= column < width for column in self.context_columns):
+            raise ValueError(f"context columns must lie in [0, {width})")
+        if not self.include_sensory and not self.context_columns:
+            raise ValueError("an action source needs sensory features or context columns")
+        if self.pad_to < 1:
+            raise ValueError("pad_to must be positive")
+
+    @property
+    def sequences(self) -> int:
+        return len(self.clips)
+
+    @property
+    def input_width(self) -> int:
+        sensory = self.dataset.sensory_features.shape[1] if self.include_sensory else 0
+        return sensory + len(self.context_columns)
+
+    @property
+    def action_width(self) -> int:
+        return self.dataset.teacher_actions.shape[1]
+
+    def _spans(self, rows: Sequence[int]) -> list[tuple[int, int]]:
+        offsets = self.dataset.offsets
+        return [(int(offsets[self.clips[r]]), int(offsets[self.clips[r] + 1])) for r in rows]
+
+    def _length(self, spans: Sequence[tuple[int, int]]) -> int:
+        longest = max(stop - start for start, stop in spans)
+        return -(-longest // self.pad_to) * self.pad_to
+
+    def frame_rows(self, rows: Sequence[int] | None = None) -> NDArray[np.int64]:
+        """(B, T) cache row of each step of the chosen clips, -1 where padded."""
+        spans = self._spans(range(self.sequences) if rows is None else rows)
+        index = np.full((len(spans), self._length(spans)), -1, dtype=np.int64)
+        for row, (start, stop) in enumerate(spans):
+            index[row, : stop - start] = np.arange(start, stop)
+        return index
+
+    def _gather(self, values: NDArray[Any], index: NDArray[np.int64]) -> NDArray[Any]:
+        gathered = values[np.maximum(index, 0)]
+        gathered[index < 0] = 0
+        return gathered
+
+    def features(self, index: NDArray[np.int64]) -> NDArray[np.float32]:
+        parts: list[NDArray[np.float32]] = []
+        if self.include_sensory:
+            parts.append(self._gather(self.dataset.sensory_features, index))
+        if self.context_columns:
+            context = self.dataset.motion_context[:, list(self.context_columns)]
+            parts.append(self._gather(context, index))
+        return np.concatenate(parts, axis=2) if len(parts) > 1 else parts[0]
+
+    def targets(
+        self, index: NDArray[np.int64]
+    ) -> tuple[NDArray[np.bool_], NDArray[np.bool_], NDArray[np.float32]]:
+        """Sequence mask, action mask and teacher commands for ``frame_rows`` output."""
+        labelled = self.dataset._action_mask(self.include_hidden)  # pyright: ignore[reportPrivateUsage]
+        sequence = index >= 0
+        return (
+            sequence,
+            self._gather(labelled, index) & sequence,
+            self._gather(self.dataset.teacher_actions, index),
+        )
+
+    def gather(self, rows: Sequence[int] | None = None) -> ActionTemporalBatch:
+        index = self.frame_rows(rows)
+        sequence, action, actions = self.targets(index)
+        return ActionTemporalBatch(self.features(index), sequence, action, actions)
+
+    def feature_statistics(self) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+        """Mean and standard deviation (1 where constant) of the inputs over the clips' frames."""
+        rows = np.concatenate([np.arange(a, b) for a, b in self._spans(range(self.sequences))])
+        total = np.zeros(self.input_width, np.float64)
+        square = np.zeros(self.input_width, np.float64)
+        for start in range(0, rows.size, 4096):
+            chunk = self.features(rows[start : start + 4096][None])[0].astype(np.float64)
+            total += chunk.sum(axis=0)
+            square += np.square(chunk).sum(axis=0)
+        mean = total / rows.size
+        deviation = np.sqrt(np.maximum(square / rows.size - np.square(mean), 0.0))
+        scale = np.where(deviation > 1e-6, deviation, 1.0)
+        return mean.astype(np.float32), scale.astype(np.float32)
+
+
 _ALIGNED_CLIP_FIELDS = (
     "motion_context",
     "presence",
@@ -649,17 +766,27 @@ def convert_honey_factory_clips(
     output_path: Path,
     *,
     matrix_cache: Path,
-    spatial_model: SpatialLocalizationModel,
-    spatial_parameters: SpatialParameters,
-    spatial_topology: SpatialTopology,
-    frontend_checkpoint_sha256: str,
+    spatial_model: SpatialLocalizationModel | None = None,
+    spatial_parameters: SpatialParameters | None = None,
+    spatial_topology: SpatialTopology | None = None,
+    frontend_checkpoint_sha256: str | None = None,
     prediction_batch_size: int = 64,
     frame_selection: Literal["all", "tick"] = "tick",
     sensory_transform: Callable[[SpatialBatch], NDArray[np.float32]] | None = None,
     sensory_feature_manifest: object | None = None,
     progress: Callable[[int, int], None] | None = None,
+    panorama_factor: int | None = None,
 ) -> CachedClipDataset:
-    """Convert RGB clips through fly-vision and a frozen spatial frontend."""
+    """Convert RGB clips through fly-vision, then ``sensory_transform`` or, without one, a
+    frozen spatial frontend (presence and direction, a shortcut: audit 3).
+
+    With ``panorama_factor``, each row's RGB panorama is also area-downscaled by that factor
+    and written beside the cache (``panorama_path``), for models that see pixels (audit 2)."""
+    frontend = (spatial_model, spatial_parameters, spatial_topology)
+    if sensory_transform is None and any(part is None for part in frontend):
+        raise ValueError("clip conversion without a sensory transform needs a spatial frontend")
+    if panorama_factor is not None and panorama_factor < 1:
+        raise ValueError("panorama_factor must be positive")
     if prediction_batch_size < 1:
         raise ValueError("prediction_batch_size must be positive")
     if frame_selection not in {"all", "tick"}:
@@ -685,8 +812,10 @@ def convert_honey_factory_clips(
     directions = to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]).astype(
         np.float32
     )
-    if spatial_model.site_count != lattice.ommatidium_id.size:
+    if spatial_model is not None and spatial_model.site_count != lattice.ommatidium_id.size:
         raise ValueError("spatial frontend sites do not match the fly-vision lattice")
+    panorama_rows = 0
+    panorama_stream = None if panorama_factor is None else panorama_path(output_path).open("wb")
     clips = list(iter_clips(dataset_dir))
     if not clips:
         raise ValueError("dataset contains no clips")
@@ -719,15 +848,22 @@ def convert_honey_factory_clips(
             mask = (np.asarray(clip_frame.visible_mask) > 0).astype(np.float64)
             receptors, _ = eye.sample_arrays(rgb, mask)
             activations.append(receptors)
+            if panorama_stream is not None:
+                assert panorama_factor is not None
+                panorama_stream.write(downscale_panorama(rgb, panorama_factor).tobytes())
+                panorama_rows += 1
             records.append(clip_frame.labels)
         signal_rows = np.stack(activations)
         spatial_batch = SpatialBatch(
             signal_rows,
             eye.sm.valid,
-            np.zeros((signal_rows.shape[0], spatial_model.site_count), dtype=np.float32),
+            np.zeros((signal_rows.shape[0], lattice.ommatidium_id.size), dtype=np.float32),
             directions,
         )
         if sensory_transform is None:
+            assert spatial_model is not None
+            assert spatial_parameters is not None
+            assert spatial_topology is not None
             prediction = spatial_model.predict(
                 spatial_parameters,
                 spatial_batch,
@@ -772,6 +908,17 @@ def convert_honey_factory_clips(
         clip_types.append(str(clip.record["clip_type"]))
         if progress is not None:
             progress(clip_index, len(clips))
+    panorama: dict[str, object] | None = None
+    if panorama_stream is not None:
+        panorama_stream.close()
+        assert panorama_factor is not None
+        panorama = {
+            "file": panorama_path(output_path).name,
+            "factor": panorama_factor,
+            "shape": [panorama_rows, height // panorama_factor, width // panorama_factor, 3],
+            "dtype": "uint8",
+            "downscale": "area mean",
+        }
     result = CachedClipDataset(
         sensory_features=np.concatenate(sensory_rows),
         motion_context=np.concatenate(context_rows),
@@ -805,10 +952,49 @@ def convert_honey_factory_clips(
             "frame_selection": frame_selection,
             "linger_labels": True,
             "action_alignment": OBSERVATION_ALIGNMENT,
+            **({} if panorama is None else {"panorama": panorama}),
         },
     )
     result.save(output_path)
     return result
+
+
+#: ``sensory_features.kind`` of a raw-receptor clip cache.
+RAW_RECEPTOR_KIND = "raw_receptors"
+
+
+def raw_receptor_features(batch: SpatialBatch) -> NDArray[np.float32]:
+    """Every receptor value of every site, ``(frames, sites * channels)``, invalid sites zero:
+    the input of the receptor GRU control (audit 2)."""
+    values = np.where(batch.valid[None, :, None], batch.signals, 0.0)
+    return values.reshape(values.shape[0], -1).astype(np.float32)
+
+
+def downscale_panorama(rgb: NDArray[np.uint8], factor: int) -> NDArray[np.uint8]:
+    """Area-mean downscale of an (H, W, 3) panorama by ``factor`` (H and W are cropped to a
+    multiple of it)."""
+    image = np.asarray(rgb)
+    height, width = image.shape[0] // factor, image.shape[1] // factor
+    blocks = image[: height * factor, : width * factor].reshape(
+        height, factor, width, factor, image.shape[2]
+    )
+    return np.rint(blocks.mean(axis=(1, 3), dtype=np.float64)).astype(np.uint8)
+
+
+def panorama_path(cache_path: Path) -> Path:
+    """Where a clip cache's downscaled panoramas are written: beside it, as raw uint8."""
+    return cache_path.with_name(cache_path.name + ".panorama.u8")
+
+
+def load_panorama(cache_path: Path, dataset: CachedClipDataset) -> NDArray[np.uint8]:
+    """The cache's panoramas, ``(frames, h, w, 3)`` uint8, memory-mapped, one per cache row."""
+    raw = dataset.metadata.get("panorama")
+    if not isinstance(raw, dict):
+        raise ValueError(f"{cache_path} has no panoramas; build it with --panorama-factor")
+    shape = tuple(int(value) for value in cast(dict[str, Any], raw)["shape"])
+    if shape[0] != dataset.frame_count:
+        raise ValueError("the cache's panoramas do not have one image per row")
+    return np.memmap(panorama_path(cache_path), dtype=np.uint8, mode="r", shape=shape)
 
 
 def _clip_lingers(records: list[dict[str, Any]]) -> NDArray[np.bool_]:

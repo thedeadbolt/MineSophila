@@ -30,6 +30,7 @@ from fly_brain.models import (
     SpatialTrainingConfig,
     build_angular_topology,
 )
+from fly_brain.models.connectome import DirectReceptorInputTransform
 from fly_vision.config import FlyVisionConfig, config_hash
 from fly_vision.lattice import default_lattice, lattice_hash
 from fly_vision.projection import to_unit
@@ -159,11 +160,16 @@ def connectome_frontend(
     layout: SensorLayout,
     input_map: ReceptorInputMap,
     batch_size: int,
-) -> tuple[ConnectomeInputTransform | None, dict[str, object]]:
+) -> tuple[ConnectomeInputTransform, dict[str, object]]:
     if config.input_transform == "receptor":
         if checkpoint is not None:
             raise ValueError("frontend checkpoint requires a learned input transform")
-        return None, {"kind": "direct_receptor", "biological_status": "approximation"}
+        direct = DirectReceptorInputTransform(input_map)
+        return direct, {
+            "kind": "direct_receptor",
+            "biological_status": direct.biological_status.value,
+            "frozen_parameter_count": 0,
+        }
     if config.input_transform in {"per_eye_mean", "regional_mean"}:
         if checkpoint is not None:
             raise ValueError("pooling input transforms do not use a frontend checkpoint")

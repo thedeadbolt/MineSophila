@@ -9,6 +9,7 @@ from fly_brain.cli.clips import (
     prepare_clips_command,
     prepare_connectome_clips_command,
     prepare_port_clips_command,
+    prepare_receptor_clips_command,
     probe_clip_features_command,
 )
 from fly_brain.cli.common import refuse_archived_paths
@@ -26,7 +27,11 @@ from fly_brain.cli.fits import (
 from fly_brain.cli.inputs import load_spatial_config
 from fly_brain.cli.live import drive_student_command, replay_clip_command, run_live_command
 from fly_brain.cli.parser import build_parser
-from fly_brain.cli.recurrent import train_recurrent_actions_command, train_recurrent_command
+from fly_brain.cli.recurrent import (
+    train_cnn_gru_actions_command,
+    train_recurrent_actions_command,
+    train_recurrent_command,
+)
 from fly_brain.cli.stills import (
     audit_stills_command,
     prepare_stills_command,
@@ -54,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "prepare-receptor-clips":
+            return prepare_receptor_clips_command(args)
         if args.command == "prepare-port-clips":
             return prepare_port_clips_command(args)
         if args.command == "train-connectome-clips":
@@ -86,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             return fit_goal_memory_command(args)
         if args.command == "train-recurrent":
             return train_recurrent_command(args)
+        if args.command == "train-cnn-gru-actions":
+            return train_cnn_gru_actions_command(args)
         if args.command == "train-recurrent-actions":
             return train_recurrent_actions_command(args)
         if args.command == "audit-stills":

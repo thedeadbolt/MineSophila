@@ -322,6 +322,25 @@ class ConnectomeInputTransform(Protocol):
 
 
 @dataclass(frozen=True)
+class DirectReceptorInputTransform:
+    """Raw receptor responses clamped into the photoreceptors through the input map, with no
+    frontend (``input_transform: "receptor"``, audit 2)."""
+
+    input_map: ReceptorInputMap
+
+    @property
+    def biological_status(self) -> BiologicalStatus:
+        return self.input_map.biological_status
+
+    @property
+    def parameter_count(self) -> int:
+        return 0
+
+    def transform(self, batch: SpatialBatch) -> NDArray[np.float32]:
+        return self.input_map.transform(batch.signals, valid=batch.valid)
+
+
+@dataclass(frozen=True)
 class ReceptorPoolingInputTransform:
     """Pool receptor signals within each eye or angular region, then broadcast."""
 

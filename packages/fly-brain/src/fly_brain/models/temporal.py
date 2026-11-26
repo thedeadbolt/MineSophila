@@ -5,7 +5,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import NamedTuple
+from typing import Any, NamedTuple, Protocol
 
 import jax
 import jax.numpy as jnp
@@ -100,6 +100,70 @@ class ActionTemporalBatch:
     @property
     def action_width(self) -> int:
         return self.actions.shape[2]
+
+    def gather(self, rows: Sequence[int] | None = None) -> "ActionTemporalBatch":
+        if rows is None:
+            return self
+        chosen = np.asarray(rows, dtype=np.int64)
+        return ActionTemporalBatch(
+            self.features[chosen],
+            self.sequence_mask[chosen],
+            self.action_mask[chosen],
+            self.actions[chosen],
+        )
+
+    def feature_statistics(self) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+        valid = self.features[self.sequence_mask]
+        mean = valid.mean(axis=0, dtype=np.float64).astype(np.float32)
+        deviation = valid.std(axis=0, dtype=np.float64).astype(np.float32)
+        return mean, np.where(deviation > 1e-6, deviation, 1.0).astype(np.float32)
+
+
+class ActionSource(Protocol):
+    """Clips with teacher commands that can be gathered a few at a time: an
+    ``ActionTemporalBatch`` or a cache's ``ClipActionSource``."""
+
+    @property
+    def sequences(self) -> int: ...
+
+    @property
+    def input_width(self) -> int: ...
+
+    @property
+    def action_width(self) -> int: ...
+
+    def gather(self, rows: Sequence[int] | None = None) -> ActionTemporalBatch: ...
+
+    def feature_statistics(self) -> tuple[NDArray[np.float32], NDArray[np.float32]]: ...
+
+
+def predict_actions(
+    model: "RecurrentActionModel",
+    parameters: "RecurrentParameters",
+    source: ActionSource,
+    *,
+    chunk: int = 32,
+) -> tuple["ActionPrediction", ActionTemporalBatch]:
+    """Predictions for every clip of ``source``, run ``chunk`` clips at a time, and the
+    matching targets with empty features, all padded to the longest clip."""
+    parts = [
+        source.gather(range(start, min(start + chunk, source.sequences)))
+        for start in range(0, source.sequences, chunk)
+    ]
+    steps = max(part.sequence_mask.shape[1] for part in parts)
+
+    def pad(value: NDArray[Any]) -> NDArray[Any]:
+        width = [(0, 0), (0, steps - value.shape[1])] + [(0, 0)] * (value.ndim - 2)
+        return np.pad(value, width)
+
+    values = [pad(model.run(parameters, p.features, p.sequence_mask)[0].values) for p in parts]
+    targets = ActionTemporalBatch(
+        np.zeros((source.sequences, steps, 1), np.float32),
+        np.concatenate([pad(p.sequence_mask) for p in parts]),
+        np.concatenate([pad(p.action_mask) for p in parts]),
+        np.concatenate([pad(p.actions) for p in parts]),
+    )
+    return ActionPrediction(np.concatenate(values), targets.sequence_mask), targets
 
 
 def prepare_temporal_batch(
@@ -352,15 +416,12 @@ def train_recurrent(
 
 def train_recurrent_actions(
     model: RecurrentActionModel,
-    batch: ActionTemporalBatch,
+    batch: ActionSource,
     config: RecurrentTrainingConfig,
 ) -> RecurrentTrainingResult:
     if model.input_width != batch.input_width or model.action_width != batch.action_width:
         raise ValueError("model dimensions do not match the action batch")
-    valid_features = batch.features[batch.sequence_mask]
-    mean = valid_features.mean(axis=0, dtype=np.float64).astype(np.float32)
-    deviation = valid_features.std(axis=0, dtype=np.float64).astype(np.float32)
-    scale = np.where(deviation > 1e-6, deviation, 1.0).astype(np.float32)
+    mean, scale = batch.feature_statistics()
     parameters = model.initialize(config.seed, mean, scale)
     first_moment = jax.tree.map(jnp.zeros_like, parameters)
     second_moment = jax.tree.map(jnp.zeros_like, parameters)
@@ -377,12 +438,13 @@ def train_recurrent_actions(
     losses: list[float] = []
     for step in range(1, config.steps + 1):
         rows = rng.integers(0, batch.sequences, size=config.batch_size)
+        chosen = batch.gather(rows.tolist())
         loss, gradients = loss_and_grad(
             parameters,
-            jnp.asarray(batch.features[rows]),
-            jnp.asarray(batch.sequence_mask[rows]),
-            jnp.asarray(batch.action_mask[rows]),
-            jnp.asarray(batch.actions[rows]),
+            jnp.asarray(chosen.features),
+            jnp.asarray(chosen.sequence_mask),
+            jnp.asarray(chosen.action_mask),
+            jnp.asarray(chosen.actions),
         )
         first_moment = jax.tree.map(
             lambda moment, gradient: 0.9 * moment + 0.1 * gradient,
@@ -548,12 +610,23 @@ def _action_loss(
         model=model,
         truncation_steps=truncation_steps,
     )
-    scales = jnp.asarray(model.action_scales)
+    return scaled_action_loss(raw, action_mask, target_actions, model.action_scales)
+
+
+def scaled_action_loss(
+    raw: jax.Array,
+    action_mask: jax.Array,
+    target_actions: jax.Array,
+    action_scales: tuple[float, ...],
+) -> jax.Array:
+    """Huber loss of raw outputs against teacher commands divided by their scales, averaged
+    over labelled frames and action columns."""
+    scales = jnp.asarray(action_scales)
     error = raw - target_actions / scales
     absolute = jnp.abs(error)
     huber = jnp.where(absolute <= 1.0, 0.5 * jnp.square(error), absolute - 0.5)
     valid = action_mask[:, :, None].astype(jnp.float32)
-    return jnp.sum(huber * valid) / jnp.maximum(jnp.sum(valid) * model.action_width, 1.0)
+    return jnp.sum(huber * valid) / jnp.maximum(jnp.sum(valid) * len(action_scales), 1.0)
 
 
 def _adam_update(

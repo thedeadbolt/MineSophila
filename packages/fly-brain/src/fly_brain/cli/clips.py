@@ -26,6 +26,7 @@ from fly_brain.datasets import (
     combine_clip_features,
     convert_honey_factory_clips,
 )
+from fly_brain.datasets.clips import RAW_RECEPTOR_KIND, raw_receptor_features
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live.dagger import merge_clip_caches
 from fly_brain.models import (
@@ -84,8 +85,6 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
         input_map,
         training_config.batch_size,
     )
-    if frontend is None:
-        raise ValueError("connectome clip activity requires an explicit input transform")
     selected = tuple(args.activity_components)
     neuron_ids = np.unique(np.concatenate([components[name].neuron_ids for name in selected]))
     feature_groups = {
@@ -98,9 +97,6 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
         reset_each_frame=args.state_mode == "reset",
     )
     transform = ConnectomeClipActivityTransform(frontend, encoder, parameters)
-    spatial_model, spatial_parameters, spatial_topology = load_spatial_frontend(
-        args.frontend_checkpoint
-    )
     print(f"preparing connectome clips from {args.dataset} -> {args.out}", flush=True)
 
     def progress(done: int, total: int) -> None:
@@ -110,10 +106,7 @@ def prepare_connectome_clips_command(args: argparse.Namespace) -> int:
         args.dataset,
         args.out,
         matrix_cache=args.matrix_cache,
-        spatial_model=spatial_model,
-        spatial_parameters=spatial_parameters,
-        spatial_topology=spatial_topology,
-        frontend_checkpoint_sha256=file_sha256(args.frontend_checkpoint),
+        frontend_checkpoint_sha256=_checkpoint_sha256(args.frontend_checkpoint),
         prediction_batch_size=args.prediction_batch_size,
         frame_selection=args.frame_selection,
         sensory_transform=transform.transform,
@@ -254,11 +247,6 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
         input_map,
         training_config.batch_size,
     )
-    if frontend is None:
-        raise ValueError("port clips require an explicit input transform")
-    spatial_model, spatial_parameters, spatial_topology = load_spatial_frontend(
-        args.frontend_checkpoint
-    )
     print(f"preparing port clips from {args.dataset} -> {args.out}", flush=True)
 
     def progress(done: int, total: int) -> None:
@@ -268,10 +256,7 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
         args.dataset,
         args.out,
         matrix_cache=args.matrix_cache,
-        spatial_model=spatial_model,
-        spatial_parameters=spatial_parameters,
-        spatial_topology=spatial_topology,
-        frontend_checkpoint_sha256=file_sha256(args.frontend_checkpoint),
+        frontend_checkpoint_sha256=_checkpoint_sha256(args.frontend_checkpoint),
         prediction_batch_size=args.prediction_batch_size,
         frame_selection=args.frame_selection,
         sensory_transform=frontend.transform,
@@ -286,6 +271,42 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
     )
     print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
     return 0
+
+
+def prepare_receptor_clips_command(args: argparse.Namespace) -> int:
+    """A clip cache of raw receptor values (every site and channel) for the receptor GRU
+    control, and, with ``--panorama-factor``, the downscaled panoramas for the CNN + GRU, on
+    the same clips, rows and splits (audit 2). No frontend is involved."""
+    layout = sensor_layout(None)
+    print(f"preparing receptor clips from {args.dataset} -> {args.out}", flush=True)
+
+    def progress(done: int, total: int) -> None:
+        print(f"  {done}/{total} clips", flush=True)
+
+    factor = args.panorama_factor or None
+    converted = convert_honey_factory_clips(
+        args.dataset,
+        args.out,
+        matrix_cache=args.matrix_cache,
+        frame_selection=args.frame_selection,
+        sensory_transform=raw_receptor_features,
+        sensory_feature_manifest={
+            "kind": RAW_RECEPTOR_KIND,
+            "layout_id": layout.layout_id,
+            "sites": int(layout.site_ids.size),
+            "channels": list(layout.channel_names),
+            "width": int(layout.site_ids.size * len(layout.channel_names)),
+            "order": "site-major: site 0 R1_6, R7, R8, site 1 ...; invalid sites are 0",
+        },
+        progress=progress,
+        panorama_factor=factor,
+    )
+    print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
+    return 0
+
+
+def _checkpoint_sha256(path: Path | None) -> str | None:
+    return None if path is None else file_sha256(path)
 
 
 def merge_clip_caches_command(args: argparse.Namespace) -> int:

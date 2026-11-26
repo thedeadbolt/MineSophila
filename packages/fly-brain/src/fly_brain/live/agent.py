@@ -18,11 +18,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.connectome import BrainParameters, BrainState
+from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruParameters
 from fly_brain.models.connectome_clips import (
     ConnectomeClipModel,
     _effective_parameters,  # pyright: ignore[reportPrivateUsage]
     frame_outputs,
 )
+from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters, RecurrentState
 
 
 class AgentStep(NamedTuple):
@@ -102,3 +104,66 @@ class ConstantAgent:
         return AgentStep(
             0.0, np.zeros(3, dtype=np.float32), np.asarray(self.actions, dtype=np.float32)
         )
+
+
+@dataclass
+class RecurrentActionAgent:
+    """The receptor GRU control (audit 2), stepped one frame at a time like ``model.run``.
+
+    ``values`` is the row its cache holds: raw receptors, then the chosen body senses."""
+
+    model: RecurrentActionModel
+    parameters: RecurrentParameters
+    columns: tuple[int, ...]
+    _state: RecurrentState = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._state = self.model.initialize_state(1)
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep:
+        values = np.asarray(port_values, dtype=np.float32)
+        if values.shape != (self.model.input_width,):
+            raise ValueError(f"inputs must have shape ({self.model.input_width},)")
+        prediction, self._state = self.model.run(
+            self.parameters, values[None, None], np.ones((1, 1), np.bool_), self._state
+        )
+        actions = prediction.values[0, 0, list(self.columns)]
+        return AgentStep(0.0, np.zeros(3, np.float32), actions.astype(np.float32))
+
+
+@dataclass
+class CnnGruAgent:
+    """The CNN + GRU ceiling (audit 2), stepped one frame at a time.
+
+    ``values`` is the downscaled panorama, flattened (h * w * 3, 0-255), then the body senses."""
+
+    model: CnnGruActionModel
+    parameters: CnnGruParameters
+    columns: tuple[int, ...]
+    _state: RecurrentState = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._state = self.model.initialize_state(1)
+
+    def step(self, port_values: NDArray[np.float32]) -> AgentStep:
+        height, width = self.model.image_shape
+        pixels = height * width * 3
+        values = np.asarray(port_values, dtype=np.float32)
+        if values.shape != (pixels + self.model.context_width,):
+            raise ValueError(f"inputs must have shape ({pixels + self.model.context_width},)")
+        image = np.rint(values[:pixels]).clip(0, 255).astype(np.uint8)
+        raw, self._state = self.model.step(
+            self.parameters,
+            image.reshape(1, 1, height, width, 3),
+            values[pixels:][None, None],
+            np.ones((1, 1), np.bool_),
+            self._state,
+        )
+        actions = raw[0, 0, list(self.columns)]
+        return AgentStep(0.0, np.zeros(3, np.float32), actions.astype(np.float32))

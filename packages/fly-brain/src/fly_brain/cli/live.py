@@ -5,15 +5,16 @@ import json
 import subprocess
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.adapters.honey_factory import CONTEXT_NAMES
 from fly_brain.cli.build import (
     build_connectome,
     clip_action_head,
@@ -24,8 +25,9 @@ from fly_brain.cli.build import (
     touch_neurons,
     touch_port_sides,
 )
-from fly_brain.cli.common import git_revision, mean_or_none
+from fly_brain.cli.common import COMPARED_ACTION_COLUMNS, git_revision, mean_or_none
 from fly_brain.cli.inputs import connectome_frontend, sensor_layout
+from fly_brain.cli.recurrent import CNN_GRU_FORMAT
 from fly_brain.connectome import (
     BrainParameters,
     ConnectomeGraph,
@@ -34,10 +36,13 @@ from fly_brain.connectome import (
 from fly_brain.datasets import (
     CachedClipDataset,
 )
+from fly_brain.datasets.clips import RAW_RECEPTOR_KIND
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
-from fly_brain.live.agent import ConstantAgent
+from fly_brain.live.agent import CnnGruAgent, ConstantAgent, RecurrentActionAgent
 from fly_brain.live.dagger import DaggerRecorder
+from fly_brain.live.encoder import PanoramaEncoder, ReceptorEncoder
+from fly_brain.live.episode import Agent
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.live.reflex import AvoidanceReflex
@@ -47,6 +52,8 @@ from fly_brain.models import (
     ConnectomeClipModel,
     ConnectomeModelConfig,
 )
+from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
+from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -64,6 +71,101 @@ class _LiveSession:
     model_config: ConnectomeModelConfig
     graph: ConnectomeGraph
     components: dict[str, NetworkComponent]
+
+
+def _live_eye(args: argparse.Namespace) -> FlyEye:
+    return FlyEye(
+        default_lattice(),
+        honey_factory_panorama(args.width, args.height),
+        FlyVisionConfig(),
+        cache_dir=args.matrix_cache,
+    )
+
+
+class _Encoder(Protocol):
+    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]: ...
+
+
+@dataclass(frozen=True)
+class _LiveController:
+    """What run-live drives: an encoder, a fresh agent per run, and its action columns."""
+
+    kind: str
+    encoder: _Encoder
+    agent: Callable[[], Agent]
+    columns: tuple[int, ...]
+    session: _LiveSession | None = None  # connectome runs only
+
+
+def _context_indexes(report: Mapping[str, Any]) -> tuple[int, ...]:
+    names = cast(list[str], cast(dict[str, Any], report["model"]).get("context_columns", []))
+    return tuple(CONTEXT_NAMES.index(name) for name in names)
+
+
+def _live_controller(args: argparse.Namespace) -> _LiveController:
+    """The run in ``--run-dir``: a connectome, the receptor GRU or the CNN + GRU (audit 2)."""
+    config = cast(dict[str, Any], json.loads((args.run_dir / "config.json").read_text()))
+    kind = config.get("format")
+    if kind == "fly-brain-connectome-clip-experiment-v1":
+        if args.connectome_root is None:
+            raise ValueError("a connectome run needs --connectome-root")
+        session = _live_session(args)
+        head = session.model.action_head
+        assert head is not None
+        return _LiveController(
+            "connectome",
+            session.encoder,
+            lambda: BrainAgent(session.model, session.parameters),
+            head.columns,
+            session,
+        )
+    report = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
+    model = cast(dict[str, Any], report["model"])
+    columns = _context_indexes(report)
+    values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
+    scales = tuple(float(v) for v in model["action_scales"])
+    if kind == "fly-brain-recurrent-action-experiment-v1":
+        if model.get("input_kind") != RAW_RECEPTOR_KIND:
+            raise ValueError(
+                "live, a GRU run must read raw receptors; this one read "
+                f"{model.get('input_kind')!r}"
+            )
+        parameters = RecurrentParameters(**cast(Any, values))
+        gru = RecurrentActionModel(int(model["input_width"]), scales, int(model["hidden_width"]))
+        eye = _live_eye(args)
+        encoder = ReceptorEncoder(eye, np.asarray(eye.sm.valid, np.bool_), columns)
+        return _LiveController(
+            "receptor_gru",
+            encoder,
+            lambda: RecurrentActionAgent(gru, parameters, COMPARED_ACTION_COLUMNS),
+            COMPARED_ACTION_COLUMNS,
+        )
+    if kind == CNN_GRU_FORMAT:
+        panorama = cast(dict[str, Any], model["panorama"])
+        factor = int(panorama["factor"])
+        if (
+            args.width // factor != panorama["shape"][2]
+            or args.height // factor != panorama["shape"][1]
+        ):
+            raise ValueError("the live capture size does not give the run's panorama size")
+        cnn = CnnGruActionModel(
+            (int(panorama["shape"][1]), int(panorama["shape"][2])),
+            len(columns),
+            scales,
+            CnnGruConfig(
+                tuple(int(w) for w in model["widths"]),
+                int(model["feature_width"]),
+                int(model["hidden_width"]),
+            ),
+        )
+        weights = cnn_gru_parameters_from_numpy(cast(dict[str, Any], values))
+        return _LiveController(
+            "cnn_gru",
+            PanoramaEncoder(factor, columns),
+            lambda: CnnGruAgent(cnn, weights, COMPARED_ACTION_COLUMNS),
+            COMPARED_ACTION_COLUMNS,
+        )
+    raise ValueError(f"run-live cannot drive a run of format {kind!r}")
 
 
 def _live_session(args: argparse.Namespace) -> _LiveSession:
@@ -85,15 +187,8 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
     )
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     frontend, _ = connectome_frontend(model_config, args.frontend_checkpoint, layout, input_map, 64)
-    if frontend is None:
-        raise ValueError("live control needs the frozen frontend the port caches were built with")
     lattice = default_lattice()
-    eye = FlyEye(
-        lattice,
-        honey_factory_panorama(args.width, args.height),
-        FlyVisionConfig(),
-        cache_dir=args.matrix_cache,
-    )
+    eye = _live_eye(args)
     pen = model_config.self_motion_input == "pen_yaw"
     encoder = FrameEncoder(
         eye,
@@ -318,7 +413,7 @@ def _turn_sign(seed: int, scene_index: int) -> float:
 
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
-    session = _live_session(args)
+    controller = _live_controller(args)
     scene = json.loads(args.scene)
     capture = {
         "mode": "PANORAMA_310",
@@ -326,19 +421,22 @@ def run_live_command(args: argparse.Namespace) -> int:
         "height": args.height,
         "cube_face_size": args.cube_face_size,
     }
-    head = session.model.action_head
-    assert head is not None
-    agent: BrainAgent | ConstantAgent = BrainAgent(session.model, session.parameters)
+    columns = controller.columns
+    agent: Agent = controller.agent()
+    if controller.kind != "connectome" and (args.record_dagger or args.inputs):
+        raise ValueError("--record-dagger and --inputs need a connectome run")
+    if args.avoidance_reflex and controller.kind != "connectome":
+        raise ValueError("the avoidance reflex needs a connectome run with a clearance readout")
     if args.control_policy == "mean-command":
         if args.port_cache is None:
             raise ValueError("--control-policy mean-command needs --port-cache")
         targets = CachedClipDataset.load(args.port_cache).action_targets("train")
-        labelled = targets.actions[targets.mask][:, list(head.columns)]
+        labelled = targets.actions[targets.mask][:, list(columns)]
         agent = ConstantAgent(labelled.mean(axis=0).astype(np.float32))
         print(f"control policy: mean teacher command {agent.actions.tolist()}", flush=True)
     if args.control_policy == "teacher":
         # The teacher drives; the brain is not run.
-        agent = ConstantAgent(np.zeros(len(head.columns), dtype=np.float32))
+        agent = ConstantAgent(np.zeros(len(columns), dtype=np.float32))
     args.out_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = args.out_dir / "episodes.jsonl"
     recorder: DaggerRecorder | None = None
@@ -374,18 +472,18 @@ def run_live_command(args: argparse.Namespace) -> int:
         if not connection.privileged:
             print("student connection: episodes cannot be scored for success", flush=True)
         mapper = ActionMapper(
-            head.columns,
+            columns,
             cast(dict[str, float], connection.settings["motor"]),
             pitch_limits=_pitch_limits(args.pitch_limits),
         )
         reflex = None
         if args.avoidance_reflex:
-            if 0 not in head.columns or 2 not in head.columns:
+            if 0 not in columns or 2 not in columns:
                 raise ValueError("the avoidance reflex needs forward and turn-rate action columns")
             reflex = AvoidanceReflex(
                 mapper.max_turn_rate,
-                forward_index=head.columns.index(0),
-                turn_index=head.columns.index(2),
+                forward_index=columns.index(0),
+                turn_index=columns.index(2),
             )
         for scene_index in _scene_indexes(args.scene_indexes):
             if recorder is not None and recorder.frames:
@@ -403,7 +501,7 @@ def run_live_command(args: argparse.Namespace) -> int:
             )
             result = run_episode(
                 connection,
-                session.encoder,
+                controller.encoder,
                 agent,
                 mapper,
                 scene=scene,

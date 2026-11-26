@@ -51,6 +51,8 @@ _CONTEXT_FIELDS: tuple[tuple[str, str, str], ...] = (
 )
 
 TOUCH_CONTEXT_NAMES = ("touch_left", "touch_front", "touch_right")
+#: The motion-context columns, in order.
+CONTEXT_NAMES = tuple(name for name, _, _ in _CONTEXT_FIELDS)
 _TOUCH_SIDES = ("left", "front", "right")
 
 

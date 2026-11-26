@@ -1,0 +1,323 @@
+"""Audit 2: the receptor input path, the raw-receptor GRU control and the CNN + GRU ceiling."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from fly_brain import Eye, SensorLayout
+from fly_brain.cli.parser import build_parser
+from fly_brain.connectome import (
+    BiologicalStatus,
+    ComponentResolver,
+    ComponentRole,
+    ComponentSpec,
+    ConnectomeGraph,
+    ConnectomeRelease,
+    ExplicitIds,
+    NeuronTable,
+    SynapseTable,
+    build_receptor_input_map,
+)
+from fly_brain.datasets.clips import (
+    convert_honey_factory_clips,
+    downscale_panorama,
+    raw_receptor_features,
+)
+from fly_brain.live.agent import CnnGruAgent, RecurrentActionAgent
+from fly_brain.live.encoder import PanoramaEncoder, ReceptorEncoder
+from fly_brain.models import RecurrentActionModel, SpatialBatch
+from fly_brain.models.cnn_gru import (
+    CnnGruActionModel,
+    CnnGruConfig,
+    PanoramaActionBatch,
+    train_cnn_gru_actions,
+)
+from fly_brain.models.connectome import DirectReceptorInputTransform
+from fly_brain.models.temporal import RecurrentTrainingConfig
+
+
+def input_map():
+    cell_types = np.tile(np.array(["R1-R6", "R1-R6", "R7d", "R7p", "R8d", "R8p"]), 2)
+    graph = ConnectomeGraph(
+        ConnectomeRelease("fixture", "1", "78" * 32, "fixture://receptors", "CC0"),
+        NeuronTable(
+            neuron_ids=np.arange(1, 14),
+            cell_types=np.concatenate([cell_types, ["output"]]),
+            classes=np.concatenate([np.full(12, "sensory"), ["visual_projection"]]),
+            neuropils=np.concatenate([np.full(12, "retina"), ["optic"]]),
+            neurotransmitters=np.concatenate([np.full(12, "His"), ["ACh"]]),
+            sides=np.concatenate([np.full(6, "L"), np.full(6, "R"), ["L"]]),
+        ),
+        SynapseTable(np.arange(1, 13), np.full(12, 13), np.ones(12, dtype=np.int64)),
+    )
+    component = ComponentResolver(graph).resolve(
+        ComponentSpec(
+            "photoreceptors",
+            ExplicitIds(tuple(range(1, 13))),
+            ComponentRole.SENSORY,
+            "Fixture photoreceptors",
+            BiologicalStatus.ANATOMICAL,
+        )
+    )
+    layout = SensorLayout(
+        "fixture-layout",
+        np.array([10, 11, 20, 21]),
+        (Eye.LEFT, Eye.LEFT, Eye.RIGHT, Eye.RIGHT),
+        np.eye(3, dtype=np.float32)[[0, 1, 0, 1]] * np.array([[1], [1], [-1], [-1]]),
+        ("pale", "yellow", "pale", "yellow"),
+        ("R1_6", "R7", "R8"),
+        "fixture",
+        "geometry",
+        "config",
+    )
+    return build_receptor_input_map(layout, graph, component)
+
+
+def spatial(signals: np.ndarray, valid: np.ndarray) -> SpatialBatch:
+    rows, sites, _ = signals.shape
+    return SpatialBatch(
+        signals.astype(np.float32),
+        valid,
+        np.zeros((rows, sites), np.float32),
+        np.tile(np.array([1.0, 0.0, 0.0], np.float32), (sites, 1)),
+    )
+
+
+def test_the_receptor_transform_is_the_input_maps_own_mapping() -> None:
+    mapping = input_map()
+    valid = np.array([True, False, True, True])
+    batch = spatial(np.arange(24).reshape(2, 4, 3), valid)
+
+    transform = DirectReceptorInputTransform(mapping)
+
+    np.testing.assert_array_equal(
+        transform.transform(batch), mapping.transform(batch.signals, valid=valid)
+    )
+    assert transform.parameter_count == 0
+    assert transform.biological_status == mapping.biological_status
+
+
+def test_raw_receptor_features_flatten_sites_and_zero_invalid_ones() -> None:
+    batch = spatial(np.ones((2, 4, 3)), np.array([True, False, True, True]))
+
+    features = raw_receptor_features(batch)
+
+    assert features.shape == (2, 12)
+    assert features[:, 3:6].sum() == 0
+    assert features.sum() == 2 * 9
+
+
+def test_clip_conversion_without_a_transform_needs_a_frontend(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="frontend"):
+        convert_honey_factory_clips(tmp_path, tmp_path / "out.npz", matrix_cache=tmp_path)
+
+
+def test_prepare_commands_and_live_runs_need_no_frontend_checkpoint() -> None:
+    parser = build_parser()
+    connectome = ("--connectome-root", "c", "--config", "c.json")
+    for argv in (
+        ["prepare-port-clips", "d", "--out", "o", "--matrix-cache", "m", *connectome],
+        ["prepare-receptor-clips", "d", "--out", "o", "--matrix-cache", "m"],
+        ["run-live", "--run-dir", "r", "--matrix-cache", "m", "--out-dir", "o", "--seed", "1"],
+    ):
+        assert getattr(parser.parse_args(argv), "frontend_checkpoint", None) is None
+
+
+def test_panoramas_are_downscaled_by_area() -> None:
+    image = np.zeros((4, 6, 3), np.uint8)
+    image[:2, :2] = 200
+
+    small = downscale_panorama(image, 2)
+
+    assert small.shape == (2, 3, 3)
+    assert small.dtype == np.uint8
+    assert small[0, 0].tolist() == [200, 200, 200]
+    assert small[1, 2].tolist() == [0, 0, 0]
+
+
+def toy_panoramas(clips: int = 12, steps: int = 6) -> PanoramaActionBatch:
+    """Turn toward the bright half of the image: left half bright means turn -1."""
+    rng = np.random.default_rng(0)
+    images = np.zeros((clips, steps, 8, 16, 3), np.uint8)
+    actions = np.zeros((clips, steps, 6), np.float32)
+    for clip in range(clips):
+        side = rng.choice([-1.0, 1.0])
+        half = slice(0, 8) if side < 0 else slice(8, 16)
+        images[clip, :, :, half] = 255
+        actions[clip, :, 2] = side
+    mask = np.ones((clips, steps), bool)
+    return PanoramaActionBatch.from_sequences(
+        images, np.zeros((clips, steps, 2), np.float32), mask, mask, actions
+    )
+
+
+def test_the_cnn_gru_learns_to_turn_toward_the_bright_side() -> None:
+    batch = toy_panoramas()
+    model = CnnGruActionModel(
+        (8, 16), 2, (1.0, 1.0, 1.0, 1.0, 1.0, 1.0), CnnGruConfig((4, 8), 8, 8)
+    )
+    config = RecurrentTrainingConfig(
+        steps=150, batch_size=4, learning_rate=1e-2, truncation_steps=3
+    )
+
+    result = train_cnn_gru_actions(model, batch, config)
+    prediction = model.run(result.parameters, batch.images(), batch.context, batch.sequence_mask)
+
+    assert result.losses[-1] < 0.5 * result.losses[0]
+    assert np.mean(np.sign(prediction.values[:, -1, 2]) == batch.actions[:, -1, 2]) == 1.0
+
+
+def test_live_recurrent_agents_step_like_the_offline_run() -> None:
+    rng = np.random.default_rng(1)
+    gru = RecurrentActionModel(5, (1.0, 2.0, 3.0, 4.0, 5.0, 6.0), 4)
+    parameters = gru.initialize(0, np.zeros(5, np.float32), np.ones(5, np.float32))
+    features = rng.normal(size=(1, 3, 5)).astype(np.float32)
+    offline, _ = gru.run(parameters, features, np.ones((1, 3), bool))
+    agent = RecurrentActionAgent(gru, parameters, (0, 2, 3))
+    live = [agent.step(features[0, t]).actions for t in range(3)]
+    np.testing.assert_allclose(np.stack(live), offline.values[0][:, [0, 2, 3]], rtol=1e-4)
+
+    batch = toy_panoramas(clips=1, steps=3)
+    cnn = CnnGruActionModel((8, 16), 2, (1.0,) * 6, CnnGruConfig((4, 8), 8, 8))
+    weights = cnn.initialize(0, np.zeros(2, np.float32), np.ones(2, np.float32))
+    images = batch.images()
+    offline = cnn.run(weights, images, batch.context, batch.sequence_mask)
+    agent = CnnGruAgent(cnn, weights, (0, 2, 3))
+    values = [
+        np.concatenate([images[0, t].ravel(), batch.context[0, t]]).astype(np.float32)
+        for t in range(3)
+    ]
+    live = [agent.step(value).actions for value in values]
+    np.testing.assert_allclose(
+        np.stack(live), offline.values[0][:, [0, 2, 3]], rtol=1e-4, atol=1e-6
+    )
+
+
+class FlatEye:
+    def sample_arrays(self, panorama: object, mask: object) -> tuple[np.ndarray, np.ndarray]:
+        return np.ones((4, 3), np.float32), np.zeros(4, np.float32)
+
+
+def test_live_encoders_build_the_rows_the_caches_hold() -> None:
+    senses = {
+        **dict.fromkeys(
+            ("strafe_speed", "vertical_speed", "pitch_rate", "pitch", "on_ground", "bumped"), 0.0
+        ),
+        "in_water": False,
+        "yaw_rate": 2.0,
+        "forward_speed": 0.5,
+    }
+    receptors = ReceptorEncoder(FlatEye(), np.array([True, True, False, True]), (0, 3))
+    row = receptors.encode(np.zeros((4, 6, 3), np.uint8), senses)
+    assert row.shape == (12 + 2,)
+    assert row[6:9].sum() == 0
+    assert row[-2:].tolist() == [0.5, 2.0]
+
+    image = np.full((4, 6, 3), 90, np.uint8)
+    panorama = PanoramaEncoder(2, (3,))
+    row = panorama.encode(image, senses)
+    assert row.shape == (2 * 3 * 3 + 1,)
+    assert row[:-1].tolist() == [90.0] * 18
+    assert row[-1] == 2.0
+
+
+def control_cache(tmp_path: Path) -> Path:
+    """A raw-receptor clip cache of 4 sites with 2 x 3 panoramas, as prepare-receptor-clips
+    writes it, and one clip per split."""
+    from fly_brain.datasets import CachedClipDataset
+    from fly_brain.datasets.clips import OBSERVATION_ALIGNMENT, RAW_RECEPTOR_KIND, panorama_path
+
+    frames, rng = 12, np.random.default_rng(0)
+    actions = np.zeros((frames, 6), np.float32)
+    actions[:, 2] = rng.normal(size=frames)
+    cached = CachedClipDataset(
+        sensory_features=rng.normal(size=(frames, 12)).astype(np.float32),
+        motion_context=rng.normal(size=(frames, 17)).astype(np.float32),
+        presence=np.ones(frames, np.float32),
+        direction=np.tile(np.array([1.0, 0.0, 0.0], np.float32), (frames, 1)),
+        visible=np.ones(frames, bool),
+        teacher_actions=actions,
+        teacher_action_mask=np.ones(frames, bool),
+        offsets=np.array([0, 4, 8, 12]),
+        clip_ids=("a", "b", "c"),
+        scene_ids=("a", "b", "c"),
+        splits=("train", "validation", "test"),
+        clip_types=("approach",) * 3,
+        metadata={
+            "action_alignment": OBSERVATION_ALIGNMENT,
+            "sensory_features": {"kind": RAW_RECEPTOR_KIND, "width": 12},
+            "panorama": {"file": "x", "factor": 2, "shape": [frames, 2, 3, 3], "dtype": "uint8"},
+        },
+    )
+    path = tmp_path / "receptors.fly-brain.npz"
+    cached.save(path)
+    rng.integers(0, 255, (frames, 2, 3, 3), dtype=np.uint8).tofile(panorama_path(path))
+    return path
+
+
+class LiveEye(FlatEye):
+    class sm:  # noqa: N801 - mirrors FlyEye.sm
+        valid = np.ones(4, bool)
+
+
+def test_run_live_drives_receptor_gru_and_cnn_gru_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from fly_brain.cli import live, main
+
+    cache = control_cache(tmp_path)
+    configs = {
+        "gru": {
+            "format": "fly-brain-recurrent-action-experiment-v1",
+            "model": {"hidden_width": 4, "include_context": True, "action_scales": [1.0] * 6},
+        },
+        "cnn": {
+            "format": "fly-brain-cnn-gru-action-experiment-v1",
+            "model": {
+                "widths": [2],
+                "feature_width": 4,
+                "hidden_width": 4,
+                "include_context": True,
+                "action_scales": [1.0] * 6,
+            },
+        },
+    }
+    monkeypatch.setattr(live, "_live_eye", lambda args: LiveEye())
+    command = {"gru": "train-recurrent-actions", "cnn": "train-cnn-gru-actions"}
+    for name, config in configs.items():
+        config["training"] = {"steps": 2, "batch_size": 2, "truncation_steps": 2}
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(config))
+        run = tmp_path / f"{name}-run"
+        assert main([command[name], str(cache), "--config", str(path), "--run-dir", str(run)]) == 0
+        report = json.loads((run / "report.json").read_text())
+        assert report["model"]["input_kind"] in {"raw_receptors", "panorama_rgb"}
+
+        args = build_parser().parse_args(
+            [
+                "run-live",
+                "--run-dir",
+                str(run),
+                "--matrix-cache",
+                "m",
+                "--out-dir",
+                "o",
+                "--seed",
+                "1",
+                "--width",
+                "6",
+                "--height",
+                "4",
+            ]
+        )
+        controller = live._live_controller(args)  # pyright: ignore[reportPrivateUsage]
+        senses = dict.fromkeys(
+            ("forward_speed", "strafe_speed", "vertical_speed", "yaw_rate", "pitch_rate"), 0.0
+        ) | {"pitch": 0.0, "on_ground": True, "bumped": False, "in_water": False}
+        values = controller.encoder.encode(np.zeros((4, 6, 3), np.uint8), senses)
+        step = controller.agent().step(values)
+        assert controller.columns == (0, 2, 3)
+        assert step.actions.shape == (3,)

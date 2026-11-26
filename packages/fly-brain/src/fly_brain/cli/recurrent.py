@@ -3,6 +3,7 @@
 import argparse
 import json
 import resource
+import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -12,6 +13,7 @@ import jax
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.adapters.honey_factory import CONTEXT_NAMES
 from fly_brain.cli.common import ACTION_NAMES, COMPARED_ACTION_COLUMNS, git_revision
 from fly_brain.cli.evaluation import (
     evaluate_actions,
@@ -23,7 +25,9 @@ from fly_brain.cli.evaluation import (
 from fly_brain.datasets import (
     CachedClipDataset,
 )
+from fly_brain.datasets.clips import load_panorama
 from fly_brain.experiments import save_checkpoint
+from fly_brain.experiments.runs import finish_run, start_run
 from fly_brain.models import (
     ActionPrediction,
     ActionTemporalBatch,
@@ -33,9 +37,17 @@ from fly_brain.models import (
     train_recurrent,
     train_recurrent_actions,
 )
+from fly_brain.models.cnn_gru import (
+    CnnGruActionModel,
+    CnnGruConfig,
+    PanoramaActionBatch,
+    cnn_gru_parameters_to_numpy,
+    train_cnn_gru_actions,
+)
 from fly_brain.models.connectome_clips import (
     action_metrics,
 )
+from fly_brain.models.temporal import predict_actions
 
 
 def train_recurrent_command(args: argparse.Namespace) -> int:
@@ -164,45 +176,79 @@ def _load_recurrent_config(
     return include_context, feature_group, hidden_width, training
 
 
+def _run_paths(args: argparse.Namespace, inputs: dict[str, Path]) -> dict[str, Any] | None:
+    """With ``--run-dir``: report and checkpoint go there, with the config and a manifest."""
+    if args.run_dir is None:
+        if args.report is None or args.checkpoint is None:
+            raise ValueError("give --report and --checkpoint, or --run-dir")
+        return None
+    args.report = args.report or args.run_dir / "report.json"
+    args.checkpoint = args.checkpoint or args.run_dir / "checkpoint.npz"
+    return start_run(args.run_dir, sys.argv, args.config, inputs)
+
+
+def _finish(
+    args: argparse.Namespace, manifest: dict[str, Any] | None, report: dict[str, Any]
+) -> int:
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps({k: report[k] for k in ("model", "test") if k in report}, indent=2))
+    if manifest is not None:
+        finish_run(args.run_dir, manifest, exit_code=0)
+    return 0
+
+
 def train_recurrent_actions_command(args: argparse.Namespace) -> int:
+    """The GRU action model on any clip cache: on a raw-receptor cache, the receptor GRU
+    control (audit 2). Clips are gathered a few at a time, so wide caches fit in memory."""
     started = time.perf_counter()
     include_context, hidden_width, action_scales, training_config, include_hidden = (
         _load_action_config(args.config)
     )
+    manifest = _run_paths(args, {"cache": args.cache})
     dataset = CachedClipDataset.load(args.cache)
     dataset.require_observation_alignment()
+    columns = context_columns(dataset, include_context)
     train, validation, test = (
-        dataset.action_batch(split, include_context=include_context, include_hidden=include_hidden)
+        dataset.action_source(
+            split,
+            context_columns=columns,
+            include_hidden=include_hidden,
+            pad_to=training_config.truncation_steps,
+        )
         for split in ("train", "validation", "test")
     )
     model = RecurrentActionModel(train.input_width, action_scales, hidden_width)
     result = train_recurrent_actions(model, train, training_config)
-    validation_prediction, _ = model.run(
-        result.parameters, validation.features, validation.sequence_mask
+    validation_prediction, validation_targets = predict_actions(
+        model, result.parameters, validation
     )
-    test_prediction, _ = model.run(result.parameters, test.features, test.sequence_mask)
+    test_prediction, test_targets = predict_actions(model, result.parameters, test)
     report: dict[str, object] = {
         "format": "fly-brain-recurrent-action-report-v1",
         "git_revision": git_revision(),
         "dataset": dataset.metadata,
         "model": {
             "kind": "gru_teacher_action_imitation",
+            "input_kind": input_kind(dataset),
             "input_width": model.input_width,
             "hidden_width": model.hidden_width,
             "action_scales": action_scales,
             "include_context": include_context,
+            "context_columns": [CONTEXT_NAMES[c] for c in columns],
             "parameter_count": sum(int(value.size) for value in result.parameters),
         },
         "training": {
             **asdict(training_config),
             "clips": train.sequences,
-            "supervised_frames": int(np.count_nonzero(train.action_mask)),
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
         },
-        "validation": evaluate_actions(validation_prediction, validation),
-        "test": evaluate_actions(test_prediction, test),
-        "test_actions": _recurrent_action_report(dataset, test, test_prediction, include_hidden),
+        "validation": evaluate_actions(validation_prediction, validation_targets),
+        "test": evaluate_actions(test_prediction, test_targets),
+        "test_actions": _recurrent_action_report(
+            dataset, test_targets, test_prediction, include_hidden
+        ),
         "runtime": {
             "backend": jax.default_backend(),
             "wall_seconds": time.perf_counter() - started,
@@ -212,10 +258,123 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
     report["checkpoint_manifest_sha256"] = save_checkpoint(
         args.checkpoint, result.parameters._asdict(), report
     )
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    print(json.dumps(report, indent=2, sort_keys=True))
-    return 0
+    return _finish(args, manifest, report)
+
+
+def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
+    """The CNN + GRU ceiling (audit 2) on a clip cache built with ``--panorama-factor``."""
+    started = time.perf_counter()
+    values = cast(dict[str, Any], json.loads(args.config.read_text()))
+    if values.get("format") != CNN_GRU_FORMAT:
+        raise ValueError("unsupported CNN + GRU action config format")
+    model_values = cast(dict[str, Any], values["model"])
+    try:
+        cnn_config = CnnGruConfig(
+            tuple(int(w) for w in model_values.get("widths", (16, 32, 64, 64))),
+            int(model_values.get("feature_width", 64)),
+            int(model_values.get("hidden_width", 64)),
+        )
+        action_scales = tuple(float(v) for v in model_values["action_scales"])
+        include_context = bool(model_values["include_context"])
+        include_hidden = bool(model_values.get("include_hidden", False))
+        training_config = RecurrentTrainingConfig(**cast(dict[str, Any], values["training"]))
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"invalid CNN + GRU setting: {error}") from error
+    manifest = _run_paths(args, {"cache": args.cache})
+    dataset = CachedClipDataset.load(args.cache)
+    dataset.require_observation_alignment()
+    frames = load_panorama(args.cache, dataset)
+    columns = context_columns(dataset, include_context)
+
+    def batch(split: str) -> PanoramaActionBatch:
+        source = dataset.action_source(
+            split,
+            context_columns=columns or (0,),
+            include_sensory=False,
+            include_hidden=include_hidden,
+            pad_to=training_config.truncation_steps,
+        )
+        index = source.frame_rows()
+        sequence, action, actions = source.targets(index)
+        context = source.features(index) if columns else np.zeros((*index.shape, 0), np.float32)
+        return PanoramaActionBatch(frames, index, context, sequence, action, actions)
+
+    train, validation, test = batch("train"), batch("validation"), batch("test")
+    model = CnnGruActionModel(train.image_shape, len(columns), action_scales, cnn_config)
+    result = train_cnn_gru_actions(model, train, training_config)
+
+    def predict(data: PanoramaActionBatch) -> tuple[ActionPrediction, ActionTemporalBatch]:
+        parts = [
+            model.run(
+                result.parameters,
+                data.images(np.arange(i, min(i + 16, data.sequences))),
+                data.context[i : i + 16],
+                data.sequence_mask[i : i + 16],
+            ).values
+            for i in range(0, data.sequences, 16)
+        ]
+        targets = ActionTemporalBatch(
+            np.zeros((data.sequences, data.sequence_mask.shape[1], 1), np.float32),
+            data.sequence_mask,
+            data.action_mask,
+            data.actions,
+        )
+        return ActionPrediction(np.concatenate(parts), data.sequence_mask), targets
+
+    validation_prediction, validation_targets = predict(validation)
+    test_prediction, test_targets = predict(test)
+    panorama = cast(dict[str, Any], dataset.metadata["panorama"])
+    report: dict[str, object] = {
+        "format": "fly-brain-cnn-gru-action-report-v1",
+        "git_revision": git_revision(),
+        "dataset": dataset.metadata,
+        "model": {
+            "kind": "cnn_gru_teacher_action_imitation",
+            "input_kind": "panorama_rgb",
+            "panorama": panorama,
+            **asdict(cnn_config),
+            "action_scales": action_scales,
+            "include_context": include_context,
+            "context_columns": [CONTEXT_NAMES[c] for c in columns],
+            "parameter_count": int(sum(np.size(v) for v in jax.tree.leaves(result.parameters))),
+        },
+        "training": {
+            **asdict(training_config),
+            "clips": train.sequences,
+            "initial_loss": result.losses[0],
+            "final_loss": result.losses[-1],
+        },
+        "validation": evaluate_actions(validation_prediction, validation_targets),
+        "test": evaluate_actions(test_prediction, test_targets),
+        "test_actions": _recurrent_action_report(
+            dataset, test_targets, test_prediction, include_hidden
+        ),
+        "runtime": {
+            "backend": jax.default_backend(),
+            "wall_seconds": time.perf_counter() - started,
+            "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+        },
+    }
+    report["checkpoint_manifest_sha256"] = save_checkpoint(
+        args.checkpoint, cnn_gru_parameters_to_numpy(result.parameters), report
+    )
+    return _finish(args, manifest, report)
+
+
+CNN_GRU_FORMAT = "fly-brain-cnn-gru-action-experiment-v1"
+
+
+def context_columns(dataset: CachedClipDataset, include_context: bool) -> tuple[int, ...]:
+    """The motion-context columns an action model reads: all of them or none."""
+    return tuple(range(dataset.motion_context.shape[1])) if include_context else ()
+
+
+def input_kind(dataset: CachedClipDataset) -> str:
+    """The cache's sensory feature kind, for every report (audit 3)."""
+    manifest = dataset.metadata.get("sensory_features")
+    if isinstance(manifest, dict):
+        return str(cast(dict[str, Any], manifest).get("kind", "unknown"))
+    return "frozen_spatial_coverage_outputs" if isinstance(manifest, list) else "unknown"
 
 
 def _recurrent_action_report(
