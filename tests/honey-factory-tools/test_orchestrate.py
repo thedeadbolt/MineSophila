@@ -123,7 +123,11 @@ def test_one_instance_writes_the_dataset_without_merging(
 
 
 def test_the_mod_is_built_once_before_any_instance_starts(
-    tmp_path: Path, contract_dir: Path, make_slice: Callable[..., Path], config: Path, schemas: Schemas
+    tmp_path: Path,
+    contract_dir: Path,
+    make_slice: Callable[..., Path],
+    config: Path,
+    schemas: Schemas,
 ) -> None:
     """Instances that each find a stale build recompile the same folder at once and crash."""
     launcher = FakeLauncher(contract_dir / "dataset", make_slice, set())
@@ -132,7 +136,11 @@ def test_the_mod_is_built_once_before_any_instance_starts(
 
 
 def test_a_failed_build_starts_no_instance(
-    tmp_path: Path, contract_dir: Path, make_slice: Callable[..., Path], config: Path, schemas: Schemas
+    tmp_path: Path,
+    contract_dir: Path,
+    make_slice: Callable[..., Path],
+    config: Path,
+    schemas: Schemas,
 ) -> None:
     launcher = FakeLauncher(contract_dir / "dataset", make_slice, set())
     launcher.prepare_fails = True
