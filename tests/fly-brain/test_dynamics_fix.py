@@ -3,6 +3,8 @@
 # pyright: reportUnknownArgumentType=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false
 
+from pathlib import Path
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -187,3 +189,81 @@ def test_activity_spread_separates_silent_working_and_saturated_neurons() -> Non
     assert spread["mostly_saturated_fraction"] == pytest.approx(0.2)
     assert spread["median"] == pytest.approx(0.1)
     assert spread["p10"] < spread["median"] < spread["p90"]
+
+
+def test_type_moments_give_each_types_mean_state_and_its_frame_to_frame_spread() -> None:
+    from fly_brain.connectome.calibration import type_moments
+
+    # Two neurons of type "a" over four frames; one constant, one varying.
+    states = np.array([[0.5, 0.0], [0.5, 2.0], [0.5, 0.0], [0.5, 2.0]])
+    total, squares = states.sum(axis=0), (states**2).sum(axis=0)
+
+    moments = type_moments(total, squares, 4, {"a": np.array([0, 1])})
+
+    mean, spread = moments["a"]
+    assert mean == pytest.approx(0.75)  # mean of the neuron means 0.5 and 1.0
+    assert spread == pytest.approx(0.5)  # mean of the neuron stds 0.0 and 1.0
+
+
+def test_resting_potential_shifts_set_a_types_bias_by_name() -> None:
+    from fly_brain.connectome.calibration import shift_type_bias
+
+    brain = compiler(
+        SynapseCountPolicy(),
+        LeakyRateDynamics(time_constant=2.0, activation="graded", type_parameters=True),
+    ).compile()
+    types = np.array(["R7", "R8", "relay", "relay", "output"])
+    parameters = brain.initialize_parameters(0)
+
+    shifted = shift_type_bias(parameters, brain, types, {"relay": -0.3})
+
+    assert brain.neuron_type_index is not None
+    relay = int(brain.neuron_type_index[2])
+    output = int(brain.neuron_type_index[4])
+    assert float(shifted.type_bias[relay]) == pytest.approx(-0.3)
+    assert float(shifted.type_bias[output]) == pytest.approx(0.0)
+    plain = compiler(SynapseCountPolicy(), LeakyRateDynamics(activation="graded")).compile()
+    plain_parameters = plain.initialize_parameters(0)
+    with pytest.raises(ValueError, match="type_parameters"):
+        shift_type_bias(plain_parameters, plain, types, {"relay": 0.1})
+
+
+def test_saturated_types_are_scaled_down_whatever_their_spread() -> None:
+    from fly_brain.connectome.calibration import limit_saturation
+
+    factors = {"quiet": 3.0, "loud": 2.0, "fine": 0.9}
+    saturated = {"quiet": 0.0, "loud": 0.3, "fine": 0.01}
+
+    limited = limit_saturation(factors, saturated, maximum=0.05, shrink=0.8)
+
+    assert limited == {"quiet": 3.0, "loud": 0.8, "fine": 0.9}
+
+
+def test_centring_splits_into_a_type_part_and_each_neurons_remainder() -> None:
+    from fly_brain.connectome.calibration import centring_shifts
+
+    mean_state = np.array([0.0, 0.0, 0.6, 0.2, 0.5])
+    centre = np.array([0.0, 0.0, 0.0, 0.0, 0.2])  # the output is gated at 0.2
+    index_of = {"relay": np.array([2, 3]), "output": np.array([4])}
+
+    type_shift, neuron_shift = centring_shifts(mean_state, centre, index_of, damping=1.0)
+
+    assert type_shift == pytest.approx({"relay": -0.4, "output": -0.3})
+    # Relay neurons sit at 0.6 and 0.2 around their type's 0.4: remainders -0.2 and +0.2.
+    np.testing.assert_allclose(neuron_shift, [0.0, 0.0, -0.2, 0.2, 0.0], atol=1e-12)
+
+
+def test_neuron_shifts_load_by_neuron_id_into_the_fixed_neuron_bias(tmp_path: Path) -> None:
+    from fly_brain.connectome.calibration import load_neuron_shift, save_neuron_shift
+
+    brain = compiler(
+        SynapseCountPolicy(train_neuron_bias=False),
+        LeakyRateDynamics(time_constant=2.0, activation="graded"),
+    ).compile()
+    shift = np.array([0.0, 0.0, -0.2, 0.2, 0.1])
+    path = tmp_path / "rest.npz"
+    save_neuron_shift(path, brain.neuron_ids[::-1], shift[::-1])  # any order, keyed by id
+
+    parameters = load_neuron_shift(path, brain, brain.initialize_parameters(0))
+
+    np.testing.assert_allclose(np.asarray(parameters.neuron_bias), shift, atol=1e-7)

@@ -47,6 +47,10 @@ class ConnectomeModelConfig:
     gain_parameterization: Literal["default", "log"] = "default"
     type_parameters: bool = False
     type_input_scale: dict[str, float] = field(default_factory=dict[str, float])
+    # Added to each named type's resting potential (needs type_parameters).
+    type_resting_shift: dict[str, float] = field(default_factory=dict[str, float])
+    # Per-neuron resting shifts (an .npz from calibrate-dynamics), added to the fixed bias.
+    neuron_resting_shift_file: str | None = None
     components: tuple[str, ...] = (
         "photoreceptors",
         "lamina_relays",

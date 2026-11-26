@@ -189,8 +189,13 @@ def build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument("--split", default="train")
     calibrate.add_argument("--clips", type=int, default=8)
     calibrate.add_argument("--passes", type=int, default=6)
-    calibrate.add_argument("--target", type=float, default=0.1, help="mean |activity| per type")
+    calibrate.add_argument(
+        "--target", type=float, default=0.1, help="frame-to-frame std of each type's state"
+    )
     calibrate.add_argument("--exponent", type=float, default=0.7)
+    calibrate.add_argument(
+        "--max-saturated", type=float, default=0.05, help="per type, share of saturated frames"
+    )
     calibrate.add_argument("--out", required=True, type=Path)
     calibrate.add_argument("--write-config", type=Path, help="also write the config with them")
     signal = commands.add_parser(

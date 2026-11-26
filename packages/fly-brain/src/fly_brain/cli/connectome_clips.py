@@ -6,6 +6,7 @@ import resource
 import sys
 import time
 from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 from typing import Any, cast
 
 import jax
@@ -19,7 +20,7 @@ from fly_brain.cli.build import (
     PEN_TYPES,
     SELF_MOTION_PORT,
     TOUCH_PORT,
-    apply_type_input_scale,
+    apply_calibration,
     build_connectome,
     build_goal_auxiliary,
     clip_action_head,
@@ -53,9 +54,14 @@ from fly_brain.connectome import (
     NetworkComponent,
 )
 from fly_brain.connectome.calibration import (
-    activity_spread,
     calibration_factors,
+    centring_shifts,
+    limit_saturation,
+    load_neuron_shift,
+    save_neuron_shift,
     scale_type_inputs,
+    shift_type_bias,
+    type_moments,
 )
 from fly_brain.connectome.central_complex import (
     GOAL_MEMORY_TYPES,
@@ -332,14 +338,14 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "reused": ["edge_gain", "neuron_bias"],
             "transfer": transfer,
         }
-    if model_config.type_input_scale and args.initial_checkpoint is None:
-        # ADR 0037: start from the calibrated gains.
-        initial = apply_type_input_scale(
-            model.initialize(training_config.seed),
-            model.brain,
-            graph,
-            components,
-            model_config.type_input_scale,
+    if (
+        model_config.type_input_scale
+        or model_config.type_resting_shift
+        or model_config.neuron_resting_shift_file
+    ) and args.initial_checkpoint is None:
+        # ADR 0037: start from the calibrated gains and resting potentials.
+        initial = apply_calibration(
+            model.initialize(training_config.seed), model.brain, graph, components, model_config
         )
     operating_point: dict[str, object] | None = None
     if model_config.compass_operating_point == "fitted":
@@ -431,6 +437,13 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     )
     parameters = model.fold_readout_normalization(result.parameters)
     model = model.without_normalization()
+    # Keep the trained weights even if the evaluation below fails (it ran a 2-hour Check B
+    # run out of GPU memory once); the full report overwrites this checkpoint at the end.
+    save_checkpoint(
+        args.checkpoint,
+        parameters._asdict(),
+        {"status": "trained; evaluation pending", "git_revision": git_revision()},
+    )
     validation_prediction = model.run(parameters, validation.features, validation.time_mask)
     threshold = select_temporal_threshold(validation_prediction, validation)
     test_prediction = model.run(parameters, test.features, test.time_mask)
@@ -704,9 +717,14 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
 
 
 def calibrate_dynamics_command(args: argparse.Namespace) -> int:
-    """ADR 0037: per-type input scales that bring each cell type's mean |release| to a
-    target on real port values, before training. Types fed only by the clamped photoreceptor
-    ports, and types whose inputs the compass fit sets, are left as they are."""
+    """ADR 0037: per-type starting points on real port values, before training, set like
+    layer-sequential unit-variance initialisation (and batch normalisation at the start):
+    - the centre: each type's resting potential moves its mean state to its release
+      threshold (gated types) or to rest (graded types);
+    - the spread: each type's input scale brings the frame-to-frame standard deviation of its
+      state, the part that can carry a signal, to ``--target``.
+    Types fed only by the clamped photoreceptor ports, and types whose inputs the compass fit
+    sets, are left as they are."""
     model_config, transitions, _ = load_connectome_clip_config(args.config)
     layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
@@ -714,6 +732,8 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
     brain = model.brain
+    if not model_config.type_parameters:
+        raise ValueError("calibrate-dynamics needs type_parameters (a resting potential per type)")
     types = graph.neurons.cell_types[np.searchsorted(graph.neurons.neuron_ids, brain.neuron_ids)]
     clamped = np.zeros(brain.neuron_ids.size, dtype=np.bool_)
     for targets in brain.port_target_indexes:
@@ -722,6 +742,8 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
     adjustable = sorted({str(t) for t in np.unique(types[~clamped])} - fitted - {""})
     parameters = initial_parameters(brain, graph, model_config, components)
     scales = dict(model_config.type_input_scale)
+    shifts = dict(model_config.type_resting_shift)
+    neuron_shift = np.zeros(brain.neuron_ids.size)
     stages_of = stage_of_type(graph, components)
     dataset = CachedClipDataset.load(args.cache)
     check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
@@ -729,11 +751,28 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
     rows = np.sort(np.random.default_rng(0).permutation(batch.sequences)[: args.clips])
     every = np.arange(brain.neuron_ids.size)
     index_of = {name: np.flatnonzero(types == name) for name in adjustable}
+    stage_index = {
+        name: np.searchsorted(brain.neuron_ids, c.neuron_ids) for name, c in components.items()
+    }
+    target = float(args.target)
     history: list[dict[str, Any]] = []
     for step in range(args.passes + 1):
-        totals = np.zeros(brain.neuron_ids.size)
-        state_totals = np.zeros(brain.neuron_ids.size)
-        near_bound = np.zeros(brain.neuron_ids.size)
+        # The centre each type is moved to: its mean release threshold, or rest.
+        gate = (
+            np.zeros(brain.neuron_ids.size, dtype=np.bool_)
+            if brain.release_gate is None
+            else np.asarray(brain.release_gate)
+        )
+        thresholds = (
+            np.zeros(brain.neuron_ids.size)
+            if brain.release_threshold is None
+            else np.asarray(brain._threshold(parameters), dtype=np.float64)  # pyright: ignore[reportPrivateUsage]
+        )
+        state_sum = np.zeros(brain.neuron_ids.size)
+        state_squares = np.zeros(brain.neuron_ids.size)
+        release_sum = np.zeros(brain.neuron_ids.size)
+        silent = np.zeros(brain.neuron_ids.size)
+        saturated = np.zeros(brain.neuron_ids.size)
         frames = 0
         for start in range(0, rows.size, 4):
             chosen = rows[start : start + 4]
@@ -741,76 +780,114 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
                 parameters, batch.features[chosen], batch.time_mask[chosen], every
             )
             mask = batch.time_mask[chosen]
-            # Calibrate what other neurons and the readout receive: release, which for gated
-            # types (PFL3, the goal circuit) stays near zero until the state passes a threshold.
             state = jnp.asarray(activity)  # pyright: ignore[reportUnknownMemberType]
-            released = np.abs(np.asarray(brain.release(state, parameters), dtype=np.float64))[mask]
-            totals += released.sum(axis=0)
-            state_totals += np.abs(np.asarray(activity, dtype=np.float64)[mask]).sum(axis=0)
-            near_bound += (released > 0.4).sum(axis=0)  # release is bounded by 0.5
+            released = np.asarray(brain.release(state, parameters), dtype=np.float64)[mask]
+            # Release's slope: flat where a neuron is below threshold or saturated.
+            slope = (
+                np.asarray(brain.release(state + 1e-3, parameters), dtype=np.float64)[mask]
+                - np.asarray(brain.release(state - 1e-3, parameters), dtype=np.float64)[mask]
+            ) / 2e-3
+            values = np.asarray(activity, dtype=np.float64)[mask]
+            state_sum += values.sum(axis=0)
+            state_squares += (values**2).sum(axis=0)
+            release_sum += np.abs(released).sum(axis=0)
+            flat = slope < 0.2
+            silent += (flat & (np.abs(released) <= 0.05)).sum(axis=0)
+            saturated += (flat & (np.abs(released) > 0.05)).sum(axis=0)
             frames += int(mask.sum())
-        level = totals / max(frames, 1)
-        state_level = state_totals / max(frames, 1)
-        saturation = near_bound / max(frames, 1)
-        measured = {name: float(level[index].mean()) for name, index in index_of.items()}
-        stages = {
-            name: float(level[np.searchsorted(brain.neuron_ids, c.neuron_ids)].mean())
-            for name, c in components.items()
-        }
-        values = np.array(list(measured.values()), dtype=np.float64)
-        target = float(args.target)
+        moments = type_moments(state_sum, state_squares, frames, index_of)
+        stage_moments = type_moments(state_sum, state_squares, frames, stage_index)
+        release_level = release_sum / max(frames, 1)
+        spreads = np.array([moment[1] for moment in moments.values()], dtype=np.float64)
         history.append(
             {
                 "pass": step,
-                "type_mean_abs_median": float(np.median(values)),
-                "types_below_tenth_of_target": int(np.sum(values < 0.1 * target)),
-                "stages": stages,
-                "state_stages": {
-                    name: float(state_level[np.searchsorted(brain.neuron_ids, c.neuron_ids)].mean())
-                    for name, c in components.items()
-                },
-                "spread": {
-                    name: activity_spread(level[index], saturation[index])
-                    for name, index in (
-                        (n, np.searchsorted(brain.neuron_ids, c.neuron_ids))
-                        for n, c in components.items()
-                    )
+                "type_state_std_median": float(np.median(spreads)),
+                "types_below_tenth_of_target": int(np.sum(spreads < 0.1 * target)),
+                "stages": {
+                    name: {
+                        "release_mean_abs": float(release_level[index].mean()),
+                        "state_mean": stage_moments[name][0],
+                        "state_std": stage_moments[name][1],
+                        "flat_below_fraction": float(silent[index].mean() / max(frames, 1)),
+                        "flat_saturated_fraction": float(saturated[index].mean() / max(frames, 1)),
+                    }
+                    for name, index in stage_index.items()
                 },
             }
         )
-        print(json.dumps({"pass": step, "stages": {k: round(v, 4) for k, v in stages.items()}}))
+        print(
+            json.dumps(
+                {
+                    "pass": step,
+                    "std": {k: round(v["state_std"], 4) for k, v in history[-1]["stages"].items()},
+                }
+            )
+        )
         if step == args.passes:
             break
         # Damped steps: recurrent circuits (ring, goal) overshoot under full corrections,
-        # so the exponent and the bounds shrink with every pass.
+        # so the exponent, the bounds and the centring shrink with every pass.
         shrink = 1.0 + step
         high = 1.0 + 3.0 / shrink
         factors = calibration_factors(
-            measured,
-            target=args.target,
+            {name: moment[1] for name, moment in moments.items()},
+            target=target,
             exponent=args.exponent / shrink**0.5,
             bounds=(1.0 / high, high),
         )
+        type_saturated = {
+            name: float(saturated[index].mean() / max(frames, 1))
+            for name, index in index_of.items()
+        }
+        factors = limit_saturation(factors, type_saturated, maximum=args.max_saturated)
+        neuron_centre = np.where(gate, thresholds, 0.0)
+        centring, remainder = centring_shifts(
+            state_sum / max(frames, 1), neuron_centre, index_of, damping=0.5 / shrink**0.5
+        )
         parameters = scale_type_inputs(parameters, brain, types, factors, stages_of)
+        parameters = shift_type_bias(parameters, brain, types, centring)
+        parameters = parameters._replace(
+            neuron_bias=parameters.neuron_bias + jnp.asarray(remainder, dtype=jnp.float32)  # pyright: ignore[reportUnknownMemberType]
+        )
+        neuron_shift += remainder
         for name, factor in factors.items():
             scales[name] = scales.get(name, 1.0) * factor
+        for name, shift in centring.items():
+            shifts[name] = shifts.get(name, 0.0) + shift
     report = {
-        "format": "fly-brain-dynamics-calibration-v1",
+        "format": "fly-brain-dynamics-calibration-v2",
         "git_revision": git_revision(),
         "config": str(args.config),
         "cache": str(args.cache),
-        "target_mean_abs": args.target,
+        "target_state_std": target,
+        "max_saturated": args.max_saturated,
         "passes": args.passes,
         "excluded_fitted_types": sorted(fitted),
         "type_input_scale": dict(sorted(scales.items())),
+        "type_resting_shift": dict(sorted(shifts.items())),
         "history": history,
     }
+    rest_path = args.out.with_suffix(".neuron-rest.npz")
+    if model_config.neuron_resting_shift_file is not None:
+        # Calibrating from a calibrated config: keep the earlier per-neuron shifts.
+        earlier = load_neuron_shift(
+            Path(model_config.neuron_resting_shift_file),
+            brain,
+            parameters._replace(neuron_bias=jnp.zeros(brain.neuron_ids.size)),  # pyright: ignore[reportUnknownMemberType]
+        )
+        neuron_shift += np.asarray(earlier.neuron_bias, dtype=np.float64)
+    save_neuron_shift(rest_path, brain.neuron_ids, neuron_shift)
+    report["neuron_resting_shift_file"] = str(rest_path)
+    report["neuron_resting_shift_abs_mean"] = float(np.abs(neuron_shift).mean())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     if args.write_config is not None:
         values_json = cast(dict[str, Any], json.loads(args.config.read_text()))
         values_json["model"]["type_input_scale"] = dict(sorted(scales.items()))
-        values_json.setdefault("provenance", {})["type_input_scale"] = str(args.out)
+        values_json["model"]["type_resting_shift"] = dict(sorted(shifts.items()))
+        values_json["model"]["neuron_resting_shift_file"] = str(rest_path.resolve())
+        values_json.setdefault("provenance", {})["calibration"] = str(args.out)
         args.write_config.write_text(json.dumps(values_json, indent=2) + "\n")
     return 0
 

@@ -32,7 +32,11 @@ from fly_brain.connectome import (
     central_complex_cell_types,
     fan_shaped_body_cell_types,
 )
-from fly_brain.connectome.calibration import scale_type_inputs
+from fly_brain.connectome.calibration import (
+    load_neuron_shift,
+    scale_type_inputs,
+    shift_type_bias,
+)
 from fly_brain.connectome.central_complex import (
     COMPASS_TYPES,
     FAN_SHAPED_BODY_COLUMN_TYPES,
@@ -794,16 +798,25 @@ def stage_of_type(
     return stage
 
 
-def apply_type_input_scale(
+def apply_calibration(
     parameters: BrainParameters,
     brain: CompiledBrain,
     graph: ConnectomeGraph,
     components: Mapping[str, NetworkComponent],
-    scales: Mapping[str, float],
+    config: ConnectomeModelConfig,
 ) -> BrainParameters:
-    """The calibrated input scales (ADR 0037) on the inputs each type gets from other stages."""
+    """The calibrated starting point (ADR 0037): input scales on the inputs each type gets
+    from other stages, resting-potential shifts per type, and fixed per-neuron shifts."""
     types = graph.neurons.cell_types[np.searchsorted(graph.neurons.neuron_ids, brain.neuron_ids)]
-    return scale_type_inputs(parameters, brain, types, scales, stage_of_type(graph, components))
+    if config.type_input_scale:
+        parameters = scale_type_inputs(
+            parameters, brain, types, config.type_input_scale, stage_of_type(graph, components)
+        )
+    if config.type_resting_shift:
+        parameters = shift_type_bias(parameters, brain, types, config.type_resting_shift)
+    if config.neuron_resting_shift_file is not None:
+        parameters = load_neuron_shift(Path(config.neuron_resting_shift_file), brain, parameters)
+    return parameters
 
 
 def initial_parameters(
@@ -816,10 +829,8 @@ def initial_parameters(
     """A model's starting parameters: fresh, the calibrated type input scales (ADR 0037),
     then the fitted compass, when the config has them."""
     parameters = brain.initialize_parameters(seed)
-    if config.type_input_scale:
-        parameters = apply_type_input_scale(
-            parameters, brain, graph, components, config.type_input_scale
-        )
+    if config.type_input_scale or config.type_resting_shift or config.neuron_resting_shift_file:
+        parameters = apply_calibration(parameters, brain, graph, components, config)
     if config.compass_operating_point == "fitted":
         parameters, _ = fitted_compass(parameters, brain, graph, config)
     return parameters
