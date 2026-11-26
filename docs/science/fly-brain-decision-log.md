@@ -600,3 +600,37 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
     config line away.
   - Truncation (128 frames for the connectome, 32 for the GRU) stays until
     `probe-state-memory` has measured a trained brain's state horizon on the new data.
+
+## 2026-11-26: The eye feeds the photoreceptors by retinotopic column
+
+- **Decision:** the model under test (fb-threshold and its arms) uses
+  `receptor_map: "retinotopic"` (`connectome/retinotopy.py`): each photoreceptor takes the
+  medulla column of its strongest partner with `assignedOlHex1/2`, and columns are placed on
+  fly-vision's eye. The old body-ID rank map stays as the named control arm
+  (`…-fb-threshold-rank-map-v1`). Fly-brain audit 4.
+- **Evidence (MaleCNS v1.0):**
+  - Columns: 99% of R1–R6, 99.5% of R8 and 89% of R7 have a partner with a column, mostly
+    L1/L2 (R1–R6, the lamina cartridges), and L3, Mi4, Mi9 and Tm20 (R7/R8). 202
+    photoreceptors have none and get no input.
+  - Hex geometry, from synapses between single-column cell types: the neighbours are
+    (±1, 0), (0, ±1) and (1, 1)/(−1, −1). Weights to those offsets are 22,000–45,000, against
+    about 3,000 to (1, −1).
+  - Orientation: of the 12 lattice symmetries, those whose dorsal-rim columns (R7d/R8d) land
+    within 35° of fly-vision's dorsal-rim ommatidia are kept; the left eye is the right one
+    mirrored. The best outline then gives right = 60° rotation, left = its mirror. The
+    dorsal-rim error is 26° (right) and 24° (left). A 60°-rotated alternative is close
+    (outline error 13.8 against 12.5), and the manifest keeps every candidate's scores.
+  - Neighbourhoods: photoreceptors in neighbouring columns get ommatidia a median 5.0°
+    apart (88% within 8°) with the retinotopic map, and 55.9° (2%) with the rank map.
+  - Drive: the left eye has 1,107 R1–R6, 542 R7 and 624 R8 on 569 of its 863 ommatidia; the
+    right has 2,237, 687 and 698 on 667. Recorded in the map and every training report.
+- **Consequences:**
+  - Port caches built with the rank map no longer match the model under test (their
+    input-map hash differs), so caches must be rebuilt.
+  - About a third of the left eye's ommatidia, and a quarter of the right's, feed nothing,
+    because the reconstruction lacks their columns' photoreceptors. A turning bias is
+    possible; `probe-turn-bias` measures it on a trained run with left-right symmetric
+    stimuli.
+  - The orientation relies on fly-vision's dorsal-rim placement. If it is wrong, front and
+    back may still be off by 60°, and the rank-map arm and the 60° alternative are how to
+    tell.

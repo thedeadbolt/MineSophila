@@ -54,6 +54,10 @@ class ConnectomeModelConfig:
     input_transform: Literal["receptor", "per_eye_mean", "regional_mean", "spatial_coverage"] = (
         "receptor"
     )
+    # How ommatidia reach the photoreceptors (audit 4): "retinotopic" by each photoreceptor's
+    # medulla column (``connectome.retinotopy``); "rank" by eye, receptor class and sorted body
+    # ID, which scrambles the image (kept as the control arm).
+    receptor_map: Literal["rank", "retinotopic"] = "rank"
     regional_azimuth_bins: int = 8
     regional_elevation_bins: int = 4
     readout_normalization: Literal["none", "initial"] = "none"
@@ -122,6 +126,8 @@ class ConnectomeModelConfig:
         object.__setattr__(self, "action_cell_types", tuple(self.action_cell_types))
         if self.action_cell_types and not self.action_components:
             raise ValueError("action_cell_types extend an action head; set action_components too")
+        if self.receptor_map not in {"rank", "retinotopic"}:
+            raise ValueError("receptor_map must be 'rank' or 'retinotopic'")
         object.__setattr__(self, "action_beliefs", tuple(self.action_beliefs))
         if not set(self.action_beliefs) <= {"seen", "memory", "none"}:
             raise ValueError("action_beliefs must name seen, memory or none")

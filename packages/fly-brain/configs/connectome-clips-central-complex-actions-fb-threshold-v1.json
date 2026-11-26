@@ -94,7 +94,8 @@
       "pass_by": 0.15,
       "scan": 0.15,
       "no_honey": 0.2
-    }
+    },
+    "receptor_map": "retinotopic"
   },
   "training": {
     "steps": 400,

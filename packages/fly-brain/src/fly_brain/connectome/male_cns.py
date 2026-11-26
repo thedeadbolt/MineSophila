@@ -85,6 +85,46 @@ class MaleCNSLoader:
         )
         return tuple(sorted(found))
 
+    def photoreceptor_columns(
+        self, photoreceptor_ids: NDArray[np.int64]
+    ) -> dict[int, tuple[float, float]]:
+        """Each photoreceptor's medulla column (audit 4): the ``assignedOlHex1/2`` of its
+        strongest postsynaptic partner that has them, over all synapses (no count floor).
+        Photoreceptors without such a partner are left out."""
+        annotations = feather.read_table(
+            self.root / _FILES["annotations"][0],
+            columns=["bodyId", "assignedOlHex1", "assignedOlHex2"],
+            memory_map=True,
+        )
+        hexed = annotations.filter(pc.is_valid(annotations["assignedOlHex1"]))
+        column = {
+            int(body): (float(a), float(b))
+            for body, a, b in zip(
+                hexed["bodyId"].to_pylist(),
+                hexed["assignedOlHex1"].to_pylist(),
+                hexed["assignedOlHex2"].to_pylist(),
+                strict=True,
+            )
+        }
+        weights = feather.read_table(self.root / _FILES["weights"][0], memory_map=True)
+        edges = weights.filter(
+            pc.is_in(weights["body_pre"], value_set=pa.array(np.asarray(photoreceptor_ids)))
+        )
+        best: dict[int, tuple[int, int]] = {}
+        for pre, post, weight in zip(
+            edges["body_pre"].to_pylist(),
+            edges["body_post"].to_pylist(),
+            edges["weight"].to_pylist(),
+            strict=True,
+        ):
+            if (
+                weight is not None
+                and int(post) in column
+                and weight > best.get(int(pre), (0, 0))[1]
+            ):
+                best[int(pre)] = (int(post), int(weight))
+        return {pre: column[post] for pre, (post, _) in best.items()}
+
     def annotation_cell_types(self) -> list[str]:
         """The cell type of every typed neuron, one entry per neuron."""
         return list(self._types().values())

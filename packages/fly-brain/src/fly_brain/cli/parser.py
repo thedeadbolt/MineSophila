@@ -160,6 +160,17 @@ def build_parser() -> argparse.ArgumentParser:
     store.add_argument("--split", default="test")
     store.add_argument("--rotation-deg", type=float, default=90.0)
     store.add_argument("--report", required=True, type=Path)
+    bias = commands.add_parser(
+        "probe-turn-bias", help="a trained brain's turn for left-right symmetric stimuli"
+    )
+    bias.add_argument("cache", type=Path, help="the run's port-value clip cache")
+    bias.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    bias.add_argument("--connectome-root", required=True, type=Path)
+    bias.add_argument("--run-dir", required=True, type=Path, help="a trained run folder")
+    bias.add_argument("--stimuli", type=int, default=20)
+    bias.add_argument("--frames", type=int, default=32)
+    bias.add_argument("--seed", type=int, default=0)
+    bias.add_argument("--out", required=True, type=Path)
     memory = commands.add_parser(
         "probe-state-memory",
         help="how long a trained brain's state carries history, to choose the truncation length",

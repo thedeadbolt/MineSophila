@@ -51,6 +51,7 @@ from fly_brain.connectome import (
 from fly_brain.connectome.central_complex import (
     GOAL_MEMORY_TYPES,
 )
+from fly_brain.contracts import Eye
 from fly_brain.datasets import (
     CachedClipDataset,
 )
@@ -72,6 +73,7 @@ from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
+from fly_vision.lattice import default_lattice
 
 
 def train_connectome_clips_command(args: argparse.Namespace) -> int:
@@ -394,6 +396,11 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         # Audit 3: what reached the photoreceptors, stated in every report.
         "input_kind": cast(dict[str, Any], manifest["frontend"])["kind"],
         "dataset": dataset.metadata,
+        # Audit 4: how ommatidia reach the photoreceptors, and each eye's drive.
+        "receptor_map": {
+            "method": input_map.method,
+            **{k: v for k, v in input_map.details.items() if k != "candidates"},
+        },
         "connectome": {
             "release_id": graph.release.release_id,
             "graph_sha256": graph.graph_sha256,
@@ -558,6 +565,68 @@ def _trained_run(args: argparse.Namespace) -> _TrainedRun:
         trained,
         dataset,
     )
+
+
+def mirrored_sites() -> NDArray[np.int64]:
+    """For each ommatidium, its mirror image in the other eye: the other eye's ommatidium at
+    (-azimuth, elevation). fly-vision builds the left eye as the right one mirrored."""
+    lattice = default_lattice()
+    mirror = np.zeros(lattice.eye.size, dtype=np.int64)
+    for eye, other in (("L", "R"), ("R", "L")):
+        here, there = np.flatnonzero(lattice.eye == eye), np.flatnonzero(lattice.eye == other)
+        flipped = lattice.direction_deg[here] * np.array([-1.0, 1.0])
+        distance = np.linalg.norm(
+            flipped[:, None, :] - lattice.direction_deg[there][None, :, :], axis=2
+        )
+        mirror[here] = there[np.argmin(distance, axis=1)]
+    return mirror
+
+
+def probe_turn_bias_command(args: argparse.Namespace) -> int:
+    """Audit 4: a trained brain's turn for left-right symmetric stimuli (each left ommatidium
+    sees what its mirror-image right ommatidium sees), where an unbiased brain turns 0. Uneven
+    input to the two eyes (MaleCNS v1.0 has half as many left R1-R6) can bias it."""
+    run = _trained_run(args)
+    head = run.model.action_head
+    if head is None or 2 not in head.columns:
+        raise ValueError("the turn-bias probe needs a run with a turn-rate action column")
+    layout = sensor_layout(args.layout_cache)
+    _, _, _, input_map, _ = build_connectome(layout, args.connectome_root, run.config)
+    mirror = mirrored_sites()
+    rng = np.random.default_rng(args.seed)
+    right = np.asarray([eye == Eye.RIGHT for eye in layout.eyes], dtype=np.bool_)
+    turns: list[float] = []
+    for _ in range(args.stimuli):
+        values = rng.uniform(0.0, 1.0, (layout.site_count, len(layout.channel_names)))
+        values[~right] = values[mirror[~right]]
+        ports = input_map.transform(values.astype(np.float32)[None])[0]
+        width = run.model.brain.input_width - ports.size
+        frame = np.concatenate([ports, np.zeros(width, np.float32)])
+        features = np.tile(frame, (1, args.frames, 1)).astype(np.float32)
+        actions = run.model.predict_actions(
+            run.parameters, features, np.ones((1, args.frames), np.bool_)
+        )
+        turns.append(float(actions[0, -args.frames // 2 :, head.columns.index(2)].mean()))
+    report = {
+        "format": "fly-brain-turn-bias-report-v1",
+        "git_revision": git_revision(),
+        "run_dir": str(args.run_dir),
+        "receptor_map": {
+            "method": input_map.method,
+            **{k: v for k, v in input_map.details.items() if k == "drive"},
+        },
+        "stimuli": args.stimuli,
+        "frames": args.frames,
+        "turn_rate_deg_per_tick": {
+            "mean": float(np.mean(turns)),
+            "std": float(np.std(turns)),
+            "per_stimulus": turns,
+        },
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps({"mean_turn_rate_deg_per_tick": float(np.mean(turns))}))
+    return 0
 
 
 def summarize_seeds_command(args: argparse.Namespace) -> int:

@@ -62,6 +62,7 @@ from fly_brain.connectome.pathways import (
     touch_port_values,
 )
 from fly_brain.connectome.ports import EgocentricProjection, PlasticSynapses
+from fly_brain.connectome.retinotopy import build_retinotopic_input_map
 from fly_brain.connectome.visual import (
     LAMINA_RELAY_TYPES,
     MEDULLA_RELAY_TYPES,
@@ -449,7 +450,17 @@ def build_connectome(
         if name in config.neuron_models
     }
     release_thresholds, spiking_types = _release_settings(config, component_types)
-    input_map = build_receptor_input_map(layout, graph, components["photoreceptors"])
+    photoreceptors = components["photoreceptors"]
+    input_map = (
+        build_retinotopic_input_map(
+            layout,
+            graph,
+            photoreceptors,
+            selector_loader.photoreceptor_columns(np.asarray(photoreceptors.neuron_ids)),
+        )
+        if config.receptor_map == "retinotopic"
+        else build_receptor_input_map(layout, graph, photoreceptors)
+    )
     readout_neuron_ids = np.unique(
         np.concatenate([components[name].neuron_ids for name in config.readout_components])
     )

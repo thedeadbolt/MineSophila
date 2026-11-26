@@ -18,6 +18,7 @@ from fly_brain.cli.connectome_clips import (
     knockout_actions_command,
     list_runs_command,
     probe_state_memory_command,
+    probe_turn_bias_command,
     summarize_seeds_command,
     train_connectome_clips_command,
 )
@@ -72,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
             return trace_clip_command(args)
         if args.command == "trace-live":
             return trace_live_command(args)
+        if args.command == "probe-turn-bias":
+            return probe_turn_bias_command(args)
         if args.command == "summarize-seeds":
             return summarize_seeds_command(args)
         if args.command == "probe-state-memory":

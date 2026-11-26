@@ -1,7 +1,8 @@
 """Explicit mappings between external receptor signals and connectome neurons."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -124,6 +125,10 @@ class ReceptorInputMap:
     source_width: int
     biological_status: BiologicalStatus = BiologicalStatus.APPROXIMATION
     method: str = "eye-receptor-stable-rank-v1"
+    # A retinotopic map leaves ommatidia without a reconstructed column unused (audit 4).
+    unused_sources_allowed: bool = False
+    # Extra manifest entries (the retinotopic alignment and the left/right drive).
+    details: dict[str, Any] = field(default_factory=dict[str, Any])
 
     def __post_init__(self) -> None:
         target_ids = np.asarray(self.target_neuron_ids)
@@ -176,7 +181,10 @@ class ReceptorInputMap:
             or source_site_ids.size * len(self.source_channel_names) != self.source_width
         ):
             raise ValueError("source IDs and channels must describe every source value")
-        if np.unique(assignment_sources).size != self.source_width:
+        if (
+            not self.unused_sources_allowed
+            and np.unique(assignment_sources).size != self.source_width
+        ):
             raise ValueError("every source receptor value must contribute to the map")
         if not np.isfinite(assignment_weights).all() or np.any(assignment_weights <= 0):
             raise ValueError("receptor assignment weights must be finite and positive")
@@ -229,6 +237,7 @@ class ReceptorInputMap:
             "source_width": self.source_width,
             "biological_status": self.biological_status.value,
             "method": self.method,
+            **({"details": self.details} if self.details else {}),
         }
 
 
