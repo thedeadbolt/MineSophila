@@ -6,6 +6,7 @@ import sys
 from fly_brain.cli.actions import train_cnn_gru_actions_command, train_recurrent_actions_command
 from fly_brain.cli.clips import (
     combine_clip_features_command,
+    derive_port_clips_command,
     merge_clip_caches_command,
     prepare_clips_command,
     prepare_connectome_clips_command,
@@ -60,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "derive-port-clips":
+            return derive_port_clips_command(args)
         if args.command == "prepare-label-clips":
             return prepare_label_clips_command(args)
         if args.command == "prepare-receptor-clips":

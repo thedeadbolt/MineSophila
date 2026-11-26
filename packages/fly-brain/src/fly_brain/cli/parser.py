@@ -95,6 +95,21 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     port_clips.add_argument("--prediction-batch-size", type=int, default=64)
     port_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
+    port_clips.add_argument(
+        "--partial", action="store_true", help="accept a stopped run's finished clips"
+    )
+    derive = commands.add_parser(
+        "derive-port-clips",
+        help="compute a receptor config's port-value cache from a raw-receptor cache",
+    )
+    derive.add_argument("receptor_cache", type=Path)
+    derive.add_argument("--out", required=True, type=Path)
+    derive.add_argument("--matrix-cache", required=True, type=Path)
+    derive.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    derive.add_argument("--connectome-root", required=True, type=Path)
+    derive.add_argument("--config", required=True, type=Path)
+    derive.add_argument("--width", type=int, default=2480, help="PANORAMA_310 frame width")
+    derive.add_argument("--height", type=int, default=1280, help="PANORAMA_310 frame height")
     label_clips = commands.add_parser(
         "prepare-label-clips",
         help="cache clip labels and senses only (no video, no eye): compass fits, senses-only",
@@ -119,6 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="also store each panorama downscaled by this factor for the CNN + GRU; 0: none",
     )
     receptor_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
+    receptor_clips.add_argument(
+        "--partial", action="store_true", help="accept a stopped run's finished clips"
+    )
     clip_connectome = commands.add_parser(
         "train-connectome-clips", help="train a connectome on clips with state carried over frames"
     )

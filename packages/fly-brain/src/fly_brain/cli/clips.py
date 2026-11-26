@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from fly_brain.cli.build import build_connectome, load_connectome_config
+from fly_brain.cli.build import build_connectome, load_any_connectome_model, load_connectome_config
 from fly_brain.cli.common import balanced_threshold, file_sha256, git_revision, named_option
 from fly_brain.cli.evaluation import still_targets
 from fly_brain.cli.inputs import (
@@ -26,7 +26,11 @@ from fly_brain.datasets import (
     combine_clip_features,
     convert_honey_factory_clips,
 )
-from fly_brain.datasets.clips import RAW_RECEPTOR_KIND, raw_receptor_features
+from fly_brain.datasets.clips import (
+    RAW_RECEPTOR_KIND,
+    port_values_from_receptors,
+    raw_receptor_features,
+)
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live.dagger import merge_clip_caches
 from fly_brain.models import (
@@ -36,6 +40,10 @@ from fly_brain.models import (
     train_mlp,
 )
 from fly_brain.tasks import evaluate_localization
+from fly_vision.config import FlyVisionConfig
+from fly_vision.eye import FlyEye
+from fly_vision.lattice import default_lattice
+from fly_vision.projection import honey_factory_panorama
 
 
 def prepare_clips_command(args: argparse.Namespace) -> int:
@@ -237,7 +245,7 @@ def probe_clip_features_command(args: argparse.Namespace) -> int:
 
 
 def prepare_port_clips_command(args: argparse.Namespace) -> int:
-    model_config, training_config = load_connectome_config(args.config)
+    model_config = load_any_connectome_model(args.config)
     layout = sensor_layout(args.layout_cache)
     graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
     frontend, frontend_manifest = connectome_frontend(
@@ -245,7 +253,7 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
         args.frontend_checkpoint,
         layout,
         input_map,
-        training_config.batch_size,
+        args.prediction_batch_size,
     )
     print(f"preparing port clips from {args.dataset} -> {args.out}", flush=True)
 
@@ -268,8 +276,43 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
             "frontend": frontend_manifest,
         },
         progress=progress,
+        allow_partial=args.partial,
     )
     print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
+    return 0
+
+
+def derive_port_clips_command(args: argparse.Namespace) -> int:
+    """A port-value cache for a receptor-input connectome config, computed from a raw-receptor
+    cache (``prepare-receptor-clips``) instead of sampling the eye again."""
+    model_config = load_any_connectome_model(args.config)
+    if model_config.input_transform not in {"receptor", "receptor_contrast"}:
+        raise ValueError("derive-port-clips serves receptor and receptor_contrast configs")
+    layout = sensor_layout(args.layout_cache)
+    graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
+    frontend, frontend_manifest = connectome_frontend(model_config, None, layout, input_map, 64)
+    eye = FlyEye(
+        default_lattice(),
+        honey_factory_panorama(args.width, args.height),
+        FlyVisionConfig(),
+        cache_dir=args.matrix_cache,
+    )
+    source = CachedClipDataset.load(args.receptor_cache)
+    ports = port_values_from_receptors(
+        source,
+        frontend,
+        np.asarray(eye.sm.valid, dtype=np.bool_),
+        {
+            "kind": "connectome_port_values",
+            "width": int(input_map.target_neuron_ids.size),
+            "input_map_sha256": input_map_sha256(input_map),
+            "photoreceptor_release": graph.release.release_id,
+            "frontend": frontend_manifest,
+            "receptor_cache": str(args.receptor_cache),
+        },
+    )
+    ports.save(args.out)
+    print(f"wrote {ports.clip_count} clips and {ports.frame_count} frames", flush=True)
     return 0
 
 
@@ -314,6 +357,7 @@ def prepare_receptor_clips_command(args: argparse.Namespace) -> int:
         },
         progress=progress,
         panorama_factor=factor,
+        allow_partial=args.partial,
     )
     print(f"  wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
     return 0

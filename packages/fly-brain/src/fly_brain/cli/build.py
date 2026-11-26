@@ -168,6 +168,14 @@ def clip_clearance_head(
     return ClearanceHead(indexes.astype(np.int32), config.clearance_weight)
 
 
+def load_any_connectome_model(path: Path) -> ConnectomeModelConfig:
+    """The model of a connectome config in either the clip or the stills experiment format."""
+    format_name = json.loads(path.read_text()).get("format")
+    if format_name == "fly-brain-connectome-clip-experiment-v1":
+        return load_connectome_clip_config(path)[0]
+    return load_connectome_config(path)[0]
+
+
 def load_connectome_config(
     path: Path,
 ) -> tuple[ConnectomeModelConfig, ConnectomeTrainingConfig]:

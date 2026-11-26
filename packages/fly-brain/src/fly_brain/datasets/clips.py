@@ -5,7 +5,7 @@ import hashlib
 import itertools
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -1367,6 +1367,36 @@ def raw_receptor_features(batch: SpatialBatch) -> NDArray[np.float32]:
     the input of the receptor GRU control (audit 2)."""
     values = np.where(batch.valid[None, :, None], batch.signals, 0.0)
     return values.reshape(values.shape[0], -1).astype(np.float32)
+
+
+def port_values_from_receptors(
+    dataset: CachedClipDataset,
+    transform: Any,
+    valid: NDArray[np.bool_],
+    manifest: Mapping[str, Any],
+    chunk: int = 4096,
+) -> CachedClipDataset:
+    """A connectome port-value cache computed from a raw-receptor cache, through a fixed
+    (not learned) input transform: the same values ``prepare-port-clips`` would give, without
+    sampling the eye again. ``valid`` names the eye's valid sites."""
+    raw = dataset.metadata.get("sensory_features")
+    if not isinstance(raw, dict) or cast(dict[str, Any], raw).get("kind") != RAW_RECEPTOR_KIND:
+        raise ValueError("port values derive only from a raw receptor cache")
+    sites = int(cast(dict[str, Any], raw)["sites"])
+    features = dataset.sensory_features.reshape(dataset.frame_count, sites, -1)
+    parts: list[NDArray[np.float32]] = []
+    for start in range(0, dataset.frame_count, chunk):
+        signals = np.asarray(features[start : start + chunk], dtype=np.float32)
+        batch = SpatialBatch(
+            signals,
+            valid,
+            np.zeros((signals.shape[0], sites), dtype=np.float32),
+            np.tile(np.array([1.0, 0.0, 0.0], dtype=np.float32), (sites, 1)),
+        )
+        parts.append(np.asarray(transform.transform(batch), dtype=np.float32))
+    metadata = {key: value for key, value in dataset.metadata.items() if key != "panorama"}
+    metadata["sensory_features"] = {**dict(manifest), "derived_from": RAW_RECEPTOR_KIND}
+    return replace(dataset, sensory_features=np.concatenate(parts), metadata=metadata)
 
 
 def downscale_panorama(rgb: NDArray[np.uint8], factor: int) -> NDArray[np.uint8]:

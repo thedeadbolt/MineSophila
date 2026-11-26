@@ -348,3 +348,57 @@ def test_the_contrast_arm_divides_each_eye_and_channel_by_its_mean() -> None:
     assert np.abs(expected[:, 2:4]).max() < 1e-12  # the uniform right eye has no contrast
     with pytest.raises(ValueError, match="eyes"):
         DirectReceptorInputTransform(mapping, contrast=True)
+
+
+def test_port_values_derive_from_a_raw_receptor_cache_without_the_eye() -> None:
+    from dataclasses import replace
+
+    from fly_brain.datasets import CachedClipDataset
+    from fly_brain.datasets.clips import (
+        OBSERVATION_ALIGNMENT,
+        RAW_RECEPTOR_KIND,
+        port_values_from_receptors,
+    )
+
+    mapping = input_map()
+    rng = np.random.default_rng(0)
+    signals = rng.uniform(0.0, 1.0, (5, 4, 3)).astype(np.float32)
+    valid = np.array([True, True, False, True])
+    raw = raw_receptor_features(spatial(signals, valid))
+    cached = CachedClipDataset(
+        sensory_features=raw,
+        motion_context=np.zeros((5, 17), np.float32),
+        presence=np.ones(5, np.float32),
+        direction=np.tile(np.array([1.0, 0.0, 0.0], np.float32), (5, 1)),
+        visible=np.ones(5, bool),
+        teacher_actions=np.zeros((5, 6), np.float32),
+        teacher_action_mask=np.ones(5, bool),
+        offsets=np.array([0, 5]),
+        clip_ids=("a",),
+        scene_ids=("a",),
+        splits=("train",),
+        clip_types=("approach",),
+        metadata={
+            "action_alignment": OBSERVATION_ALIGNMENT,
+            "sensory_features": {"kind": RAW_RECEPTOR_KIND, "sites": 4, "width": 12},
+            "panorama": {"file": "x"},
+        },
+    )
+
+    ports = port_values_from_receptors(
+        cached, DirectReceptorInputTransform(mapping), valid, {"kind": "connectome_port_values"}
+    )
+
+    np.testing.assert_allclose(
+        ports.sensory_features, mapping.transform(signals, valid=valid), rtol=1e-6
+    )
+    assert ports.metadata["sensory_features"]["kind"] == "connectome_port_values"
+    assert ports.metadata["sensory_features"]["derived_from"] == RAW_RECEPTOR_KIND
+    assert "panorama" not in ports.metadata
+    with pytest.raises(ValueError, match="raw receptor"):
+        port_values_from_receptors(
+            replace(cached, metadata={"sensory_features": {"kind": "other"}}),
+            DirectReceptorInputTransform(mapping),
+            valid,
+            {},
+        )
