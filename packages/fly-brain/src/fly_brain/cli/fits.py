@@ -19,6 +19,7 @@ from fly_brain.cli.build import (
     compass_layout,
     connectome_clip_batch,
     egocentric_projection,
+    fitted_compass,
     load_connectome_clip_config,
 )
 from fly_brain.cli.common import file_sha256, git_revision
@@ -77,6 +78,7 @@ from fly_brain.connectome.trace import (
 from fly_brain.datasets import (
     CachedClipDataset,
 )
+from fly_brain.datasets.clips import LABELS_ONLY_KIND
 from fly_brain.experiments import load_checkpoint
 from fly_brain.models import (
     ConnectomeClipModel,
@@ -85,17 +87,35 @@ from fly_brain.models import (
 
 
 def probe_compass_command(args: argparse.Namespace) -> int:
+    """How the compass bump follows the summed yaw on clips. Without ``--checkpoint`` the
+    config's fitted compass is used as it stands (audit 10). On a label-only cache the eyes
+    see nothing: the compass integrates the recorded yaw in darkness."""
     model_config, transitions, _ = load_connectome_clip_config(args.config)
     layout = sensor_layout(args.layout_cache)
-    graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
+    graph, _, components, input_map, compiler = build_connectome(
+        layout, args.connectome_root, model_config
+    )
     model = ConnectomeClipModel(
         compiler.compile(), transitions, readout_signal=model_config.readout_signal
     )
     brain = model.brain
-    values, _ = load_checkpoint(args.checkpoint)
-    parameters = BrainParameters(**cast(Any, values))
+    if args.checkpoint is not None:
+        values, _ = load_checkpoint(args.checkpoint)
+        parameters = BrainParameters(**cast(Any, values))
+    elif model_config.compass_operating_point == "fitted":
+        parameters, _ = fitted_compass(model.initialize(0), brain, graph, model_config)
+    else:
+        raise ValueError("give --checkpoint, or a config with a fitted compass")
     types, angles = compass_layout(brain, graph, args.connectome_root)
     dataset = CachedClipDataset.load(args.cache)
+    darkness = dataset.metadata.get("sensory_features", {}).get("kind") == LABELS_ONLY_KIND
+    if darkness:
+        dataset = replace(
+            dataset,
+            sensory_features=np.zeros(
+                (dataset.frame_count, int(input_map.target_neuron_ids.size)), np.float32
+            ),
+        )
     batch = connectome_clip_batch(dataset, args.split, model_config, graph, components)
     context = dataset.batch(args.split, include_context=True).features
     yaw = context[:, :, context.shape[2] - dataset.motion_context.shape[1] + YAW_CONTEXT_INDEX]
@@ -108,7 +128,15 @@ def probe_compass_command(args: argparse.Namespace) -> int:
     }
     groups = {name: np.flatnonzero(np.isin(types, members)) for name, members in stages.items()}
     watched = np.concatenate(list(groups.values()))
-    activity = model.activity(parameters, batch.features, batch.time_mask, watched)
+    # In chunks of clips: a test split of 400-tick clips does not fit the GPU at once.
+    activity = np.concatenate(
+        [
+            model.activity(
+                parameters, batch.features[i : i + 16], batch.time_mask[i : i + 16], watched
+            )
+            for i in range(0, batch.sequences, 16)
+        ]
+    )
     mask = batch.time_mask
     stage_activity: dict[str, object] = {}
     start = 0
@@ -137,9 +165,10 @@ def probe_compass_command(args: argparse.Namespace) -> int:
     report = {
         "format": "fly-brain-compass-probe-v1",
         "git_revision": git_revision(),
-        "checkpoint": str(args.checkpoint),
-        "checkpoint_sha256": file_sha256(args.checkpoint),
+        "checkpoint": None if args.checkpoint is None else str(args.checkpoint),
+        "checkpoint_sha256": None if args.checkpoint is None else file_sha256(args.checkpoint),
         "config": str(args.config),
+        "vision": "dark (label-only cache)" if darkness else "port values",
         "split": args.split,
         "stage_activity": stage_activity,
         "compass_modes": [asdict(mode) for mode in modes],
@@ -263,8 +292,8 @@ def probe_goal_store_command(args: argparse.Namespace) -> int:
     report = {
         "format": "fly-brain-goal-store-probe-v1",
         "git_revision": git_revision(),
-        "checkpoint": str(args.checkpoint),
-        "checkpoint_sha256": file_sha256(args.checkpoint),
+        "checkpoint": None if args.checkpoint is None else str(args.checkpoint),
+        "checkpoint_sha256": None if args.checkpoint is None else file_sha256(args.checkpoint),
         "config": str(args.config),
         "split": args.split,
         "bump_gain": gain,

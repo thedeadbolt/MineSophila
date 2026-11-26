@@ -161,7 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
     compass_probe.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     compass_probe.add_argument("--connectome-root", required=True, type=Path)
     compass_probe.add_argument("--config", required=True, type=Path)
-    compass_probe.add_argument("--checkpoint", required=True, type=Path)
+    compass_probe.add_argument(
+        "--checkpoint", type=Path, help="a trained run's checkpoint (default: the fitted compass)"
+    )
     compass_probe.add_argument("--split", default="test")
     compass_probe.add_argument("--report", required=True, type=Path)
     store = commands.add_parser(
