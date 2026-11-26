@@ -67,6 +67,22 @@ As implemented, and decided while doing it:
 - **No compass refit is needed.** The compass types are left out of calibration, and at the
   start the new parameters reproduce the old dynamics exactly: log gains at the same
   values, resting potentials 0, time constants 2.
+- **Calibration targets release, not state.** Downstream neurons and the readout receive
+  release. Gated types (PFL3 with a threshold of 0.2, the goal circuit) release almost
+  nothing until the state passes the threshold. On state, PFL3 sat at 0.1 below its threshold.
+  On release (8 smoke clips, 10 passes), the share of silent neurons (mean release < 0.01)
+  falls:
+
+  | Stage | Before | After |
+  |---|---|---|
+  | VPNs | 45% | 3% |
+  | Ring neurons | 93% | 1% |
+  | Goal circuit | 94% | 9% |
+  | Steering outputs | 100% | 0% |
+
+  At most 4% are mostly saturated (steering). The median release per stage is 0.03–0.14,
+  and p10 to p90 spans about 10-fold, so the neurons spread over a working range and do not
+  all sit at one value.
 - The arm `…-fb-threshold-dynamics-v2` has these dynamics. Its `type_input_scale` comes from
   `calibrate-dynamics` on the level-1 port cache. Check B compares it with v2's old dynamics.
 

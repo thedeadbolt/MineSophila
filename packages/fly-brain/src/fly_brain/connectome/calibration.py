@@ -60,3 +60,25 @@ def scale_type_inputs(
         groups = np.unique(brain.edge_group_indexes[(target_types == name) & feedforward])
         gains[groups] *= factor
     return parameters._replace(edge_gain=np.asarray(brain.raw_edge_gain(gains), np.float32))
+
+
+def activity_spread(
+    level: NDArray[np.floating],
+    saturated: NDArray[np.floating],
+    *,
+    silent_below: float = 0.01,
+    saturated_above: float = 0.5,
+) -> dict[str, float]:
+    """How a stage's activity is spread over its neurons, not only its mean. ``level`` is each
+    neuron's mean |activity|; ``saturated`` the fraction of frames it spent near the release
+    bound. A neuron is silent below ``silent_below`` and mostly saturated when more than
+    ``saturated_above`` of its frames were."""
+    values = np.asarray(level, dtype=np.float64)
+    p10, median, p90 = np.percentile(values, [10, 50, 90])
+    return {
+        "p10": float(p10),
+        "median": float(median),
+        "p90": float(p90),
+        "silent_fraction": float(np.mean(values < silent_below)),
+        "mostly_saturated_fraction": float(np.mean(np.asarray(saturated) > saturated_above)),
+    }

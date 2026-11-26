@@ -172,3 +172,18 @@ def test_calibration_can_leave_the_recurrent_edges_within_a_stage_alone() -> Non
     within = np.unique(brain.edge_group_indexes[(target == "output") & (source == "relay")])
     np.testing.assert_allclose(after[into_relay], 2.0 * before[into_relay], rtol=1e-5)
     np.testing.assert_allclose(after[within], before[within], rtol=1e-6)
+
+
+def test_activity_spread_separates_silent_working_and_saturated_neurons() -> None:
+    from fly_brain.connectome.calibration import activity_spread
+
+    # Per-neuron mean |activity| and the fraction of frames each spent saturated.
+    level = np.array([0.0, 0.001, 0.1, 0.12, 0.49])
+    saturated = np.array([0.0, 0.0, 0.0, 0.1, 0.9])
+
+    spread = activity_spread(level, saturated, silent_below=0.01, saturated_above=0.5)
+
+    assert spread["silent_fraction"] == pytest.approx(0.4)
+    assert spread["mostly_saturated_fraction"] == pytest.approx(0.2)
+    assert spread["median"] == pytest.approx(0.1)
+    assert spread["p10"] < spread["median"] < spread["p90"]

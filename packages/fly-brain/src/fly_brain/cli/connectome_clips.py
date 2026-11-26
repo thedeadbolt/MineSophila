@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 from numpy.typing import NDArray
 
@@ -51,7 +52,11 @@ from fly_brain.connectome import (
     ConnectomeGraph,
     NetworkComponent,
 )
-from fly_brain.connectome.calibration import calibration_factors, scale_type_inputs
+from fly_brain.connectome.calibration import (
+    activity_spread,
+    calibration_factors,
+    scale_type_inputs,
+)
 from fly_brain.connectome.central_complex import (
     GOAL_MEMORY_TYPES,
 )
@@ -699,7 +704,7 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
 
 
 def calibrate_dynamics_command(args: argparse.Namespace) -> int:
-    """ADR 0037: per-type input scales that bring each cell type's mean |activity| to a
+    """ADR 0037: per-type input scales that bring each cell type's mean |release| to a
     target on real port values, before training. Types fed only by the clamped photoreceptor
     ports, and types whose inputs the compass fit sets, are left as they are."""
     model_config, transitions, _ = load_connectome_clip_config(args.config)
@@ -727,6 +732,8 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
     history: list[dict[str, Any]] = []
     for step in range(args.passes + 1):
         totals = np.zeros(brain.neuron_ids.size)
+        state_totals = np.zeros(brain.neuron_ids.size)
+        near_bound = np.zeros(brain.neuron_ids.size)
         frames = 0
         for start in range(0, rows.size, 4):
             chosen = rows[start : start + 4]
@@ -734,9 +741,17 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
                 parameters, batch.features[chosen], batch.time_mask[chosen], every
             )
             mask = batch.time_mask[chosen]
-            totals += np.abs(np.asarray(activity, dtype=np.float64)[mask]).sum(axis=0)
+            # Calibrate what other neurons and the readout receive: release, which for gated
+            # types (PFL3, the goal circuit) stays near zero until the state passes a threshold.
+            state = jnp.asarray(activity)  # pyright: ignore[reportUnknownMemberType]
+            released = np.abs(np.asarray(brain.release(state, parameters), dtype=np.float64))[mask]
+            totals += released.sum(axis=0)
+            state_totals += np.abs(np.asarray(activity, dtype=np.float64)[mask]).sum(axis=0)
+            near_bound += (released > 0.4).sum(axis=0)  # release is bounded by 0.5
             frames += int(mask.sum())
         level = totals / max(frames, 1)
+        state_level = state_totals / max(frames, 1)
+        saturation = near_bound / max(frames, 1)
         measured = {name: float(level[index].mean()) for name, index in index_of.items()}
         stages = {
             name: float(level[np.searchsorted(brain.neuron_ids, c.neuron_ids)].mean())
@@ -750,6 +765,17 @@ def calibrate_dynamics_command(args: argparse.Namespace) -> int:
                 "type_mean_abs_median": float(np.median(values)),
                 "types_below_tenth_of_target": int(np.sum(values < 0.1 * target)),
                 "stages": stages,
+                "state_stages": {
+                    name: float(state_level[np.searchsorted(brain.neuron_ids, c.neuron_ids)].mean())
+                    for name, c in components.items()
+                },
+                "spread": {
+                    name: activity_spread(level[index], saturation[index])
+                    for name, index in (
+                        (n, np.searchsorted(brain.neuron_ids, c.neuron_ids))
+                        for n, c in components.items()
+                    )
+                },
             }
         )
         print(json.dumps({"pass": step, "stages": {k: round(v, 4) for k, v in stages.items()}}))
