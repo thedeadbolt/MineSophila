@@ -153,6 +153,18 @@ def build_parser() -> argparse.ArgumentParser:
     store.add_argument("--split", default="test")
     store.add_argument("--rotation-deg", type=float, default=90.0)
     store.add_argument("--report", required=True, type=Path)
+    memory = commands.add_parser(
+        "probe-state-memory",
+        help="how long a trained brain's state carries history, to choose the truncation length",
+    )
+    memory.add_argument("cache", type=Path, help="port-value clip cache")
+    memory.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    memory.add_argument("--connectome-root", required=True, type=Path)
+    memory.add_argument("--run-dir", required=True, type=Path, help="a trained run folder")
+    memory.add_argument("--split", default="test")
+    memory.add_argument("--starts", type=int, nargs="+", default=[32, 64, 128, 256])
+    memory.add_argument("--lags", type=int, default=128)
+    memory.add_argument("--out", required=True, type=Path)
     knockout = commands.add_parser(
         "knockout-actions",
         help="silence chosen cell types in a trained model and score localisation and actions",

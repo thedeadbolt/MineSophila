@@ -71,6 +71,7 @@ class PanoramaActionBatch:
     sequence_mask: NDArray[np.bool_]  # (B, T)
     action_mask: NDArray[np.bool_]  # (B, T)
     actions: NDArray[np.float32]  # (B, T, A)
+    action_weights: NDArray[np.float32] | None = None  # (B, T), audit 8; None: all 1
 
     @classmethod
     def from_sequences(
@@ -230,6 +231,7 @@ def _loss(
     sequence_mask: jax.Array,
     action_mask: jax.Array,
     actions: jax.Array,
+    action_weights: jax.Array,
     *,
     model: CnnGruActionModel,
     truncation_steps: int,
@@ -243,7 +245,7 @@ def _loss(
         parts.append(raw)
         state = jax.tree.map(jax.lax.stop_gradient, state)
     raw = jnp.concatenate(parts, axis=1)
-    return scaled_action_loss(raw, action_mask, actions, model.action_scales)
+    return scaled_action_loss(raw, action_mask, actions, model.action_scales, action_weights)
 
 
 def train_cnn_gru_actions(
@@ -276,6 +278,11 @@ def train_cnn_gru_actions(
             jnp.asarray(batch.sequence_mask[rows]),
             jnp.asarray(batch.action_mask[rows]),
             jnp.asarray(batch.actions[rows]),
+            jnp.asarray(
+                np.ones(batch.action_mask[rows].shape, np.float32)
+                if batch.action_weights is None
+                else batch.action_weights[rows]
+            ),
         )
         first = jax.tree.map(lambda m, g: 0.9 * m + 0.1 * g, first, gradients)
         second = jax.tree.map(lambda m, g: 0.999 * m + 0.001 * jnp.square(g), second, gradients)

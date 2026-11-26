@@ -577,3 +577,26 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - Level 1 is too easy to rank vision models: everything learned scores above 0.98. Harder
     data (level 1b look-alikes, level 2+ distance and clutter) is the next test.
   - Single seed each; the larger eye-check runs were still improving at their last step.
+
+## 2026-11-26: Level-1 imitation: loss shares per clip type, not shorter no-honey clips
+
+- **Decision:** keep the 400-tick no-honey clips (full arena scans, as decided the night
+  before) and give each clip type a set share of the action loss instead:
+  approach 0.5, pass-by 0.15, scan 0.15, no-honey 0.2 (`action_clip_type_shares` in the
+  fb-threshold configs, `clip_type_shares` in the level-1 GRU, senses-only and CNN + GRU
+  configs). A clip type with labelled frames but no share is refused.
+- **Evidence:** the finished level-1 clips (1,188 clips, 297 scenes, 111,735 labelled ticks)
+  divide as no-honey 58.7% (164 clips × 400 ticks), approach 30.1% (633 clips, 53 ticks
+  each), pass-by 7.0%, scan 4.2% (32 ticks each). Audit 8 estimated 60% from the config.
+- **Why these shares:** approach is the skill level 1 tests, so it gets half. Pass-by and scan
+  are the frames where honey is seen while the teacher does not walk straight to it, which
+  is what separates seeing from habit, so each gets three times its natural share. No-honey
+  search keeps a fifth: a student must still do something when nothing is visible, and the
+  search labels depend on the teacher's map (ADR 0035), so they should not dominate.
+- **Consequences:**
+  - Reports give the natural share (`frame_share_by_clip_type`) beside the shares used, and
+    split imitation by clip type, so the weighting cannot hide a clip type's score.
+  - The shares are a judgement, not a fit. An arm with natural shares (empty setting) is one
+    config line away.
+  - Truncation (128 frames for the connectome, 32 for the GRU) stays until
+    `probe-state-memory` has measured a trained brain's state horizon on the new data.

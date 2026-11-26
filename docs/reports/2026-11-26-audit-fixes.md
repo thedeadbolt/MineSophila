@@ -12,3 +12,4 @@ issue file now ends with a **Resolution** section; this report keeps the running
 | 3 | Spatial-coverage cache can train a "receptor" model | fixed: frontend kind and checkpoint checked in training and live; GRU refuses frontend outputs unless a named shortcut arm |
 | 6 | Body senses predict the turn; GRU got the last command | fixed: named context columns (default = connectome senses), copycat arm guard, senses-only baseline in every action report, sign-change turn agreement |
 | 7 | Targets ask for what the fly cannot know | fixed: teacher belief and 2.5° visibility in caches; localisation targets from the belief by default, weight configurable; reports split by belief and clip type; ADR 0035 on search labels |
+| 8 | Level-1 imitation is mostly no-honey frames | fixed: frame shares measured (58.7% no-honey) and reported; per-clip-type loss shares (level-1 decision 0.5/0.15/0.15/0.2); probe-state-memory for the truncation choice |

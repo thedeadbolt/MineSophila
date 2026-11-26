@@ -1,5 +1,6 @@
 """Compact temporal caches derived from Honey Factory clips."""
 
+import functools
 import hashlib
 import itertools
 import json
@@ -433,6 +434,47 @@ class CachedClipDataset:
             result[row, : stop - start] = values[start:stop]
         return result
 
+    def _frame_clip_types(self) -> NDArray[np.str_]:
+        return np.repeat(np.asarray(self.clip_types), np.diff(self.offsets))
+
+    def _split_frames(self, split: str) -> NDArray[np.bool_]:
+        return np.repeat(np.asarray(self.splits) == split, np.diff(self.offsets))
+
+    def clip_type_frame_shares(self, split: str) -> dict[str, float]:
+        """The share of the split's teacher-labelled frames in each clip type (audit 8)."""
+        labelled = self._split_frames(split) & self.teacher_action_mask
+        types = self._frame_clip_types()[labelled]
+        names, counts = np.unique(types, return_counts=True)
+        return {
+            str(n): round(float(c) / max(int(labelled.sum()), 1), 6)
+            for n, c in zip(names, counts, strict=True)
+        }
+
+    def clip_type_weights(
+        self, labelled: NDArray[np.bool_], shares: Mapping[str, float]
+    ) -> NDArray[np.float32]:
+        """Per-frame weights (frames,) giving each clip type ``shares[type]`` (normalised) of
+        the loss over the ``labelled`` frames, with a mean weight of 1 there (audit 8)."""
+        types = self._frame_clip_types()
+        present = set(types[labelled].tolist())
+        missing = sorted(present - set(shares))
+        if missing:
+            raise ValueError(
+                f"clip types {missing} have labelled frames but no share; the measured shares "
+                f"are {self.clip_type_frame_shares('train')}"
+            )
+        if any(value < 0 for value in shares.values()):
+            raise ValueError("clip type shares must not be negative")
+        total = sum(shares[t] for t in present)
+        if total <= 0:
+            raise ValueError("clip type shares must not all be zero")
+        weights = np.zeros(types.size, np.float32)
+        count = int(labelled.sum())
+        for clip_type in present:
+            chosen = labelled & (types == clip_type)
+            weights[chosen] = shares[clip_type] / total * count / int(chosen.sum())
+        return weights
+
     @property
     def has_beliefs(self) -> bool:
         return bool(np.any(self.belief >= 0))
@@ -544,6 +586,7 @@ class CachedClipDataset:
         include_hidden: bool = False,
         pad_to: int = 1,
         beliefs: Sequence[str] = (),
+        clip_type_shares: Mapping[str, float] | None = None,
     ) -> "ClipActionSource":
         """The clips of ``action_batch(split, ...)``, gathered on demand (audit 2): a raw
         receptor cache is too wide to pad every clip at once. ``context_columns`` picks
@@ -556,6 +599,7 @@ class CachedClipDataset:
             include_hidden,
             pad_to,
             tuple(beliefs),
+            dict(clip_type_shares or {}),
         )
 
     def _action_rows(
@@ -624,6 +668,7 @@ class CachedClipDataset:
         mask_final_linger: bool = False,
         mask_linger: bool = True,
         beliefs: Sequence[str] = (),
+        clip_type_shares: Mapping[str, float] | None = None,
     ) -> ActionTargets:
         """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``.
 
@@ -651,9 +696,18 @@ class CachedClipDataset:
             mask[row, :length] = labelled[start:stop]
             if mask_linger:
                 mask[row, :length] &= ~self.linger[start:stop]
-        if still_weight is None and not mask_final_linger:
+        if still_weight is None and not mask_final_linger and not clip_type_shares:
             return ActionTargets(actions, mask)
         weights = np.ones(mask.shape, dtype=np.float32)
+        if clip_type_shares:
+            labelled_frames = np.zeros(self.frame_count, dtype=np.bool_)
+            for row, clip_index in enumerate(selected):
+                start = int(self.offsets[clip_index])
+                labelled_frames[start : start + lengths[row]] = mask[row, : lengths[row]]
+            frame_weights = self.clip_type_weights(labelled_frames, clip_type_shares)
+            for row, clip_index in enumerate(selected):
+                start = int(self.offsets[clip_index])
+                weights[row, : lengths[row]] = frame_weights[start : start + lengths[row]]
         for row, length in enumerate(lengths):
             command = actions[row, :length]
             still = (command[:, 0] < STILL_FORWARD) & (np.abs(command[:, 2]) < STILL_TURN)
@@ -736,6 +790,7 @@ class ClipActionSource:
     include_hidden: bool = False
     pad_to: int = 1
     beliefs: tuple[str, ...] = ()
+    clip_type_shares: dict[str, float] = dataclass_field(default_factory=dict[str, float])
 
     def __post_init__(self) -> None:
         width = self.dataset.motion_context.shape[1]
@@ -824,10 +879,30 @@ class ClipActionSource:
             masks[f"clip_type_{clip_type}"] = (types == clip_type)[:, None] & (layout >= 0)
         return masks
 
+    @functools.cached_property
+    def frame_weights(self) -> NDArray[np.float32] | None:
+        """Per-frame loss weights from ``clip_type_shares`` over this source's clips."""
+        if not self.clip_type_shares:
+            return None
+        labelled = np.zeros(self.dataset.frame_count, dtype=np.bool_)
+        mask = self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
+            self.include_hidden, self.beliefs
+        )
+        for start, stop in self._spans(range(self.sequences)):
+            labelled[start:stop] = mask[start:stop]
+        return self.dataset.clip_type_weights(labelled, self.clip_type_shares)
+
     def gather(self, rows: Sequence[int] | None = None) -> ActionTemporalBatch:
         index = self.frame_rows(rows)
         sequence, action, actions = self.targets(index)
-        return ActionTemporalBatch(self.features(index), sequence, action, actions)
+        weights = self.frame_weights
+        return ActionTemporalBatch(
+            self.features(index),
+            sequence,
+            action,
+            actions,
+            None if weights is None else self._gather(weights, index),
+        )
 
     def feature_statistics(self) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
         """Mean and standard deviation (1 where constant) of the inputs over the clips' frames."""
@@ -1153,6 +1228,17 @@ def convert_honey_factory_clips(
             "frame_selection": frame_selection,
             "linger_labels": True,
             "action_alignment": OBSERVATION_ALIGNMENT,
+            # Audit 8: how the labelled frames divide between clip types.
+            "clip_type_frames": {
+                clip_type: int(
+                    sum(
+                        int(np.count_nonzero(mask))
+                        for mask, other in zip(action_mask_rows, clip_types, strict=True)
+                        if other == clip_type
+                    )
+                )
+                for clip_type in sorted(set(clip_types))
+            },
             "visible_rule": (
                 {"min_visible_pixels": min_pixels, "min_visible_degrees": min_degrees}
                 if min_degrees > 0

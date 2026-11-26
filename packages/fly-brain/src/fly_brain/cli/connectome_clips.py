@@ -5,7 +5,7 @@ import json
 import resource
 import sys
 import time
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 import jax
@@ -41,6 +41,8 @@ from fly_brain.cli.evaluation import (
 from fly_brain.cli.inputs import check_cache_frontend, input_map_sha256, sensor_layout
 from fly_brain.connectome import (
     BrainParameters,
+    ConnectomeGraph,
+    NetworkComponent,
 )
 from fly_brain.connectome.central_complex import (
     GOAL_MEMORY_TYPES,
@@ -65,6 +67,7 @@ from fly_brain.models.connectome_clips import (
 )
 from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
+from fly_brain.tasks.memory import state_memory
 
 
 def train_connectome_clips_command(args: argparse.Namespace) -> int:
@@ -350,6 +353,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             still_weight=model_config.action_still_weight,
             mask_final_linger=model_config.action_mask_final_linger,
             beliefs=model_config.action_beliefs,
+            clip_type_shares=model_config.action_clip_type_shares or None,
         )
     )
     train_clearance = (
@@ -433,6 +437,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             **asdict(training_config),
             "clips": train.sequences,
             "frames": int(np.count_nonzero(train.time_mask)),
+            # Audit 8: the labelled frame share of each clip type, and the loss shares used.
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "action_clip_type_shares": model_config.action_clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
             "loss_curve": [
@@ -513,10 +520,20 @@ def _knockout_groups(values: list[str] | None) -> dict[str, tuple[str, ...]]:
     return groups
 
 
-def knockout_actions_command(args: argparse.Namespace) -> int:
-    """Evaluation-time knockouts: silence cell types in a trained model, score the damage."""
-    config_path = args.run_dir / "config.json"
-    model_config, transitions, _ = load_connectome_clip_config(config_path)
+@dataclass(frozen=True)
+class _TrainedRun:
+    config: ConnectomeModelConfig
+    graph: ConnectomeGraph
+    components: dict[str, NetworkComponent]
+    model: ConnectomeClipModel
+    parameters: BrainParameters
+    report: dict[str, Any]
+    dataset: CachedClipDataset
+
+
+def _trained_run(args: argparse.Namespace) -> _TrainedRun:
+    """A trained run folder's model and parameters, with its port cache checked against it."""
+    model_config, transitions, _ = load_connectome_clip_config(args.run_dir / "config.json")
     layout = sensor_layout(args.layout_cache)
     graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
@@ -524,15 +541,62 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
     if model_config.action_components:
         model = replace(model, action_head=clip_action_head(brain, components, model_config, graph))
     model = replace(model, clearance_head=clip_clearance_head(brain, components, model_config))
-    checkpoint = args.run_dir / "checkpoint.npz"
-    values, _ = load_checkpoint(checkpoint)
-    parameters = BrainParameters(**cast(Any, values))
+    values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
     trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
-    threshold = float(trained["training"]["selected_presence_threshold"])
     dataset = CachedClipDataset.load(args.cache)
     if model_config.action_components:
         dataset.require_observation_alignment()
     check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
+    return _TrainedRun(
+        model_config,
+        graph,
+        components,
+        model,
+        BrainParameters(**cast(Any, values)),
+        trained,
+        dataset,
+    )
+
+
+def probe_state_memory_command(args: argparse.Namespace) -> int:
+    """Audit 8: how long a trained brain's state carries history (``tasks.memory``), to choose
+    the truncation length. Gradient-free: each clip is run whole and from each start at rest."""
+    run = _trained_run(args)
+    batch = connectome_clip_batch(run.dataset, args.split, run.config, run.graph, run.components)
+
+    def outputs(features: NDArray[np.float32], mask: NDArray[np.bool_]) -> NDArray[np.float32]:
+        prediction = run.model.run(run.parameters, features, mask)
+        parts = [prediction.presence_probability[..., None], prediction.direction]
+        if run.model.action_head is not None:
+            parts.append(run.model.predict_actions(run.parameters, features, mask))
+        return np.concatenate(parts, axis=2)
+
+    report = {
+        "format": "fly-brain-state-memory-report-v1",
+        "git_revision": git_revision(),
+        "run_dir": str(args.run_dir),
+        "cache": str(args.cache),
+        "split": args.split,
+        "outputs": "presence, direction (3), actions in teacher units",
+        "training_truncation_steps": run.report["training"].get("truncation_steps"),
+        **state_memory(
+            outputs, batch.features, batch.time_mask, starts=tuple(args.starts), lags=args.lags
+        ),
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    starts = cast(dict[str, dict[str, Any]], report["starts"])
+    print(json.dumps({start: value["horizon"] for start, value in starts.items()}))
+    return 0
+
+
+def knockout_actions_command(args: argparse.Namespace) -> int:
+    """Evaluation-time knockouts: silence cell types in a trained model, score the damage."""
+    run = _trained_run(args)
+    model_config, graph, components = run.config, run.graph, run.components
+    model, parameters, trained, dataset = run.model, run.parameters, run.report, run.dataset
+    brain = model.brain
+    threshold = float(trained["training"]["selected_presence_threshold"])
     test = connectome_clip_batch(dataset, "test", model_config, graph, components)
     visible = dataset.interval_mask("test", "visible") & test.time_mask
     occluded = dataset.interval_mask("test", "occluded") & test.time_mask & (test.presence > 0.5)
@@ -565,7 +629,7 @@ def knockout_actions_command(args: argparse.Namespace) -> int:
         "format": "fly-brain-knockout-report-v1",
         "git_revision": git_revision(),
         "run_dir": str(args.run_dir),
-        "checkpoint_sha256": file_sha256(checkpoint),
+        "checkpoint_sha256": file_sha256(args.run_dir / "checkpoint.npz"),
         "presence_threshold": threshold,
         "knockouts": silenced,
         "results": results,

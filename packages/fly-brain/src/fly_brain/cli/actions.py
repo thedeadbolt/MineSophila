@@ -65,6 +65,8 @@ class ActionConfig:
     copycat_arm: bool = False
     # ADR 0035 arm: train only on frames chosen with these teacher beliefs (empty: all).
     action_beliefs: tuple[str, ...] = ()
+    # Audit 8: the action loss share of each clip type; empty: frames count equally.
+    clip_type_shares: dict[str, float] = field(default_factory=dict[str, float])
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
     @property
@@ -101,6 +103,9 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             shortcut_arm=bool(model.pop("shortcut_arm", False)),
             copycat_arm=bool(model.pop("copycat_arm", False)),
             action_beliefs=tuple(str(b) for b in model.pop("action_beliefs", ())),
+            clip_type_shares={
+                str(k): float(v) for k, v in dict(model.pop("clip_type_shares", {})).items()
+            },
             extra=model,
         )
     except (KeyError, TypeError, ValueError) as error:
@@ -216,6 +221,7 @@ def _gru(
             include_hidden=config.include_hidden,
             pad_to=config.training.truncation_steps,
             beliefs=config.action_beliefs if split == "train" else (),
+            clip_type_shares=config.clip_type_shares if split == "train" else None,
         )
         for split in ("train", "validation", "test")
     )
@@ -240,6 +246,8 @@ def _gru(
         "training": {
             **asdict(config.training),
             "clips": train.sequences,
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
         },
@@ -357,11 +365,21 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
             include_sensory=False,
             include_hidden=config.include_hidden,
             pad_to=training.truncation_steps,
+            clip_type_shares=config.clip_type_shares if split == "train" else None,
         )
         index = source.frame_rows()
         sequence, action, actions = source.targets(index)
         context = source.features(index) if columns else np.zeros((*index.shape, 0), np.float32)
-        return PanoramaActionBatch(frames, index, context, sequence, action, actions)
+        weights = source.frame_weights
+        return PanoramaActionBatch(
+            frames,
+            index,
+            context,
+            sequence,
+            action,
+            actions,
+            None if weights is None else source.frame_values(weights, index),
+        )
 
     train, validation, test = batch("train"), batch("validation"), batch("test")
     model = CnnGruActionModel(train.image_shape, len(columns), config.action_scales, cnn_config)
@@ -404,6 +422,8 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
         "training": {
             **asdict(training),
             "clips": train.sequences,
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
         },

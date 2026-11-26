@@ -66,8 +66,15 @@ class ActionTemporalBatch:
     sequence_mask: NDArray[np.bool_]  # (B, T), true for real frames
     action_mask: NDArray[np.bool_]  # (B, T), true only for supervised actions
     actions: NDArray[np.float32]  # (B, T, A)
+    # (B, T) per-frame loss weights (for example clip-type shares, audit 8); None: all 1.
+    action_weights: NDArray[np.float32] | None = None
 
     def __post_init__(self) -> None:
+        if self.action_weights is not None:
+            weights = np.asarray(self.action_weights, dtype=np.float32)
+            if weights.shape != np.shape(self.sequence_mask) or np.any(weights < 0):
+                raise ValueError("action weights must be non-negative and match (B, T)")
+            object.__setattr__(self, "action_weights", readonly(weights))
         features = np.asarray(self.features, dtype=np.float32)
         sequence_mask = np.asarray(self.sequence_mask, dtype=np.bool_)
         action_mask = np.asarray(self.action_mask, dtype=np.bool_)
@@ -110,6 +117,7 @@ class ActionTemporalBatch:
             self.sequence_mask[chosen],
             self.action_mask[chosen],
             self.actions[chosen],
+            None if self.action_weights is None else self.action_weights[chosen],
         )
 
     def feature_statistics(self) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
@@ -439,12 +447,18 @@ def train_recurrent_actions(
     for step in range(1, config.steps + 1):
         rows = rng.integers(0, batch.sequences, size=config.batch_size)
         chosen = batch.gather(rows.tolist())
+        weights = (
+            np.ones(chosen.action_mask.shape, np.float32)
+            if chosen.action_weights is None
+            else chosen.action_weights
+        )
         loss, gradients = loss_and_grad(
             parameters,
             jnp.asarray(chosen.features),
             jnp.asarray(chosen.sequence_mask),
             jnp.asarray(chosen.action_mask),
             jnp.asarray(chosen.actions),
+            jnp.asarray(weights),
         )
         first_moment = jax.tree.map(
             lambda moment, gradient: 0.9 * moment + 0.1 * gradient,
@@ -599,6 +613,7 @@ def _action_loss(
     sequence_mask: jax.Array,
     action_mask: jax.Array,
     target_actions: jax.Array,
+    action_weights: jax.Array,
     *,
     model: RecurrentActionModel,
     truncation_steps: int,
@@ -610,7 +625,7 @@ def _action_loss(
         model=model,
         truncation_steps=truncation_steps,
     )
-    return scaled_action_loss(raw, action_mask, target_actions, model.action_scales)
+    return scaled_action_loss(raw, action_mask, target_actions, model.action_scales, action_weights)
 
 
 def scaled_action_loss(
@@ -618,15 +633,19 @@ def scaled_action_loss(
     action_mask: jax.Array,
     target_actions: jax.Array,
     action_scales: tuple[float, ...],
+    action_weights: jax.Array | None = None,
 ) -> jax.Array:
-    """Huber loss of raw outputs against teacher commands divided by their scales, averaged
-    over labelled frames and action columns."""
+    """Huber loss of raw outputs against teacher commands divided by their scales, a weighted
+    mean over labelled frames (``action_weights``, default 1) and action columns."""
     scales = jnp.asarray(action_scales)
     error = raw - target_actions / scales
     absolute = jnp.abs(error)
     huber = jnp.where(absolute <= 1.0, 0.5 * jnp.square(error), absolute - 0.5)
-    valid = action_mask[:, :, None].astype(jnp.float32)
-    return jnp.sum(huber * valid) / jnp.maximum(jnp.sum(valid) * len(action_scales), 1.0)
+    valid = action_mask.astype(jnp.float32)
+    if action_weights is not None:
+        valid = valid * action_weights
+    valid = valid[:, :, None]
+    return jnp.sum(huber * valid) / jnp.maximum(jnp.sum(valid) * len(action_scales), 1e-6)
 
 
 def _adam_update(

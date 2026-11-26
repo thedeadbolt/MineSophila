@@ -101,6 +101,9 @@ class ConnectomeModelConfig:
     # ADR 0035 arm: only frames whose command the teacher chose with these beliefs ("seen",
     # "memory", "none") train the action head. Empty: every belief.
     action_beliefs: tuple[str, ...] = ()
+    # Audit 8: the share of the action loss each clip type gets (normalised over the types
+    # present). Empty: frames count equally, so long no-honey clips dominate.
+    action_clip_type_shares: dict[str, float] = field(default_factory=dict[str, float])
     # Clearance readout (ADR 0034): ray nearness read from these components' release, as an
     # auxiliary target weighted by clearance_weight. Empty: no clearance readout.
     clearance_components: tuple[str, ...] = ()

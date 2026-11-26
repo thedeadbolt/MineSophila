@@ -3,8 +3,26 @@
   "model": {
     "hidden_width": 64,
     "include_sensory": false,
-    "context_columns": ["yaw_rate", "touch_left", "touch_front", "touch_right"],
-    "action_scales": [1.0, 1.0, 9.0, 6.0, 1.0, 1.0]
+    "context_columns": [
+      "yaw_rate",
+      "touch_left",
+      "touch_front",
+      "touch_right"
+    ],
+    "action_scales": [
+      1.0,
+      1.0,
+      9.0,
+      6.0,
+      1.0,
+      1.0
+    ],
+    "clip_type_shares": {
+      "approach": 0.5,
+      "pass_by": 0.15,
+      "scan": 0.15,
+      "no_honey": 0.2
+    }
   },
   "training": {
     "steps": 2000,

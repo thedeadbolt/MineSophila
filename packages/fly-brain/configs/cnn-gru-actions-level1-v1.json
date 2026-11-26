@@ -16,7 +16,13 @@
       6.0,
       1.0,
       1.0
-    ]
+    ],
+    "clip_type_shares": {
+      "approach": 0.5,
+      "pass_by": 0.15,
+      "scan": 0.15,
+      "no_honey": 0.2
+    }
   },
   "training": {
     "steps": 2000,
