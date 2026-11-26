@@ -39,7 +39,8 @@ def test_metrics_are_broken_down_by_distance_band() -> None:
 
     assert [label for label, _ in DISTANCE_BANDS] == ["0-6", "6-10", "10-16", "16+"]
     near, far = result["0-6"], result["10-16"]
-    assert near is not None and far is not None
+    assert near is not None
+    assert far is not None
     assert near["all"]["mean_bearing_error_deg"] == pytest.approx(0.0, abs=1e-4)
     assert far["visible"]["mean_bearing_error_deg"] == pytest.approx(90.0, abs=1e-3)
     assert result["6-10"] is None
