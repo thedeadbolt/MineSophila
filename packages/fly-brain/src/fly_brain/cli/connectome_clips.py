@@ -13,7 +13,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import TOUCH_CONTEXT_NAMES
-from fly_brain.cli.actions import ActionConfig, gain_over, senses_only_baseline
+from fly_brain.cli.actions import ActionConfig, gain_over, scored, senses_only_baseline
 from fly_brain.cli.build import (
     PEN_TYPES,
     SELF_MOTION_PORT,
@@ -31,7 +31,11 @@ from fly_brain.cli.build import (
     touch_neurons,
     transfer_checkpoint,
 )
-from fly_brain.cli.common import ACTION_NAMES, file_sha256, git_revision
+from fly_brain.cli.common import (
+    COMPARED_ACTION_COLUMNS,
+    file_sha256,
+    git_revision,
+)
 from fly_brain.cli.evaluation import (
     evaluate_temporal,
     select_temporal_threshold,
@@ -62,10 +66,10 @@ from fly_brain.models.connectome_clips import (
     ClearanceTargets,
     ConnectomeClipTrainingConfig,
     LocalisationTargets,
-    action_metrics,
     clearance_metrics,
 )
 from fly_brain.models.temporal import RecurrentTrainingConfig
+from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
 
@@ -142,30 +146,25 @@ def _clip_action_report(
     dataset: CachedClipDataset,
     test: TemporalBatch,
     config: ConnectomeModelConfig,
+    split: str = "test",
+    bootstrap: int = 1000,
 ) -> dict[str, object] | None:
-    """Teacher-imitation scores on test: every labelled frame, visible and hidden ones."""
+    """Teacher-imitation scores from the shared evaluator (audit 9), on the same frames as
+    every other model."""
     head = model.action_head
     if head is None:
         return None
+    if not set(COMPARED_ACTION_COLUMNS) <= set(head.columns):
+        raise ValueError("the shared evaluator scores forward, turn rate and pitch rate")
     predicted = model.predict_actions(parameters, test.features, test.time_mask)
-    targets = dataset.action_targets("test", include_hidden=True)
-    visible = dataset.interval_mask("test", "visible")
-    names = tuple(ACTION_NAMES[column] for column in head.columns)
-    labelled = targets.mask & test.time_mask
-
-    def score(mask: NDArray[np.bool_]) -> dict[str, object]:
-        return action_metrics(predicted, targets.actions, mask, columns=head.columns, names=names)
-
+    full = np.zeros((*predicted.shape[:2], 6), np.float32)
+    full[..., list(head.columns)] = predicted
     return {
         "components": list(config.action_components),
         "neurons": int(np.asarray(head.indexes).size),
-        "columns": list(names),
         "scales": list(head.scales),
         "trained_on_hidden_frames": config.action_include_hidden,
-        "all": score(labelled),
-        "visible": score(labelled & visible),
-        "hidden": score(labelled & ~visible),
-        **{name: score(labelled & mask) for name, mask in dataset.knowledge_masks("test").items()},
+        **scored(dataset, split, full, bootstrap=bootstrap),
     }
 
 
@@ -221,6 +220,8 @@ def _senses_only(
 def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model_config, transitions, training_config = load_connectome_clip_config(args.config)
+    if args.seed is not None:  # audit 9: several seeds per arm
+        training_config = replace(training_config, seed=args.seed)
     layout = sensor_layout(args.layout_cache)
     graph, network, components, input_map, compiler = build_connectome(
         layout, args.connectome_root, model_config
@@ -437,6 +438,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             **asdict(training_config),
             "clips": train.sequences,
             "frames": int(np.count_nonzero(train.time_mask)),
+            "clip_draws": training_config.steps * training_config.batch_size,
             # Audit 8: the labelled frame share of each clip type, and the loss shares used.
             "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
             "action_clip_type_shares": model_config.action_clip_type_shares or None,
@@ -556,6 +558,26 @@ def _trained_run(args: argparse.Namespace) -> _TrainedRun:
         trained,
         dataset,
     )
+
+
+def summarize_seeds_command(args: argparse.Namespace) -> int:
+    """Audit 9: an arm's test imitation scores over its seeds (at least three), with spread."""
+    reports = [
+        cast(dict[str, Any], json.loads((run / "report.json").read_text())) for run in args.runs
+    ]
+    summary = {
+        "format": "fly-brain-seed-summary-v1",
+        "runs": [str(run) for run in args.runs],
+        "seeds": [report.get("training", {}).get("seed") for report in reports],
+        "metrics": summarize_seeds(reports),
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(summary, indent=2) + "\n")
+    metrics = cast(dict[str, dict[str, float]], summary["metrics"])
+    for key in ("all.mean_absolute_error.turn_rate", "all.turn_direction_agreement"):
+        if key in metrics:
+            print(f"{key}: {metrics[key]['mean']:.4f} ± {metrics[key]['std']:.4f}")
+    return 0
 
 
 def probe_state_memory_command(args: argparse.Namespace) -> int:

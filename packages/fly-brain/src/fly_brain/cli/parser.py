@@ -7,6 +7,7 @@ from fly_brain.connectome.visual import (
     VISUAL_KENYON_COMPONENT,
 )
 
+SEED_HELP = "override the config's training seed (run each arm with at least three)"
 FRONTEND_HELP = "only for configs whose input_transform is a learned frontend (spatial_coverage)"
 LAYOUT_CACHE_HELP = (
     "optional: a stills cache whose eye layout must match fly-vision's default layout, which "
@@ -128,6 +129,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="save state: write config copy, manifest, report and checkpoint into this folder",
     )
+    clip_connectome.add_argument("--seed", type=int, help=SEED_HELP)
+    seeds = commands.add_parser(
+        "summarize-seeds", help="an arm's test imitation scores over three or more seeds"
+    )
+    seeds.add_argument("runs", type=Path, nargs="+", help="run folders of one arm, one per seed")
+    seeds.add_argument("--out", required=True, type=Path)
     runs = commands.add_parser("list-runs", help="compare the run folders under a directory")
     runs.add_argument("root", type=Path)
     compass_probe = commands.add_parser(
@@ -358,6 +365,7 @@ def build_parser() -> argparse.ArgumentParser:
         actions.add_argument(
             "--run-dir", type=Path, help="write config, manifest, report and checkpoint here"
         )
+        actions.add_argument("--seed", type=int, help=SEED_HELP)
     audit = commands.add_parser("audit-stills")
     audit.add_argument("dataset", type=Path)
     audit.add_argument("cache", type=Path)

@@ -13,7 +13,7 @@ import resource
 import sys
 import time
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -22,15 +22,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.adapters.honey_factory import CONTEXT_NAMES
-from fly_brain.cli.common import ACTION_NAMES, COMPARED_ACTION_COLUMNS, git_revision
-from fly_brain.cli.evaluation import evaluate_actions
+from fly_brain.cli.common import COMPARED_ACTION_COLUMNS, git_revision
 from fly_brain.datasets import CachedClipDataset
-from fly_brain.datasets.clips import ClipActionSource, load_panorama
+from fly_brain.datasets.clips import load_panorama
 from fly_brain.experiments import save_checkpoint
 from fly_brain.experiments.runs import finish_run, start_run
 from fly_brain.models import (
-    ActionPrediction,
-    ActionTemporalBatch,
     RecurrentActionModel,
     RecurrentTrainingConfig,
     train_recurrent_actions,
@@ -42,8 +39,8 @@ from fly_brain.models.cnn_gru import (
     cnn_gru_parameters_to_numpy,
     train_cnn_gru_actions,
 )
-from fly_brain.models.connectome_clips import action_metrics
 from fly_brain.models.temporal import predict_actions
+from fly_brain.tasks.action_eval import evaluate_clip_actions
 
 GRU_FORMAT = "fly-brain-recurrent-action-experiment-v1"
 CNN_GRU_FORMAT = "fly-brain-cnn-gru-action-experiment-v1"
@@ -58,7 +55,8 @@ class ActionConfig:
     training: RecurrentTrainingConfig
     context_columns: tuple[str, ...] = DEFAULT_CONTEXT_COLUMNS
     include_sensory: bool = True  # false: the senses-only control
-    include_hidden: bool = False
+    # Train on frames where the honey is hidden too, as the connectome does (audit 9).
+    include_hidden: bool = True
     # Audit 3: frontend outputs hand a model the answer; they train only as a named arm.
     shortcut_arm: bool = False
     # Audit 6: the previous command lets a model copy the teacher; only as a named arm.
@@ -72,6 +70,13 @@ class ActionConfig:
     @property
     def column_indexes(self) -> tuple[int, ...]:
         return tuple(CONTEXT_NAMES.index(name) for name in self.context_columns)
+
+
+def _with_seed(config: ActionConfig, seed: int | None) -> ActionConfig:
+    """``--seed`` overrides the config's training seed (audit 9: several seeds per arm)."""
+    if seed is None:
+        return config
+    return replace(config, training=replace(config.training, seed=seed))
 
 
 def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionConfig:
@@ -99,7 +104,7 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             training=RecurrentTrainingConfig(**cast(dict[str, Any], training_values)),
             context_columns=columns,
             include_sensory=bool(model.pop("include_sensory", True)),
-            include_hidden=bool(model.pop("include_hidden", False)),
+            include_hidden=bool(model.pop("include_hidden", True)),
             shortcut_arm=bool(model.pop("shortcut_arm", False)),
             copycat_arm=bool(model.pop("copycat_arm", False)),
             action_beliefs=tuple(str(b) for b in model.pop("action_beliefs", ())),
@@ -178,33 +183,23 @@ def _finish(
     return 0
 
 
-def action_report(
-    source: ClipActionSource,
-    test: ActionTemporalBatch,
-    prediction: ActionPrediction,
-    include_hidden: bool,
-) -> dict[str, object]:
-    """The same imitation scores as the connectome action head, for comparison, also split by
-    the teacher's belief and by clip type (audit 7)."""
-    index = source.frame_rows()
-    steps = test.sequence_mask.shape[1]
-    index = np.pad(index, [(0, 0), (0, steps - index.shape[1])], constant_values=-1)
-    visible = source.frame_values(source.dataset.visible, index) & (index >= 0)
-    predicted = prediction.values[..., list(COMPARED_ACTION_COLUMNS)]
-    names = tuple(ACTION_NAMES[column] for column in COMPARED_ACTION_COLUMNS)
-    labelled = test.action_mask & test.sequence_mask
+def scored(
+    dataset: CachedClipDataset, split: str, predicted: NDArray[np.floating], *, bootstrap: int
+) -> dict[str, Any]:
+    """The shared evaluator (audit 9) on predictions (B, T, 6) laid out like ``batch(split)``."""
+    return evaluate_clip_actions(
+        np.asarray(predicted)[..., list(COMPARED_ACTION_COLUMNS)],
+        dataset.action_evaluation(split),
+        bootstrap=bootstrap,
+    )
 
-    def score(mask: NDArray[np.bool_]) -> dict[str, object]:
-        return action_metrics(
-            predicted, test.actions, mask, columns=COMPARED_ACTION_COLUMNS, names=names
-        )
 
+def _budget(config: RecurrentTrainingConfig, clips: int) -> dict[str, object]:
+    """Training budget in clip draws (audit 9: models are compared at matched budgets)."""
     return {
-        "trained_on_hidden_frames": include_hidden,
-        "all": score(labelled),
-        "visible": score(labelled & visible),
-        "hidden": score(labelled & ~visible),
-        **{name: score(labelled & mask) for name, mask in source.knowledge_masks(index).items()},
+        **asdict(config),
+        "clips": clips,
+        "clip_draws": config.steps * config.batch_size,
     }
 
 
@@ -213,24 +208,24 @@ def _gru(
 ) -> tuple[dict[str, object], Any, RecurrentActionModel]:
     """Train a GRU on the config's inputs; its model block, test scores and parameters."""
     columns = config.column_indexes
-    train, validation, test = (
-        dataset.action_source(
-            split,
-            context_columns=columns,
-            include_sensory=include_sensory,
-            include_hidden=config.include_hidden,
-            pad_to=config.training.truncation_steps,
-            beliefs=config.action_beliefs if split == "train" else (),
-            clip_type_shares=config.clip_type_shares if split == "train" else None,
-        )
-        for split in ("train", "validation", "test")
+    train = dataset.action_source(
+        "train",
+        context_columns=columns,
+        include_sensory=include_sensory,
+        include_hidden=config.include_hidden,
+        pad_to=config.training.truncation_steps,
+        beliefs=config.action_beliefs,
+        clip_type_shares=config.clip_type_shares,
     )
     model = RecurrentActionModel(train.input_width, config.action_scales, config.hidden_width)
     result = train_recurrent_actions(model, train, config.training)
-    validation_prediction, validation_targets = predict_actions(
-        model, result.parameters, validation
-    )
-    test_prediction, test_targets = predict_actions(model, result.parameters, test)
+
+    def predicted(split: str) -> NDArray[np.float32]:
+        every = dataset.action_source(
+            split, context_columns=columns, include_sensory=include_sensory, every_clip=True
+        )
+        return predict_actions(model, result.parameters, every)[0].values
+
     block: dict[str, object] = {
         "model": {
             "kind": "gru_teacher_action_imitation",
@@ -244,16 +239,15 @@ def _gru(
             "parameter_count": sum(int(value.size) for value in result.parameters),
         },
         "training": {
-            **asdict(config.training),
-            "clips": train.sequences,
+            **_budget(config.training, train.sequences),
+            "include_hidden": config.include_hidden,
             "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
         },
-        "validation": evaluate_actions(validation_prediction, validation_targets),
-        "test": evaluate_actions(test_prediction, test_targets),
-        "test_actions": action_report(test, test_targets, test_prediction, config.include_hidden),
+        "validation_actions": scored(dataset, "validation", predicted("validation"), bootstrap=0),
+        "test_actions": scored(dataset, "test", predicted("test"), bootstrap=1000),
     }
     return block, result.parameters, model
 
@@ -320,7 +314,7 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
     control (audit 2); with ``include_sensory: false``, the senses-only control. Clips are
     gathered a few at a time, so wide caches fit in memory."""
     started = time.perf_counter()
-    config = load_action_config(args.config)
+    config = _with_seed(load_action_config(args.config), args.seed)
     dataset = _dataset(args, config)
     manifest = _run_paths(args, {"cache": args.cache})
     block, parameters, _ = _gru(dataset, config, include_sensory=config.include_sensory)
@@ -341,7 +335,7 @@ def train_recurrent_actions_command(args: argparse.Namespace) -> int:
 def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
     """The CNN + GRU ceiling (audit 2) on a clip cache built with ``--panorama-factor``."""
     started = time.perf_counter()
-    config = load_action_config(args.config, CNN_GRU_FORMAT)
+    config = _with_seed(load_action_config(args.config, CNN_GRU_FORMAT), args.seed)
     try:
         cnn_config = CnnGruConfig(
             tuple(int(w) for w in config.extra.get("widths", (16, 32, 64, 64))),
@@ -356,16 +350,16 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
     columns = config.column_indexes
     training = config.training
 
-    sources: dict[str, ClipActionSource] = {}
-
-    def batch(split: str) -> PanoramaActionBatch:
-        source = sources[split] = dataset.action_source(
+    def batch(split: str, *, train: bool) -> PanoramaActionBatch:
+        source = dataset.action_source(
             split,
             context_columns=columns or (0,),
             include_sensory=False,
             include_hidden=config.include_hidden,
             pad_to=training.truncation_steps,
-            clip_type_shares=config.clip_type_shares if split == "train" else None,
+            beliefs=config.action_beliefs if train else (),
+            clip_type_shares=config.clip_type_shares if train else None,
+            every_clip=not train,
         )
         index = source.frame_rows()
         sequence, action, actions = source.targets(index)
@@ -381,30 +375,24 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
             None if weights is None else source.frame_values(weights, index),
         )
 
-    train, validation, test = batch("train"), batch("validation"), batch("test")
+    train = batch("train", train=True)
     model = CnnGruActionModel(train.image_shape, len(columns), config.action_scales, cnn_config)
     result = train_cnn_gru_actions(model, train, training)
 
-    def predict(data: PanoramaActionBatch) -> tuple[ActionPrediction, ActionTemporalBatch]:
-        parts = [
-            model.run(
-                result.parameters,
-                data.images(np.arange(i, min(i + 16, data.sequences))),
-                data.context[i : i + 16],
-                data.sequence_mask[i : i + 16],
-            ).values
-            for i in range(0, data.sequences, 16)
-        ]
-        targets = ActionTemporalBatch(
-            np.zeros((data.sequences, data.sequence_mask.shape[1], 1), np.float32),
-            data.sequence_mask,
-            data.action_mask,
-            data.actions,
+    def predicted(split: str) -> NDArray[np.float32]:
+        data = batch(split, train=False)
+        return np.concatenate(
+            [
+                model.run(
+                    result.parameters,
+                    data.images(np.arange(i, min(i + 16, data.sequences))),
+                    data.context[i : i + 16],
+                    data.sequence_mask[i : i + 16],
+                ).values
+                for i in range(0, data.sequences, 16)
+            ]
         )
-        return ActionPrediction(np.concatenate(parts), data.sequence_mask), targets
 
-    validation_prediction, validation_targets = predict(validation)
-    test_prediction, test_targets = predict(test)
     report: dict[str, Any] = {
         "format": "fly-brain-cnn-gru-action-report-v1",
         "git_revision": git_revision(),
@@ -420,18 +408,15 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
             "parameter_count": int(sum(np.size(v) for v in jax.tree.leaves(result.parameters))),
         },
         "training": {
-            **asdict(training),
-            "clips": train.sequences,
+            **_budget(training, train.sequences),
+            "include_hidden": config.include_hidden,
             "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
         },
-        "validation": evaluate_actions(validation_prediction, validation_targets),
-        "test": evaluate_actions(test_prediction, test_targets),
-        "test_actions": action_report(
-            sources["test"], test_targets, test_prediction, config.include_hidden
-        ),
+        "validation_actions": scored(dataset, "validation", predicted("validation"), bootstrap=0),
+        "test_actions": scored(dataset, "test", predicted("test"), bootstrap=1000),
     }
     report = _with_baseline(dataset, config, report)
     report["runtime"] = _runtime(started)

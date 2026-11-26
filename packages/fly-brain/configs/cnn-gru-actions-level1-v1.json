@@ -25,7 +25,7 @@
     }
   },
   "training": {
-    "steps": 2000,
+    "steps": 1000,
     "batch_size": 8,
     "learning_rate": 0.001,
     "truncation_steps": 32,

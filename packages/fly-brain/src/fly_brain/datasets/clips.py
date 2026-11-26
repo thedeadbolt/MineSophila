@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -36,6 +36,9 @@ from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice, lattice_hash
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
+
+if TYPE_CHECKING:
+    from fly_brain.tasks.action_eval import ActionEvaluation
 
 # A teacher command that stands still without turning (see action_targets).
 STILL_FORWARD = 0.1
@@ -479,6 +482,25 @@ class CachedClipDataset:
     def has_beliefs(self) -> bool:
         return bool(np.any(self.belief >= 0))
 
+    def action_evaluation(self, split: str) -> "ActionEvaluation":
+        """The shared action evaluator's layout of ``split`` (audit 9): every clip, in
+        ``batch(split)`` order, scoring teacher-labelled frames that do not linger."""
+        from fly_brain.tasks.action_eval import ActionEvaluation
+
+        selected = [index for index, value in enumerate(self.splits) if value == split]
+        if not selected:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
+        targets = self.action_targets(split, include_hidden=True)
+        return ActionEvaluation(
+            actions=targets.actions,
+            mask=targets.mask,
+            visible=self._padded(split, self.visible, False),
+            belief=self._padded(split, self.belief, np.int8(-1)),
+            distance=self._padded(split, self.distance, np.float32(np.nan)),
+            clip_types=tuple(self.clip_types[i] for i in selected),
+            scene_ids=tuple(self.scene_ids[i] for i in selected),
+        )
+
     def knowledge_masks(self, split: str) -> dict[str, NDArray[np.bool_]]:
         """``batch(split)``-aligned masks for report splits: each teacher belief (when the cache
         has them) and each clip type (audit 7)."""
@@ -587,13 +609,21 @@ class CachedClipDataset:
         pad_to: int = 1,
         beliefs: Sequence[str] = (),
         clip_type_shares: Mapping[str, float] | None = None,
+        every_clip: bool = False,
     ) -> "ClipActionSource":
         """The clips of ``action_batch(split, ...)``, gathered on demand (audit 2): a raw
         receptor cache is too wide to pad every clip at once. ``context_columns`` picks
         motion-context columns to append after the sensory features."""
+        clips = (
+            [index for index, value in enumerate(self.splits) if value == split]
+            if every_clip
+            else self._action_rows(split, include_hidden, beliefs)
+        )
+        if not clips:
+            raise ValueError(f"cached clip dataset has no {split!r} clips")
         return ClipActionSource(
             self,
-            tuple(self._action_rows(split, include_hidden, beliefs)),
+            tuple(clips),
             tuple(int(c) for c in context_columns),
             include_sensory,
             include_hidden,
@@ -605,7 +635,7 @@ class CachedClipDataset:
     def _action_rows(
         self, split: str, include_hidden: bool, beliefs: Sequence[str] = ()
     ) -> list[int]:
-        labelled = self._action_mask(include_hidden, beliefs)
+        labelled = self._action_mask(include_hidden, beliefs) & ~self.linger
         selected = [
             index
             for index, value in enumerate(self.splits)
@@ -848,8 +878,12 @@ class ClipActionSource:
         self, index: NDArray[np.int64]
     ) -> tuple[NDArray[np.bool_], NDArray[np.bool_], NDArray[np.float32]]:
         """Sequence mask, action mask and teacher commands for ``frame_rows`` output."""
-        labelled = self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
-            self.include_hidden, self.beliefs
+        # The connectome's training masks (audit 9): labelled frames, not lingering ones.
+        labelled = (
+            self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
+                self.include_hidden, self.beliefs
+            )
+            & ~self.dataset.linger
         )
         sequence = index >= 0
         return (
@@ -885,8 +919,11 @@ class ClipActionSource:
         if not self.clip_type_shares:
             return None
         labelled = np.zeros(self.dataset.frame_count, dtype=np.bool_)
-        mask = self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
-            self.include_hidden, self.beliefs
+        mask = (
+            self.dataset._action_mask(  # pyright: ignore[reportPrivateUsage]
+                self.include_hidden, self.beliefs
+            )
+            & ~self.dataset.linger
         )
         for start, stop in self._spans(range(self.sequences)):
             labelled[start:stop] = mask[start:stop]

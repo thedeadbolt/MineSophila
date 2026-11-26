@@ -29,7 +29,7 @@ when it is done. They are kept here until they are mirrored on GitHub.
 | [6](06.md) | Body senses predict the teacher's turn, and the GRU control still gets the last command | medium | fixed | not yet |
 | [7](07.md) | Training targets ask for what the fly cannot know | medium | fixed | not yet |
 | [8](08.md) | Level-1 imitation is mostly no-honey search frames | medium | fixed | not yet |
-| [9](09.md) | Connectome and GRU reports do not compare like with like | medium | open | not yet |
+| [9](09.md) | Connectome and GRU reports do not compare like with like | medium | fixed | not yet |
 | [10](10.md) | The compass gains were fitted on archived data and are stuck at the cap | medium | open | not yet |
 | [11](11.md) | Far honey is below one ommatidium, and detectability has not been measured | medium | open | not yet |
 | [12](12.md) | Live evaluation tests one easy case and its report leaves out how it was run | medium | open | not yet |

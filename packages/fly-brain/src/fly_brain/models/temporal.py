@@ -85,8 +85,8 @@ class ActionTemporalBatch:
             raise ValueError("action masks must match (B, T)")
         if actions.ndim != 3 or actions.shape[:2] != features.shape[:2] or actions.shape[2] == 0:
             raise ValueError("action targets must have shape (B, T, A)")
-        if not np.all(np.any(action_mask, axis=1)):
-            raise ValueError("every action sequence must contain a supervised time step")
+        # Evaluation batches hold every clip, labelled or not (audit 9); training sources
+        # select clips with a labelled frame (``CachedClipDataset._action_rows``).
         if np.any(action_mask & ~sequence_mask):
             raise ValueError("supervised actions must occur within the sequence mask")
         if not np.isfinite(features).all() or not np.isfinite(actions).all():
