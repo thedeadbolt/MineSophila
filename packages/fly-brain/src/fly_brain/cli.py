@@ -571,6 +571,14 @@ def _parser() -> argparse.ArgumentParser:
     coarsen.add_argument("cache", type=Path)
     coarsen.add_argument("--out", required=True, type=Path)
     coarsen.add_argument("--extra-factor", required=True, type=int)
+    eye_check = commands.add_parser(
+        "eye-check",
+        help="check A: sample a frame cache through the fly eye; train the spatial model on it",
+    )
+    eye_check.add_argument("cache", type=Path)
+    eye_check.add_argument("--config", required=True, type=Path, help="a spatial experiment config")
+    eye_check.add_argument("--run-dir", required=True, type=Path)
+    eye_check.add_argument("--bootstrap", type=int, default=1000)
     heatmap = commands.add_parser(
         "train-heatmap",
         help="train and evaluate the non-fly honey heatmap (U-Net) on a frame cache",
@@ -4628,6 +4636,14 @@ def main(argv: list[str] | None = None) -> int:
 
             metadata = coarsen_frame_cache(args.cache, args.out, args.extra_factor)
             print(json.dumps(metadata, indent=2))
+            return 0
+        if args.command == "eye-check":
+            from fly_brain.experiments.eye_check import run as eye_check_run
+
+            model_config, training_config = _load_spatial_config(args.config)
+            eye_check_run(
+                args.cache, model_config, training_config, args.run_dir, bootstrap=args.bootstrap
+            )
             return 0
         if args.command == "train-heatmap":
             from fly_brain.experiments.heatmap import load_config, run

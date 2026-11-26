@@ -140,6 +140,30 @@ training.
   nothing else is honey-coloured, and nothing hides it. These results say nothing about
   look-alikes, distance or occlusion.
 
+### Does resolution alone hide the honey? Same model at coarser resolutions
+
+Your hypothesis was that vision fails for far honey because of resolution. I trained the same
+U-Net on the same frames area-averaged further (`fly-brain coarsen-frames`, exact block
+averages of the 1/4 cache): 1/20 (124x64, 2.5° a pixel) and 1/40 (62x32, **5° a pixel, about
+the fly's 5.4° ommatidial spacing**). Same 57 test scenes.
+
+| resolution | U-Net balanced acc. | U-Net recall at 10–16 blocks | U-Net median direction | colour-only recall at 10–16 blocks |
+|---|---|---|---|---|
+| 1/8 (1°) | 0.9997 | 100% | 0.17° | 88% |
+| 1/20 (2.5°) | 0.9986 (CI 0.996–1.000) | 99.7% | 0.44° | 59% |
+| 1/40 (5°) | 0.995 (CI 0.991–0.998) | 96.7% | 0.97° | **3%** |
+
+- At 5° a pixel, honey at 10–16 blocks (3.6–5.7°) is at most about one pixel and usually
+  less. Colour thresholding then fails almost completely, but the learned model still finds
+  it 97% of the time and points within about a degree: a sub-pixel honey still tints the
+  pixel it falls in (hyperacuity from one pixel's colour).
+- **So on level 1, resolution alone does not make the honey invisible out to 16 blocks.**
+  Caveats: box-averaged RGB pixels are not fly photoreceptors (Gaussian acceptance, spectral
+  channels, a hexagonal lattice); level 1's plain floor and sky make a faint tint easy to
+  spot; and level 1 never puts honey beyond ~16 blocks. Clutter will make this harder.
+- The 1/40 model overfits early (best validation at step 1,250 of 4,000).
+- Runs: `/mnt/fastvault/minesophila/runs/heatmap/l1-v1-f20`, `.../l1-v1-f40`.
+
 ## 5. Fly-brain audit
 
 Done by a subagent, read-only, as a local issue tree: `docs/issues/fly-brain-audit/`
