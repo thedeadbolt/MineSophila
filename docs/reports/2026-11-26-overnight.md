@@ -164,6 +164,39 @@ the fly's 5.4° ommatidial spacing**). Same 57 test scenes.
 - The 1/40 model overfits early (best validation at step 1,250 of 4,000).
 - Runs: `/mnt/fastvault/minesophila/runs/heatmap/l1-v1-f20`, `.../l1-v1-f40`.
 
+### Check A: is the honey in the fly's photoreceptor signal?
+
+The real test of your hypothesis: the same frames sampled through the fly-vision eye
+(`fly-brain eye-check`): the default lattice of 1,726 ommatidia (1,724 valid), Gaussian
+acceptance 5° FWHM, receptor channels R1–6, R7, R8, exactly what the connectome's
+photoreceptors get. A non-fly model (the existing topology-aware spatial graph network) learns
+presence and direction from those values alone. Same 57 test scenes, same evaluation.
+
+| fly-eye input + spatial network | balanced acc. (95% CI over scenes) | false alarms | 10–16 blocks: recall / median direction |
+|---|---|---|---|
+| receptors, small net (32 wide, 3 layers), 3k steps | 0.939 (0.916–0.961) | 2.2% | 70% / 8.5° |
+| **receptors, larger net (64 wide, 4 layers), 8k steps** | **0.988 (0.977–0.996)** | 1.2% | **94.7% / 1.3°** |
+| RGB through the same eye, small net | 0.989 (0.984–0.994) | 0.3% | 92.5% / 2.6° |
+| RGB through the same eye, larger net | 0.995 (0.991–0.998) | 0% | 96.1% / 0.6° |
+| (reference) U-Net on 5°-pixel RGB panorama | 0.995 (0.991–0.998) | 0% | 96.7% / 1.0° |
+
+- **On level 1 the honey is in the photoreceptor signal out to 16 blocks:** a model that reads
+  only the 1,724 ommatidia's receptor values finds it in 95% of frames at 10–16 blocks and
+  points within about 1.3°.
+- The first, small model's drop with distance (70%) was mostly the model, not the eye: more
+  width, depth and steps closed most of the gap.
+- What the eye costs: sampling itself costs little (RGB through the eye is as good as the
+  5°-pixel U-Net). The spectral receptor transform costs a little (1.2% false alarms against
+  0%; 0.9° against 0.6° overall direction).
+- **Consequence for the fly brain:** on level 1 the information reaches the photoreceptors,
+  so a fly model that cannot find honey at 10–16 blocks is losing it downstream (see audit
+  issue 4: the ommatidia are mapped to photoreceptor neurons by sorted body ID, which
+  scrambles the image at the first synapse). Level 1 says nothing beyond ~16 blocks; that
+  needs level-2+ data, where the 2.5° teacher rule and clutter start to matter.
+- Runs: `/mnt/fastvault/minesophila/runs/eye-check/` (`l1-v1-f8`, `-receptors-large`,
+  `-rgb-base`, `-rgb-large`). Both larger runs were still improving at their last step; a
+  20k-step receptor run is below.
+
 ## 5. Fly-brain audit
 
 Done by a subagent, read-only, as a local issue tree: `docs/issues/fly-brain-audit/`
