@@ -75,6 +75,7 @@ from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
+from fly_brain.tasks.stage_signal import decodability
 from fly_vision.lattice import default_lattice
 
 
@@ -681,6 +682,97 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"mean_turn_rate_deg_per_tick": float(np.mean(turns))}))
+    return 0
+
+
+def probe_stage_signal_command(args: argparse.Namespace) -> int:
+    """Approach issue 7: how much of the honey's signal reaches each component, comparing
+    frames with the honey visible and without. Without ``--run-dir`` the config's model is
+    used untrained, with its fitted compass."""
+    model_config, transitions, _ = load_connectome_clip_config(args.config)
+    layout = sensor_layout(args.layout_cache)
+    graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
+    model = ConnectomeClipModel(
+        compiler.compile(), transitions, readout_signal=model_config.readout_signal
+    )
+    if args.run_dir is not None:
+        values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")
+        parameters = BrainParameters(**cast(Any, values))
+    else:
+        parameters = model.initialize(0)
+        if model_config.compass_operating_point == "fitted":
+            parameters, _ = fitted_compass(parameters, model.brain, graph, model_config)
+    dataset = CachedClipDataset.load(args.cache)
+    check_cache_frontend(model_config, cast(dict[str, Any], dataset.metadata["sensory_features"]))
+    batch = connectome_clip_batch(dataset, args.split, model_config, graph, components)
+    visible = dataset.interval_mask(args.split, "visible")
+    rows = np.random.default_rng(0).permutation(batch.sequences)[: args.clips]
+    stages = {
+        name: np.searchsorted(model.brain.neuron_ids, component.neuron_ids)
+        for name, component in components.items()
+    }
+    watched = np.unique(np.concatenate(list(stages.values())))
+    local = {name: np.searchsorted(watched, indexes) for name, indexes in stages.items()}
+    projection_rng = np.random.default_rng(1)
+    projections = {
+        name: projection_rng.normal(size=(indexes.size, 256)) / np.sqrt(max(indexes.size, 1))
+        for name, indexes in local.items()
+    }
+    features: dict[str, list[NDArray[np.float64]]] = {name: [] for name in local}
+    labels: list[NDArray[np.bool_]] = []
+    sides: list[NDArray[np.bool_]] = []
+    clip_rows: list[NDArray[np.int64]] = []
+    totals = {name: [0.0, 0] for name in local}
+    for start in range(0, rows.size, 4):
+        chosen = np.sort(rows[start : start + 4])
+        activity = model.activity(
+            parameters, batch.features[chosen], batch.time_mask[chosen], watched
+        )
+        mask = batch.time_mask[chosen]
+        frames = np.asarray(activity, dtype=np.float64)[mask]
+        labels.append(visible[chosen][mask])
+        sides.append(batch.direction[chosen][mask][:, 1] > 0)  # honey to the right
+        clip_rows.append(np.broadcast_to(chosen[:, None], mask.shape)[mask])
+        for name, indexes in local.items():
+            part = frames[:, indexes]
+            features[name].append(part @ projections[name])
+            totals[name][0] += float(np.abs(part).sum())
+            totals[name][1] += part.size
+    truth = np.concatenate(labels)
+    right = np.concatenate(sides)
+    clips = np.concatenate(clip_rows)
+    stage_report: dict[str, dict[str, Any]] = {}
+    for name in local:
+        stage_report[name] = {
+            "neurons": int(local[name].size),
+            "mean_abs": totals[name][0] / max(totals[name][1], 1),
+            # Held-out AUC of a linear readout of "honey visible" (random 256-d projection).
+            "presence_auc": decodability(np.concatenate(features[name]), truth, clips),
+            # On visible frames: is the honey left or right? The scene cannot tell, so this is
+            # honey-specific (stages fed yaw, the compass and after, also see the turn).
+            "side_auc": decodability(
+                np.concatenate(features[name])[truth], right[truth], clips[truth]
+            ),
+        }
+    report = {
+        "format": "fly-brain-stage-signal-v2",
+        "git_revision": git_revision(),
+        "config": str(args.config),
+        "run_dir": None if args.run_dir is None else str(args.run_dir),
+        "split": args.split,
+        "clips": int(rows.size),
+        "frames": int(truth.size),
+        "visible_fraction": float(truth.mean()),
+        "stages": stage_report,
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    stage_rows = cast(dict[str, dict[str, Any]], report["stages"])
+    for name, row in stage_rows.items():
+        print(
+            f"{name:24s} {row['neurons']:6d} neurons  mean |a| {row['mean_abs']:.4f}  "
+            f"presence {row['presence_auc']:.3f}  side {row['side_auc']:.3f}"
+        )
     return 0
 
 

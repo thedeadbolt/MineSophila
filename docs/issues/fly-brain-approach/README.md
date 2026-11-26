@@ -11,6 +11,6 @@ ends with a **Resolution** section when it is fixed.
 | [2](02.md) | Vision reaches steering through the learned egocentric map, not the circuit | high | open | not yet |
 | [3](03.md) | The fly's own object-steering route is missing | high | fixed | not yet |
 | [4](04.md) | Obstacles: no obstacle senses in the model, and an unrealizable teacher | high | fixed | not yet |
-| [5](05.md) | Hidden honey depends on fits that are not yet on new data | medium | open | not yet |
+| [5](05.md) | Hidden honey depends on fits that are not yet on new data | medium | measured | not yet |
 | [6](06.md) | Tests a non-seeing brain cannot pass | medium | fixed | not yet |
-| [7](07.md) | Dynamics | medium | open | not yet |
+| [7](07.md) | Dynamics | medium | measured | not yet |

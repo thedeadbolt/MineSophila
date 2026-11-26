@@ -178,6 +178,18 @@ def build_parser() -> argparse.ArgumentParser:
     store.add_argument("--split", default="test")
     store.add_argument("--rotation-deg", type=float, default=90.0)
     store.add_argument("--report", required=True, type=Path)
+    signal = commands.add_parser(
+        "probe-stage-signal",
+        help="how much of the honey's signal reaches each component (visible against absent)",
+    )
+    signal.add_argument("cache", type=Path, help="port-value clip cache")
+    signal.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    signal.add_argument("--connectome-root", required=True, type=Path)
+    signal.add_argument("--config", required=True, type=Path)
+    signal.add_argument("--run-dir", type=Path, help="a trained run (default: untrained)")
+    signal.add_argument("--split", default="test")
+    signal.add_argument("--clips", type=int, default=24)
+    signal.add_argument("--out", required=True, type=Path)
     bias = commands.add_parser(
         "probe-turn-bias", help="a trained brain's turn for left-right symmetric stimuli"
     )
