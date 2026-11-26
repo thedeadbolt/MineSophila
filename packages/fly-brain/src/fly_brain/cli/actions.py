@@ -43,6 +43,10 @@ from fly_brain.models.temporal import predict_actions
 from fly_brain.tasks.action_eval import evaluate_clip_actions
 
 GRU_FORMAT = "fly-brain-recurrent-action-experiment-v1"
+#: Model settings beyond ``ActionConfig``'s, by config format.
+_EXTRA_KEYS = {
+    "fly-brain-cnn-gru-action-experiment-v1": ("widths", "feature_width"),
+}
 CNN_GRU_FORMAT = "fly-brain-cnn-gru-action-experiment-v1"
 #: What the connectome receives besides vision: yaw rate (PEN port) and touch (touch port).
 DEFAULT_CONTEXT_COLUMNS = ("yaw_rate", "touch_left", "touch_front", "touch_right")
@@ -110,6 +114,9 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             },
             extra=model,
         )
+        unknown_keys = set(model) - set(_EXTRA_KEYS.get(expected_format, ()))
+        if unknown_keys:
+            raise ValueError(f"unknown action model settings {sorted(unknown_keys)}")
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"invalid action setting: {error}") from error
     unknown = [name for name in columns if name not in CONTEXT_NAMES]
@@ -237,7 +244,9 @@ def _gru(
         "training": {
             **_budget(config.training, train.sequences),
             "include_hidden": config.include_hidden,
-            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares(
+                "train", config.action_beliefs
+            ),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
@@ -406,7 +415,9 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
         "training": {
             **_budget(training, train.sequences),
             "include_hidden": config.include_hidden,
-            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares(
+                "train", config.action_beliefs
+            ),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],

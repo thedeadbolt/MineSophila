@@ -191,30 +191,62 @@ def connectome_body_senses(config: ConnectomeModelConfig) -> tuple[str, ...]:
     return columns
 
 
+def senses_only_config(
+    config: ConnectomeModelConfig, training: ConnectomeClipTrainingConfig
+) -> ActionConfig:
+    """The connectome's senses-only GRU baseline, trained like the connectome (review fix):
+    the same body senses, frames (hidden frames, beliefs, clip-type shares), truncation,
+    seed, and as many clip draws."""
+    batch = 8
+    return ActionConfig(
+        hidden_width=64,
+        action_scales=(1.0, 1.0, 9.0, 6.0, 1.0, 1.0),
+        training=RecurrentTrainingConfig(
+            steps=max(1, -(-training.steps * training.batch_size // batch)),
+            batch_size=batch,
+            truncation_steps=training.truncation_steps,
+            seed=training.seed,
+        ),
+        context_columns=connectome_body_senses(config),
+        include_sensory=False,
+        include_hidden=config.action_include_hidden,
+        action_beliefs=config.action_beliefs,
+        clip_type_shares=dict(config.action_clip_type_shares),
+    )
+
+
+def training_target_batch(
+    batch: TemporalBatch, presence: NDArray[np.float32], mask: NDArray[np.bool_]
+) -> TemporalBatch:
+    """``batch`` with the localisation targets it was trained on, for scoring only (review
+    fix): run the model on ``batch`` itself, which keeps every frame."""
+    return TemporalBatch(batch.features, batch.time_mask & mask, presence, batch.direction)
+
+
 def _senses_only(
     dataset: CachedClipDataset,
     config: ConnectomeModelConfig,
-    seed: int,
+    training: ConnectomeClipTrainingConfig,
     test_actions: dict[str, object] | None,
 ) -> dict[str, object]:
     """Audit 6: a GRU on the connectome's own body senses with no vision, and the connectome's
     gain over it."""
-    columns = connectome_body_senses(config)
-    if test_actions is None or not columns:
+    if test_actions is None or not connectome_body_senses(config):
         return {"senses_only_baseline": None}
-    baseline = senses_only_baseline(
-        dataset,
-        ActionConfig(
-            hidden_width=64,
-            action_scales=(1.0, 1.0, 9.0, 6.0, 1.0, 1.0),
-            training=RecurrentTrainingConfig(seed=seed),
-            context_columns=columns,
-            include_sensory=False,
-            include_hidden=config.action_include_hidden,
-        ),
-    )
+    baseline = senses_only_baseline(dataset, senses_only_config(config, training))
     return {
-        "senses_only_baseline": baseline,
+        "senses_only_baseline": {
+            **baseline,
+            # The GRU has no stand-still weighting or final-linger guess.
+            "not_matched": [
+                name
+                for name, value in (
+                    ("action_still_weight", config.action_still_weight),
+                    ("action_mask_final_linger", config.action_mask_final_linger or None),
+                )
+                if value is not None
+            ],
+        },
         "gain_over_senses_only": gain_over(
             cast(dict[str, Any], test_actions), cast(dict[str, Any], baseline["test_actions"])
         ),
@@ -392,6 +424,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
     )
     description = network.describe()
     test_actions = _clip_action_report(model, parameters, dataset, test, model_config)
+    trained_targets = dataset.localisation_targets("test", training_config.localisation_targets)
     report: dict[str, object] = {
         "format": "fly-brain-connectome-clip-report-v1",
         "git_revision": git_revision(),
@@ -453,7 +486,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "frames": int(np.count_nonzero(train.time_mask)),
             "clip_draws": training_config.steps * training_config.batch_size,
             # Audit 8: the labelled frame share of each clip type, and the loss shares used.
-            "frame_share_by_clip_type": dataset.clip_type_frame_shares("train"),
+            "frame_share_by_clip_type": dataset.clip_type_frame_shares(
+                "train", model_config.action_beliefs
+            ),
             "action_clip_type_shares": model_config.action_clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
@@ -464,6 +499,15 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "selected_presence_threshold": threshold,
         },
         "validation": evaluate_temporal(validation_prediction, validation, threshold),
+        # Presence and bearing are scored against the truth; with teacher-belief training
+        # they are also scored against what the model was trained to report (review fix).
+        "localisation_scored_against": "truth",
+        "localisation_training_targets": training_config.localisation_targets,
+        "test_against_training_targets": evaluate_temporal(
+            test_prediction,
+            training_target_batch(test, trained_targets.presence, trained_targets.mask),
+            threshold,
+        ),
         "test": evaluate_temporal(test_prediction, test, threshold),
         "test_visible": evaluate_temporal(test_prediction, test, threshold, visible),
         "test_occluded": evaluate_temporal(test_prediction, test, threshold, occluded),
@@ -499,7 +543,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
         },
     }
-    report.update(_senses_only(dataset, model_config, training_config.seed, test_actions))
+    report.update(_senses_only(dataset, model_config, training_config, test_actions))
     report["checkpoint_manifest_sha256"] = save_checkpoint(
         args.checkpoint, parameters._asdict(), report
     )
@@ -756,7 +800,9 @@ def _knockout_summary(results: dict[str, object]) -> dict[str, dict[str, float |
         actions = cast(dict[str, Any] | None, result["test_actions"])
         if actions is not None:
             for part in ("visible", "hidden"):
-                row[f"{part}_turn_agreement"] = actions[part].get("turn_direction_agreement")
-                row[f"{part}_turn_mae"] = actions[part]["mean_absolute_error"]["turn_rate"]
+                scores = cast(dict[str, Any], actions.get(part) or {})
+                errors = cast(dict[str, Any], scores.get("mean_absolute_error") or {})
+                row[f"{part}_turn_agreement"] = scores.get("turn_direction_agreement")
+                row[f"{part}_turn_mae"] = errors.get("turn_rate")
         summary[name] = row
     return summary

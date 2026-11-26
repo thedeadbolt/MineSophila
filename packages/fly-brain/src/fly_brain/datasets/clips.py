@@ -440,9 +440,10 @@ class CachedClipDataset:
     def _split_frames(self, split: str) -> NDArray[np.bool_]:
         return np.repeat(np.asarray(self.splits) == split, np.diff(self.offsets))
 
-    def clip_type_frame_shares(self, split: str) -> dict[str, float]:
-        """The share of the split's teacher-labelled frames in each clip type (audit 8)."""
-        labelled = self._split_frames(split) & self.teacher_action_mask
+    def clip_type_frame_shares(self, split: str, beliefs: Sequence[str] = ()) -> dict[str, float]:
+        """The share of the split's trained frames (teacher-labelled, not lingering, of the
+        chosen beliefs) in each clip type (audit 8): the frames the loss shares reweight."""
+        labelled = self._split_frames(split) & self._action_mask(True, beliefs) & ~self.linger
         types = self._frame_clip_types()[labelled]
         names, counts = np.unique(types, return_counts=True)
         return {
@@ -565,7 +566,7 @@ class CachedClipDataset:
     ) -> ActionTemporalBatch:
         """Batch clips with teacher-labelled action targets: visible frames only, or also
         frames where the honey is hidden (the teacher still acts on its true position)."""
-        labelled = self._action_mask(include_hidden)
+        labelled = self._action_mask(include_hidden) & ~self.linger
         selected = self._action_rows(split, include_hidden)
         lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
         maximum = max(lengths)
@@ -739,7 +740,7 @@ class CachedClipDataset:
             command = actions[row, :length]
             still = (command[:, 0] < STILL_FORWARD) & (np.abs(command[:, 2]) < STILL_TURN)
             if still_weight is not None:
-                weights[row, :length][still] = still_weight
+                weights[row, :length][still] *= still_weight
             if mask_final_linger:
                 moving = np.flatnonzero(~still)
                 linger = moving[-1] + 1 if moving.size else 0
@@ -1198,7 +1199,7 @@ def convert_honey_factory_clips(
         presence_rows.append(presence)
         direction_rows.append(direction)
         # Audit 7: "visible" is the teacher's rule, not one pixel.
-        visible_rows.append(teacher_visible if min_degrees > 0 else visible)
+        visible_rows.append(teacher_visible if min_degrees > 0 or min_pixels > 1 else visible)
         degree_rows.append(degrees)
         teacher = teacher_adapter.add_to(
             BrainTargets(time_mask=np.ones(len(records), dtype=np.bool_)), records
@@ -1278,8 +1279,10 @@ def convert_honey_factory_clips(
             "clip_type_frames": {
                 clip_type: int(
                     sum(
-                        int(np.count_nonzero(mask))
-                        for mask, other in zip(action_mask_rows, clip_types, strict=True)
+                        int(np.count_nonzero(mask & ~linger))
+                        for mask, linger, other in zip(
+                            action_mask_rows, linger_rows, clip_types, strict=True
+                        )
                         if other == clip_type
                     )
                 )
@@ -1287,7 +1290,7 @@ def convert_honey_factory_clips(
             },
             "visible_rule": (
                 {"min_visible_pixels": min_pixels, "min_visible_degrees": min_degrees}
-                if min_degrees > 0
+                if min_degrees > 0 or min_pixels > 1
                 else "any_pixel"
             ),
             **({} if panorama is None else {"panorama": panorama}),
