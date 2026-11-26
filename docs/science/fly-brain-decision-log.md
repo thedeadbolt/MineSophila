@@ -693,3 +693,28 @@ The user asked Claude to decide these.
   (`train-spatial`, check A). It reads receptors and never feeds the brain.
 - **Why:** it handed the brain the honey's position (the 2026-11-25 reset), and the model
   under test still had it set (found today). Keeping it as an arm only invited mistakes.
+
+### 2026-11-26: neuron dynamics that carry the signal (ADR 0037)
+
+- **Decision:** change the neuron and synapse model, with the connectome unchanged.
+  - Type-pair gains become `exp(θ)`, with no cap.
+  - Each cell type gets a trained resting potential and time constant, as in flyvis
+    (Lappalainen et al. 2024).
+  - Training starts from per-type input scales set by `calibrate-dynamics`. This is LSUV per
+    cell type, applied only to inputs from another stage, with damped passes.
+  - The old dynamics stay as Check B's "before" arm. Raw count weights (`"counts"`) are
+    implemented but not used in v2, because the compass and goal fitters need gains of
+    order 1.
+- **Evidence:** untrained, on 48 smoke clips:
+  - Activity fell from 0.37 in the photoreceptors to 0.0016 at steering (approach issue 7).
+    After calibration every stage sits at 0.08–0.11. The steering outputs reach 0.10.
+  - The honey's side stays decodable through the VPNs (AUC 0.79). It rises in the goal
+    circuit (0.61 to 0.69) but not at the steering outputs (about 0.58).
+  - Scaling within-stage recurrent edges made the ring and goal circuits oscillate between
+    silent and saturated, so those edges are left out.
+- **Consequences:**
+  - Check B trains `check-b-dynamics-v2` after the two old-dynamics arms
+    (`check-b-resume.sh`).
+  - The verdict on issues 2, 5 and 7 waits for `probe-stage-signal` and the action eval on
+    the trained runs.
+  - If the new dynamics win, v2 and its arms switch to them.
