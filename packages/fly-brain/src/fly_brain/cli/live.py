@@ -426,6 +426,92 @@ def _target_height(text: str) -> dict[str, Any] | None:
     return {"height_blocks": bounds if bounds[0] != bounds[1] else bounds[0]}
 
 
+START_MODES = ("turned", "random", "behind", "no_honey")
+#: Clip lengths the start modes match (``ClipSettings``: search and no-honey clips last 400).
+_MODE_STEPS = {"turned": 200, "random": 200, "behind": 400, "no_honey": 400}
+
+
+@dataclass(frozen=True)
+class StartPlan:
+    turn_deg: float
+    honey: bool
+    max_steps: int
+
+
+def start_plan(
+    mode: str, *, seed: int, scene_index: int, turn_deg: float, max_steps: int | None
+) -> StartPlan:
+    """How an episode starts (audit 12), from the scene's first viewpoint, which faces the honey:
+    ``turned``, ``turn_deg`` to a side fixed by seed and scene (the standard); ``random``, a
+    heading drawn from seed and scene; ``behind``, 175° to that side, so the honey starts in the
+    blind sector behind (vision covers 310°); ``no_honey``, the same scene without honey,
+    turned like ``turned``. ``max_steps`` defaults to the matching clip length."""
+    if mode not in START_MODES:
+        raise ValueError(f"unknown start mode {mode!r}; choose from {START_MODES}")
+    sign = _turn_sign(seed, scene_index)
+    turn = {
+        "turned": sign * turn_deg,
+        "random": float(np.random.default_rng([seed, scene_index, 1]).uniform(-179.0, 179.0)),
+        "behind": sign * 175.0,
+        "no_honey": sign * turn_deg,
+    }[mode]
+    return StartPlan(turn, mode != "no_honey", max_steps or _MODE_STEPS[mode])
+
+
+def wilson_interval(
+    successes: int, episodes: int, z: float = 1.96
+) -> tuple[float | None, float | None]:
+    """The 95% Wilson score interval of a success rate."""
+    if episodes == 0:
+        return None, None
+    rate = successes / episodes
+    centre = (rate + z * z / (2 * episodes)) / (1 + z * z / episodes)
+    half = z * np.sqrt(rate * (1 - rate) / episodes + z * z / (4 * episodes**2))
+    half /= 1 + z * z / episodes
+    return float(centre - half), float(centre + half)
+
+
+def _rate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    reached = sum(bool(r["reached"]) for r in rows)
+    return {
+        "episodes": len(rows),
+        "success_rate": reached / len(rows) if rows else None,
+        "success_interval": list(wilson_interval(reached, len(rows))),
+    }
+
+
+def live_breakdown(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Success with a 95% interval, overall and by start distance and honey height (audit 12)."""
+    from fly_brain.tasks.breakdown import DISTANCE_BANDS
+
+    scored = [r for r in results if r.get("start_distance") is not None]
+    overall = _rate(scored)
+    bands: dict[str, Any] = {}
+    for label, (low, high) in DISTANCE_BANDS:
+        rows = [r for r in scored if low <= float(r["start_distance"]) < high]
+        bands[label] = _rate(rows) if rows else None
+    heights: dict[str, Any] = {}
+    for row in scored:
+        if row.get("honey_height_blocks") is not None:
+            heights.setdefault(str(round(float(row["honey_height_blocks"]))), []).append(row)
+    return {
+        **overall,
+        "by_start_distance": bands,
+        "by_honey_height": {key: _rate(rows) for key, rows in sorted(heights.items())},
+    }
+
+
+def check_live_seed(seed: int, run_report: Mapping[str, Any]) -> None:
+    """Live scenes are built like dataset scenes, so the training seed would replay them."""
+    dataset = cast(dict[str, Any], run_report.get("dataset") or {})
+    training = dataset.get("source_seed")
+    if training is not None and int(training) == seed:
+        raise ValueError(
+            f"live seed {seed} is the training dataset's seed: the episodes would be training "
+            "scenes; choose another --seed"
+        )
+
+
 def _turn_sign(seed: int, scene_index: int) -> float:
     """Left (-1) or right (+1) for an episode's turned start, fixed by seed and scene."""
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
@@ -434,6 +520,10 @@ def _turn_sign(seed: int, scene_index: int) -> float:
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
     controller = _live_controller(args)
+    trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
+    check_live_seed(args.seed, trained)
+    if args.record_dagger is not None and args.teacher_kind is None:
+        raise ValueError("--record-dagger needs --teacher-kind, the training data's teacher")
     scene = json.loads(args.scene)
     capture = {
         "mode": "PANORAMA_310",
@@ -519,6 +609,16 @@ def run_live_command(args: argparse.Namespace) -> int:
                 if args.video
                 else None
             )
+            plan = start_plan(
+                args.start_mode,
+                seed=args.seed,
+                scene_index=scene_index,
+                turn_deg=args.turn_before_deg,
+                max_steps=args.max_steps,
+            )
+            target = _target_height(args.target_height) or {}
+            if not plan.honey:
+                target = {**target, "present": False}
             result = run_episode(
                 connection,
                 controller.encoder,
@@ -528,21 +628,21 @@ def run_live_command(args: argparse.Namespace) -> int:
                 seed=args.seed,
                 scene_index=scene_index,
                 capture=capture,
-                max_steps=args.max_steps,
+                max_steps=plan.max_steps,
                 reach_distance=args.reach_distance,
-                turn_before_deg=_turn_sign(args.seed, scene_index) * args.turn_before_deg,
+                turn_before_deg=plan.turn_deg,
                 recorder=recorder,
                 episode_id=f"dagger-r{args.dagger_round}-s{args.seed}-{scene_index}",
                 reflex=reflex,
                 teacher=args.teacher_kind,
                 video=video,
-                target=_target_height(args.target_height),
+                target=target or None,
                 inputs=inputs,
                 follow_teacher=args.control_policy == "teacher",
             )
             if video is not None:
                 video.close()
-            summary = result.summary()
+            summary = {**result.summary(), "start_mode": args.start_mode}
             if inputs is not None:
                 inputs.save(
                     args.out_dir / "inputs" / f"s{args.seed}-scene{scene_index}.npz",
@@ -571,6 +671,20 @@ def run_live_command(args: argparse.Namespace) -> int:
         "run_dir": str(args.run_dir),
         "policy": args.control_policy,
         "knockout_egocentric": bool(args.knockout_egocentric),
+        # Audit 12: everything needed to tell two runs apart.
+        "start_mode": args.start_mode,
+        "arguments": {
+            key: (str(value) if isinstance(value, Path) else value)
+            for key, value in sorted(vars(args).items())
+        },
+        "model_kind": controller.kind,
+        "input_kind": trained.get("input_kind")
+        or cast(dict[str, Any], trained.get("model") or {}).get("input_kind"),
+        "training_dataset": cast(dict[str, Any], trained.get("dataset") or {}).get(
+            "source_dataset_id"
+        ),
+        "training_seed": cast(dict[str, Any], trained.get("dataset") or {}).get("source_seed"),
+        "scoring": live_breakdown(results),
         "turn_before_deg": args.turn_before_deg,
         "target_height": args.target_height,
         "capture": {"width": args.width, "height": args.height},

@@ -1252,6 +1252,8 @@ def convert_honey_factory_clips(
         metadata={
             "format": "fly-brain-cached-clips-v1",
             "source_dataset_id": str(manifest["dataset_id"]),
+            # Audit 12: live runs refuse this seed, which would rebuild training scenes.
+            "source_seed": cast(dict[str, Any], manifest.get("generator") or {}).get("seed"),
             "source_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
             "source_clips_sha256": manifest["integrity"]["indexes"]["clips"]["sha256"],
             "lattice_hash": lattice_hash(lattice),

@@ -37,11 +37,16 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 	 * whose material is drawn per scene, as a dataset with that target height range would.
 	 */
 	public static ScenePreview of(SceneSpec spec, IntRange heightBlocks, long seed, int index) {
+		return of(spec, heightBlocks, true, seed, index);
+	}
+
+	/** As {@link #of(SceneSpec, IntRange, long, int)}, or the same scene without honey when {@code present} is false. */
+	public static ScenePreview of(SceneSpec spec, IntRange heightBlocks, boolean present, long seed, int index) {
 		ResolvedConfig.Target defaults = DEFAULTS.target();
 		ResolvedConfig.Target target = new ResolvedConfig.Target(defaults.allowedBlockStates().getFirst(), defaults.allowedBlockStates(), 1.0, heightBlocks,
 			ResolvedConfig.Target.DEFAULT_SUPPORT);
 		RecipeGenerator generator = new RecipeGenerator(spec, DEFAULTS.arena(), target, DEFAULTS.viewpoints(), DEFAULTS.projection());
-		return first(generator, generator.scene(SceneSeeds.derive(seed, index, 0), true), ArenaLayout.of(DEFAULTS.arena()));
+		return first(generator, generator.scene(SceneSeeds.derive(seed, index, 0), present), ArenaLayout.of(DEFAULTS.arena()));
 	}
 
 	/** A natural recipe's preview on {@code patch}, which must have been prepared for the spec's base. */
@@ -53,11 +58,16 @@ public record ScenePreview(ArenaLayout arena, GeneratedScene scene, @Nullable Vi
 	/**
 	 * A live reset's {@code target} object: {@code height_blocks}, a number or a {@code [min, max]}
 	 * range from 0 to {@value ConfigResolver#MAX_TARGET_HEIGHT}, as in a dataset's target section.
-	 * Absent, the honey sits on the floor.
+	 * Absent, the honey sits on the floor. {@code present: false} asks for the scene without honey.
 	 */
 	public static IntRange targetHeight(JsonFields target) {
-		target.rejectUnknown(java.util.Set.of("height_blocks"));
+		target.rejectUnknown(java.util.Set.of("height_blocks", "present"));
 		return IntRange.read(target, "height_blocks", 0, ConfigResolver.MAX_TARGET_HEIGHT, ResolvedConfig.Target.FLOOR);
+	}
+
+	/** A live reset's {@code target.present}: whether the scene has honey (default true). */
+	public static boolean targetPresent(JsonFields target) {
+		return target.bool("present", true);
 	}
 
 	/** The patch request a natural recipe's preview needs: its scene's patch, as a dataset with this seed would use. */

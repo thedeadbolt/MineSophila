@@ -4,6 +4,7 @@ The student sees only RGB and senses. ``truth``, present only on a privileged co
 used to score the episode (distance to the honey, success) and never reaches the brain.
 """
 
+import itertools
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -72,6 +73,29 @@ class EpisodeResult:
     trace: list[dict[str, float | None]] = field(default_factory=list[dict[str, float | None]])
     turned_deg: float = 0.0
 
+    def path_summary(self, still_ticks: int = 20) -> dict[str, Any]:
+        """Audit 12: the start distance and honey height (for breakdowns), the horizontal path
+        walked, and whether the last ``still_ticks`` moved less than half a block (no-honey
+        episodes: does the brain stop or keep searching)."""
+        first = self.trace[0] if self.trace else {}
+        points = [
+            (cast(float, row["x"]), cast(float, row["z"]))
+            for row in self.trace
+            if row.get("x") is not None and row.get("z") is not None
+        ]
+        steps = [float(np.hypot(b[0] - a[0], b[1] - a[1])) for a, b in itertools.pairwise(points)]
+        honey, feet = first.get("honey_y"), first.get("y")
+        return {
+            "start_distance": first.get("distance"),
+            "honey_height_blocks": (
+                None if honey is None or feet is None else float(honey) - 0.5 - float(feet)
+            ),
+            "path_blocks": float(sum(steps)) if points else None,
+            "stopped": (
+                bool(sum(steps[-still_ticks:]) < 0.5) if len(steps) >= still_ticks else None
+            ),
+        }
+
     def turn_toward_fraction(self, threshold_deg: float = 5.0) -> float | None:
         """Of the ticks where the honey lies more than ``threshold_deg`` off the heading and the
         fly turns, the fraction whose turn points towards it."""
@@ -90,9 +114,10 @@ class EpisodeResult:
             for row in self.trace
             if row.get("wall_ahead_blocks") is not None
         ]
-        encode = [row["encode_ms"] for row in self.trace if row["encode_ms"] is not None]
-        agent = [row["agent_ms"] for row in self.trace if row["agent_ms"] is not None]
+        encode = [float(v) for row in self.trace if (v := row.get("encode_ms")) is not None]
+        agent = [float(v) for row in self.trace if (v := row.get("agent_ms")) is not None]
         return {
+            **self.path_summary(),
             "scene": self.scene,
             "seed": self.seed,
             "scene_index": self.scene_index,

@@ -1,7 +1,9 @@
 package io.github.thedeadbolt.honeyfactory.scene;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,5 +57,17 @@ class ScenePreviewTest {
 		assertEquals(ResolvedConfig.Target.FLOOR, ScenePreview.targetHeight(JsonFields.of(JsonFields.parseObject("{}"))));
 		assertThrows(RuntimeException.class, () -> ScenePreview.targetHeight(JsonFields.of(JsonFields.parseObject("{\"height_blocks\": [1, 9]}"))));
 		assertThrows(RuntimeException.class, () -> ScenePreview.targetHeight(JsonFields.of(JsonFields.parseObject("{\"height\": 1}"))));
+	}
+
+	@Test
+	void aResetCanAskForTheSceneWithoutHoney() {
+		// Fly-brain audit 12: live runs score no-honey scenes too.
+		ScenePreview empty = ScenePreview.of(LEVEL3, ResolvedConfig.Target.FLOOR, false, 778, 0);
+
+		assertNull(empty.scene().plan().target());
+		assertNotNull(empty.viewpoint());
+		assertTrue(ScenePreview.targetPresent(JsonFields.of(JsonFields.parseObject("{}"))));
+		assertFalse(ScenePreview.targetPresent(JsonFields.of(JsonFields.parseObject("{\"present\": false}"))));
+		assertEquals(IntRange.of(2), ScenePreview.targetHeight(JsonFields.of(JsonFields.parseObject("{\"height_blocks\": 2, \"present\": true}"))));
 	}
 }

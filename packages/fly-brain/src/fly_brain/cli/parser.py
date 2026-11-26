@@ -242,9 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
     live.add_argument("--dagger-round", type=int, default=1, help="round number in clip ids")
     live.add_argument(
         "--target-height",
-        default="0",
+        default="0-2",
         help="honey height above the floor in blocks, a number or a MIN-MAX range drawn per"
-        " scene (for example 1-3); default 0, on the floor",
+        " scene; default 0-2, as level-1 data draws it",
     )
     live.add_argument(
         "--inputs",
@@ -291,7 +291,16 @@ def build_parser() -> argparse.ArgumentParser:
     live.add_argument("--scene", default='{"preset": "level1"}', help="scene recipe as JSON")
     live.add_argument("--seed", type=int, required=True)
     live.add_argument("--scene-indexes", default="0", help="comma-separated, or FIRST-LAST")
-    live.add_argument("--max-steps", type=int, default=200)
+    live.add_argument(
+        "--start-mode",
+        choices=("turned", "random", "behind", "no_honey"),
+        default="turned",
+        help="turned (90° to a side, the standard), random heading, behind (honey in the blind"
+        " sector) or no_honey (the scene without honey)",
+    )
+    live.add_argument(
+        "--max-steps", type=int, help="default: the start mode's clip length (200, or 400)"
+    )
     live.add_argument("--reach-distance", type=float, default=1.5)
     live.add_argument("--cube-face-size", type=int, default=1024)
     live.add_argument("--out-dir", required=True, type=Path, help="episodes and summary go here")
