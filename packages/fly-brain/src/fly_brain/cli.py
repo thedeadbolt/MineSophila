@@ -565,6 +565,12 @@ def _parser() -> argparse.ArgumentParser:
     frames.add_argument("--tick-stride", type=int, default=10)
     frames.add_argument("--max-per-clip", type=int, default=24)
     frames.add_argument("--workers", type=int, default=8)
+    coarsen = commands.add_parser(
+        "coarsen-frames", help="area-average a frame cache to a coarser resolution"
+    )
+    coarsen.add_argument("cache", type=Path)
+    coarsen.add_argument("--out", required=True, type=Path)
+    coarsen.add_argument("--extra-factor", required=True, type=int)
     heatmap = commands.add_parser(
         "train-heatmap",
         help="train and evaluate the non-fly honey heatmap (U-Net) on a frame cache",
@@ -4616,6 +4622,12 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 json.dumps(build_frame_cache(args.datasets, args.out, spec, args.workers), indent=2)
             )
+            return 0
+        if args.command == "coarsen-frames":
+            from fly_brain.datasets.frames import coarsen_frame_cache
+
+            metadata = coarsen_frame_cache(args.cache, args.out, args.extra_factor)
+            print(json.dumps(metadata, indent=2))
             return 0
         if args.command == "train-heatmap":
             from fly_brain.experiments.heatmap import load_config, run

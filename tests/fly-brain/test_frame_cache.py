@@ -11,6 +11,7 @@ from fly_brain.datasets.frames import (
     FrameCacheSpec,
     angular_error_deg,
     build_frame_cache,
+    coarsen_frame_cache,
     panorama_angles,
 )
 
@@ -168,3 +169,23 @@ def test_a_split_selects_its_rows(tmp_path: Path) -> None:
     cache = FrameCache.load(tmp_path / "cache")
     assert cache.rows("train").tolist() == [0, 1, 2]
     assert cache.rows("test").tolist() == []
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_coarser_cache_area_averages_an_existing_one(tmp_path: Path) -> None:
+    """Fly-eye-like resolutions (5 degrees a pixel at 1/40) come from a finer cache, exactly."""
+    build_frame_cache(
+        [_dataset(tmp_path / "dataset")],
+        tmp_path / "fine",
+        FrameCacheSpec(factor=2, tick_stride=2),
+        workers=1,
+    )
+    coarsen_frame_cache(tmp_path / "fine", tmp_path / "coarse", 2)
+    fine = FrameCache.load(tmp_path / "fine")
+    coarse = FrameCache.load(tmp_path / "coarse")
+    assert coarse.images.shape == (4, HEIGHT // 4, WIDTH // 4, 3)
+    expected = fine.masks[1].astype(float).reshape(HEIGHT // 4, 2, WIDTH // 4, 2).mean((1, 3))
+    assert np.abs(coarse.masks[1] - expected).max() <= 0.5
+    assert coarse.metadata["spec"]["factor"] == 4
+    assert coarse.metadata["coarsened_from"] == str(tmp_path / "fine")
+    assert coarse.labels["tick"].tolist() == fine.labels["tick"].tolist()

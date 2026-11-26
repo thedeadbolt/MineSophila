@@ -260,3 +260,40 @@ def build_frame_cache(
     }
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     return metadata
+
+
+def coarsen_frame_cache(
+    source: Path, out: Path, extra_factor: int, chunk: int = 512
+) -> dict[str, Any]:
+    """Area-average an existing cache by ``extra_factor`` more: the same frames and labels at
+    a coarser resolution (``factor`` times ``extra_factor``), without decoding the videos."""
+    fine = FrameCache.load(source)
+    count, height, width = fine.masks.shape
+    if extra_factor < 1 or height % extra_factor or width % extra_factor:
+        raise ValueError(f"{height}x{width} frames do not divide by {extra_factor}")
+    h, w = height // extra_factor, width // extra_factor
+    out.mkdir(parents=True, exist_ok=True)
+    images = np.lib.format.open_memmap(
+        out / "images.npy", mode="w+", dtype=np.uint8, shape=(count, h, w, 3)
+    )
+    masks = np.lib.format.open_memmap(
+        out / "masks.npy", mode="w+", dtype=np.uint8, shape=(count, h, w)
+    )
+    for start in range(0, count, chunk):
+        end = min(count, start + chunk)
+        block = np.asarray(fine.images[start:end], np.float32).reshape(
+            end - start, h, extra_factor, w, extra_factor, 3
+        )
+        images[start:end] = np.round(block.mean((2, 4))).astype(np.uint8)
+        mask = np.asarray(fine.masks[start:end], np.float32).reshape(
+            end - start, h, extra_factor, w, extra_factor
+        )
+        masks[start:end] = np.round(mask.mean((2, 4))).astype(np.uint8)
+    images.flush()
+    masks.flush()
+    np.savez(out / "labels.npz", allow_pickle=False, **fine.labels)
+    metadata = dict(fine.metadata)
+    metadata["spec"] = {**metadata["spec"], "factor": metadata["spec"]["factor"] * extra_factor}
+    metadata["coarsened_from"] = str(source)
+    (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    return metadata

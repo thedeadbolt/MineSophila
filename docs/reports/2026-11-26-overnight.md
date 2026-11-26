@@ -113,6 +113,33 @@ training.
   the smoke test frames, as expected.
 - Lint, format and strict pyright pass on the new code; fly-brain suite 272 passed.
 
+### v1 on the level-1 data (finished clips of the stopped run)
+
+- **Data:** 1,188 clips from 297 scenes, every 5th tick (at most 40 frames a clip): 16,406
+  frames at 1/8 resolution (310x160, 1° a pixel). Split by scene: 203 train, 37 validation,
+  57 test scenes (10,573 / 2,286 / 3,547 frames). Cache
+  `/mnt/fastvault/minesophila/derived/frames/l1-v1-partial-f8-s5`.
+- **Model:** U-Net 16/32/64 channels, 4,000 steps of batch 32 (58 min on the RX 7600), best
+  validation at step 3,250. Run folder `/mnt/fastvault/minesophila/runs/heatmap/l1-v1-f8`
+  (report.json, checkpoint.npz, log.txt, test_predictions.npz).
+- **Test results (57 scenes, 1,764 honey-visible and 1,783 honey-absent frames):**
+
+| | heatmap U-Net | colour only |
+|---|---|---|
+| presence balanced accuracy | **0.9997** (95% CI over scenes 0.999–1.000) | 0.984 (0.976–0.990) |
+| recall / false alarms | 100% / 0.06% (1 frame) | 96.7% / 0% |
+| direction error median (p90) | **0.17° (0.32°)** | 4.4° (17°) |
+| 0–6 blocks: median error | 0.17° | 8.0° |
+| 10–16 blocks: recall, median error | 100%, 0.19° | 88%, 1.5° |
+
+- **Reading:** level 1 is solved by an ordinary vision model: sub-pixel direction (a pixel is
+  1°) and essentially no false alarms. Colour alone already detects most honey, but places
+  it badly when the honey is near (it lights up the whole yellow blob and its edges) and
+  misses some far honey.
+- **What level 1 does not test:** the honey is never beyond ~16 blocks (no frame under 2.5°),
+  nothing else is honey-coloured, and nothing hides it. These results say nothing about
+  look-alikes, distance or occlusion.
+
 ## 5. Fly-brain audit
 
 Done by a subagent, read-only, as a local issue tree: `docs/issues/fly-brain-audit/`
