@@ -579,6 +579,7 @@ def _parser() -> argparse.ArgumentParser:
     eye_check.add_argument("--config", required=True, type=Path, help="a spatial experiment config")
     eye_check.add_argument("--run-dir", required=True, type=Path)
     eye_check.add_argument("--bootstrap", type=int, default=1000)
+    eye_check.add_argument("--channels", choices=("receptors", "rgb"), default="receptors")
     heatmap = commands.add_parser(
         "train-heatmap",
         help="train and evaluate the non-fly honey heatmap (U-Net) on a frame cache",
@@ -4642,7 +4643,12 @@ def main(argv: list[str] | None = None) -> int:
 
             model_config, training_config = _load_spatial_config(args.config)
             eye_check_run(
-                args.cache, model_config, training_config, args.run_dir, bootstrap=args.bootstrap
+                args.cache,
+                model_config,
+                training_config,
+                args.run_dir,
+                bootstrap=args.bootstrap,
+                channels=args.channels,
             )
             return 0
         if args.command == "train-heatmap":

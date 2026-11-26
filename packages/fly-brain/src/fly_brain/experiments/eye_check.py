@@ -53,13 +53,20 @@ def pixel_of_angles(
 
 
 def sample_cache(
-    cache: FrameCache, chunk: int = 512
+    cache: FrameCache, chunk: int = 512, channels: str = "receptors"
 ) -> tuple[NDArray[np.float32], NDArray[np.float32], Any]:
-    """Receptor activations ``(frames, ommatidia, channels)`` and honey coverage per ommatidium."""
+    """Activations ``(frames, ommatidia, channels)`` and honey coverage per ommatidium.
+
+    ``channels``: ``receptors`` (R1-6, R7, R8 through the spectral model, as the connectome
+    gets them) or ``rgb`` (linear RGB through the same lattice and acceptance, to separate
+    what the sampling costs from what the spectral transform costs)."""
+    if channels not in ("receptors", "rgb"):
+        raise ValueError(f"unknown eye-check channels {channels!r}")
     from fly_vision.config import FlyVisionConfig
-    from fly_vision.eye import FlyEye
+    from fly_vision.eye import FlyEye, linearise
     from fly_vision.lattice import default_lattice
     from fly_vision.projection import honey_factory_panorama
+    from fly_vision.sampler import apply_sampling
 
     count, height, width = cache.masks.shape
     lattice = default_lattice()
@@ -71,6 +78,9 @@ def sample_cache(
         masks = np.asarray(cache.masks[start : start + chunk], np.float64) / 255.0
         for offset in range(len(images)):
             values, cover = eye.sample_arrays(images[offset], masks[offset])
+            if channels == "rgb":
+                sampled = apply_sampling(eye.sm, linearise(images[offset]))
+                values = np.where(eye.sm.valid[:, None], sampled, 0.0).astype(np.float32)
             if activations is None:
                 activations = np.zeros((count, *values.shape), np.float32)
             activations[start + offset] = values
@@ -86,13 +96,14 @@ def run(
     run_dir: Path,
     *,
     bootstrap: int = 1000,
+    channels: str = "receptors",
 ) -> dict[str, Any]:
     run_dir.mkdir(parents=True, exist_ok=True)
     started = time.time()
     cache = FrameCache.load(cache_dir)
     meta = cache.metadata
     factor, width, height = meta["spec"]["factor"], meta["source_width"], meta["source_height"]
-    activations, coverage, (eye, lattice) = sample_cache(cache)
+    activations, coverage, (eye, lattice) = sample_cache(cache, channels=channels)
     from fly_vision.projection import to_unit
 
     directions = to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]).astype(
@@ -142,6 +153,7 @@ def run(
             "ommatidia": int(directions.shape[0]),
             "valid": int(valid.sum()),
             "channels": int(activations.shape[2]),
+            "kind": channels,
         },
         "model": asdict(model_config),
         "training": {
