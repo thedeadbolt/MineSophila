@@ -9,6 +9,7 @@ from fly_brain.cli.clips import (
     merge_clip_caches_command,
     prepare_clips_command,
     prepare_connectome_clips_command,
+    prepare_label_clips_command,
     prepare_port_clips_command,
     prepare_receptor_clips_command,
     probe_clip_features_command,
@@ -59,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "prepare-label-clips":
+            return prepare_label_clips_command(args)
         if args.command == "prepare-receptor-clips":
             return prepare_receptor_clips_command(args)
         if args.command == "prepare-port-clips":

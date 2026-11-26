@@ -95,6 +95,16 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument("--frontend-checkpoint", type=Path, help=FRONTEND_HELP)
     port_clips.add_argument("--prediction-batch-size", type=int, default=64)
     port_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
+    label_clips = commands.add_parser(
+        "prepare-label-clips",
+        help="cache clip labels and senses only (no video, no eye): compass fits, senses-only",
+    )
+    label_clips.add_argument("dataset", type=Path)
+    label_clips.add_argument("--out", required=True, type=Path)
+    label_clips.add_argument("--frame-selection", choices=("all", "tick"), default="tick")
+    label_clips.add_argument(
+        "--partial", action="store_true", help="accept a stopped run's finished clips"
+    )
     receptor_clips = commands.add_parser(
         "prepare-receptor-clips",
         help="cache raw receptor values (and downscaled panoramas) per clip frame, no frontend",
@@ -373,7 +383,12 @@ def build_parser() -> argparse.ArgumentParser:
     integrator.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     integrator.add_argument("--connectome-root", required=True, type=Path)
     integrator.add_argument("--config", required=True, type=Path, help="connectome clip config")
-    integrator.add_argument("--initial-checkpoint", required=True, type=Path)
+    integrator.add_argument(
+        "--initial-checkpoint", type=Path, help="start gains (default: fresh, audit 10)"
+    )
+    integrator.add_argument(
+        "--maximum-edge-gain", type=float, help="override the config's gain cap for the fit"
+    )
     integrator.add_argument("--fit-config", required=True, type=Path)
     integrator.add_argument("--out", required=True, type=Path)
     temporal = commands.add_parser("train-recurrent")

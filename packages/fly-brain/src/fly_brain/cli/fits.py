@@ -596,14 +596,24 @@ def _compass_circuit(
 
 
 def fit_compass_integrator_command(args: argparse.Namespace) -> int:
+    """Fit the compass as an angular integrator on recorded yaw (ADR 0028). Without
+    ``--initial-checkpoint`` the fit starts from fresh gains, so no earlier (archived) run is
+    needed (audit 10); ``--maximum-edge-gain`` raises the gain cap to test whether the fit
+    still wants stronger synapses."""
     started = time.perf_counter()
     model_config, _, _ = load_connectome_clip_config(args.config)
+    if args.maximum_edge_gain is not None:
+        model_config = replace(model_config, maximum_edge_gain=args.maximum_edge_gain)
     fit_config, harmonic = _load_integrator_fit_config(args.fit_config)
     layout = sensor_layout(args.layout_cache)
     graph, _, _, _, compiler = build_connectome(layout, args.connectome_root, model_config)
     brain = compiler.compile()
     circuit, groups, members, _ = _compass_circuit(brain, graph, args.connectome_root)
-    values, _ = load_checkpoint(args.initial_checkpoint)
+    values = (
+        load_checkpoint(args.initial_checkpoint)[0]
+        if args.initial_checkpoint is not None
+        else {"edge_gain": np.asarray(brain.initialize_parameters(0).edge_gain)}
+    )
     maximum = circuit.maximum_gain
     start = maximum / (1.0 + np.exp(-np.asarray(values["edge_gain"], dtype=np.float64)))
     _, angles = compass_layout(brain, graph, args.connectome_root)
@@ -636,11 +646,18 @@ def fit_compass_integrator_command(args: argparse.Namespace) -> int:
     output = {
         "format": "fly-brain-compass-integrator-v1",
         "git_revision": git_revision(),
-        "initial_checkpoint": {
-            "path": str(args.initial_checkpoint),
-            "sha256": file_sha256(args.initial_checkpoint),
-        },
+        "initial_checkpoint": (
+            None
+            if args.initial_checkpoint is None
+            else {
+                "path": str(args.initial_checkpoint),
+                "sha256": file_sha256(args.initial_checkpoint),
+            }
+        ),
+        "maximum_edge_gain": maximum,
+        "gains_at_cap": int(np.sum(np.asarray(list(fit.gains.values())) > 0.975 * maximum)),
         "yaw_cache": str(args.yaw_cache),
+        "yaw_cache_source": dataset.metadata.get("source_dataset_id"),
         "fit_config": json.loads(args.fit_config.read_text()),
         "initial_ring": {
             "harmonic_eigenvalue": ring.harmonic_eigenvalue,

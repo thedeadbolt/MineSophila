@@ -273,6 +273,20 @@ def prepare_port_clips_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def prepare_label_clips_command(args: argparse.Namespace) -> int:
+    """Labels, senses and teacher commands of every clip, without vision (audit 10)."""
+    converted = convert_honey_factory_clips(
+        args.dataset,
+        args.out,
+        matrix_cache=args.out.parent,
+        frame_selection=args.frame_selection,
+        labels_only=True,
+        allow_partial=args.partial,
+    )
+    print(f"wrote {converted.clip_count} clips and {converted.frame_count} frames", flush=True)
+    return 0
+
+
 def prepare_receptor_clips_command(args: argparse.Namespace) -> int:
     """A clip cache of raw receptor values (every site and channel) for the receptor GRU
     control, and, with ``--panorama-factor``, the downscaled panoramas for the CNN + GRU, on
