@@ -518,3 +518,32 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
     - the client gametests' golden images (they need the game);
     - an end-to-end training run through the new report sections;
     - the camera's direction from the honey, which is not reported.
+
+## 2026-11-25: The teacher must see what the fly could; search scans, then walks
+
+- **Decision:**
+  - The teacher counts the honey as seen only once its visible part spans at least 2.5°
+    (`clips.teacher.min_visible_degrees`, chosen by the user as about half the 5.4°
+    ommatidial spacing; configurable per dataset).
+  - With no honey in mind, the hybrid teacher scans the camera's blind sector, then walks to
+    ground it has not searched (within about 23 blocks, where honey still spans 2.5°) and
+    scans again. It used to only wander.
+  - Search and no-honey clips last 400 ticks (were 200 and 32).
+  - Also fixed: grass floors always failed the in-game arena check (`WORLD_MISMATCH`), because
+    the floor palette spelled grass without its block state. Two of six smoke instances crashed.
+- **Why:** the user saw that searching without honey walked to an edge and that the teacher
+  reacted to honey far beyond what the fly's eye resolves. Labels built on information the
+  model never receives can only be learned as noise.
+- **Evidence:** the level-3 bench in `docs/issues/dataset-bias/13.md`. At 400 ticks
+  scan-then-search finds honey 18/19 from visible starts and 53/57 from hidden ones, against
+  19/19 and 54/57 for wandering. At 200 ticks every teacher missed about 30% of hidden
+  starts, A* included. The smoke crash: exactly the two grass-floor scenes (s9, s10) failed.
+- **Consequences:**
+  - The teacher no longer finds honey every time when it starts hidden (about 93% in 400
+    ticks on level 3). Without cheating this is a limit, not a bug: a searcher that knows
+    only what it has seen can run out of time. Every tick's label is still right for what was
+    seen.
+  - Approach labels start later for far honey (beyond about 23 blocks).
+  - No-honey and search clips are twice as long, so generation takes longer.
+  - Live evaluation should allow 400-tick episodes to match.
+  - Not yet checked in the game; the level-1 smoke dataset is the first check.

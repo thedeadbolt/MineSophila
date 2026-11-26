@@ -24,3 +24,4 @@ opened.
 | [10](10.md) | Approach clips keep running while the teacher stands at the honey | medium | fixed | #47 |
 | [11](11.md) | One lighting condition and one floor for levels 1–4 | medium | fixed | not yet |
 | [12](12.md) | Eight correlated viewpoints per scene: count scenes, not images | medium | fixed | #48 |
+| [13](13.md) | The teacher sees honey the fly's eye cannot resolve, and searches by wandering | high | fixed | not yet |
