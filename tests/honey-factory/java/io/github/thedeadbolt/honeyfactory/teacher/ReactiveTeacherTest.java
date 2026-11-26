@@ -120,7 +120,10 @@ class ReactiveTeacherTest {
 	}
 
 	/** One closed-loop run where the honey counts as visible only along a clear line of sight. */
-	record Outcome(int reachedTick, int bumpedTicks, int ticks, int firstSeen) {
+	record Outcome(int reachedTick, int bumpedTicks, int ticks, int firstSeen, int plannedTicks) {
+		Outcome(int reachedTick, int bumpedTicks, int ticks, int firstSeen) {
+			this(reachedTick, bumpedTicks, ticks, firstSeen, 0);
+		}
 	}
 
 	static boolean inSight(Grids grid, CameraPose pose, int[] honey) {
@@ -146,6 +149,7 @@ class ReactiveTeacherTest {
 		SeenMap seen = new SeenMap(grid.core);
 		HoneyMemory memory = new HoneyMemory();
 		int bumped = 0;
+		int planned = 0;
 		int firstSeen = -1;
 		for (int tick = 1; tick <= ticks; tick++) {
 			boolean visible = inSight(grid, body.pose(), honey);
@@ -155,16 +159,18 @@ class ReactiveTeacherTest {
 
 			TeacherInput input = Perception.perceive(tick, body.pose(), body.senses(), honey, visible ? 1000 : 0, context, seen, memory);
 			if (TrackBehaviour.reached(input.pose(), honey, context)) {
-				return new Outcome(tick, bumped, tick, firstSeen);
+				return new Outcome(tick, bumped, tick, firstSeen, planned);
 			}
 
-			body.step(teacher.decide(input).command());
+			Teacher.Decision decision = teacher.decide(input);
+			planned += decision.planned() ? 1 : 0;
+			body.step(decision.command());
 			if (body.senses().bumped()) {
 				bumped++;
 			}
 		}
 
-		return new Outcome(-1, bumped, ticks, firstSeen);
+		return new Outcome(-1, bumped, ticks, firstSeen, planned);
 	}
 
 	/**
@@ -240,6 +246,7 @@ class ReactiveTeacherTest {
 		java.util.SplittableRandom random = new java.util.SplittableRandom(4242);
 		int reactive = 0;
 		int hybrid = 0;
+		int planned = 0;
 		int trials = 0;
 		while (trials < 30) {
 			// A U opening away from the honey: the body starts inside it, the honey lies behind its back wall.
@@ -260,14 +267,21 @@ class ReactiveTeacherTest {
 			grid.wall(honey[0], honey[2], 1);
 			CameraPose start = new CameraPose(cx + 0.5, 1.0, back - 1.5, 0.0f, 0.0f);
 			trials++;
-			if (sighted(grid, honey, start, 400, new ReactiveTeacher(60)).reachedTick() > 0) {
+			Outcome local = sighted(grid, honey, start, 400, new ReactiveTeacher(60));
+			if (local.reachedTick() > 0) {
 				reactive++;
 			}
 
-			if (sighted(grid, honey, start, 400, new HybridTeacher(60)).reachedTick() > 0) {
+			// Fly-brain approach issue 4: A* ticks are labelled, the reactive teacher has none.
+			assertEquals(0, local.plannedTicks());
+			Outcome planner = sighted(grid, honey, start, 400, new HybridTeacher(60));
+			planned += planner.plannedTicks();
+			if (planner.reachedTick() > 0) {
 				hybrid++;
 			}
 		}
+
+		assertTrue(planned > 0, "the hybrid labelled no planned tick in a U trap");
 
 		System.out.println("U traps: reactive " + reactive + "/" + trials + ", hybrid " + hybrid + "/" + trials);
 		assertTrue(hybrid >= trials * 9 / 10, "hybrid " + hybrid + "/" + trials);

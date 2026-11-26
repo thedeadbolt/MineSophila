@@ -212,6 +212,7 @@ def senses_only_config(
         include_hidden=config.action_include_hidden,
         action_beliefs=config.action_beliefs,
         clip_type_shares=dict(config.action_clip_type_shares),
+        exclude_planned=config.action_exclude_planned,
     )
 
 
@@ -391,6 +392,7 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             mask_final_linger=model_config.action_mask_final_linger,
             beliefs=model_config.action_beliefs,
             clip_type_shares=model_config.action_clip_type_shares or None,
+            exclude_planned=model_config.action_exclude_planned,
         )
     )
     train_clearance = (
@@ -489,6 +491,9 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             "frame_share_by_clip_type": dataset.clip_type_frame_shares(
                 "train", model_config.action_beliefs
             ),
+            # Approach issue 4: ticks the teacher planned over its map.
+            "planned_share": dataset.planned_share("train"),
+            "action_exclude_planned": model_config.action_exclude_planned,
             "action_clip_type_shares": model_config.action_clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],

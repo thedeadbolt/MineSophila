@@ -86,18 +86,26 @@ public record FrameRecord(
 		 * Whether this tick comes after the clip reached the honey: an approach runs on a few
 		 * ticks standing at it (dataset bias 10), which trainers should not imitate as stopping.
 		 */
-		boolean linger
+		boolean linger,
+		/** Whether the teacher's command came from planning over its map (fly-brain approach issue 4). */
+		boolean planned
 	) {
+		/** Tick labels before planned ticks were labelled. */
+		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
+			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage, @Nullable ClearanceRays clearance, boolean linger) {
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, clearance, linger, false);
+		}
+
 		/** Tick labels without clearance rays, as recorded before ADR 0034. */
 		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
 			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage) {
-			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, null, false);
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, null, false, false);
 		}
 
 		/** Tick labels before linger ticks were labelled. */
 		public TickLabels(long serverTick, double[] velocity, BodySenses senses, @Nullable MotorCommand executed, @Nullable MotorCommand teacher, @Nullable TeacherMode mode,
 			@Nullable Belief belief, boolean drifting, @Nullable Driver driver, boolean guarded, double coverage, @Nullable ClearanceRays clearance) {
-			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, clearance, false);
+			this(serverTick, velocity, senses, executed, teacher, mode, belief, drifting, driver, guarded, coverage, clearance, false, false);
 		}
 	}
 
@@ -149,6 +157,10 @@ public record FrameRecord(
 
 			if (labels.linger()) {
 				tick.addProperty("linger", true);
+			}
+
+			if (labels.planned()) {
+				tick.addProperty("planned", true);
 			}
 
 			json.add("tick_labels", tick);
@@ -251,7 +263,7 @@ public record FrameRecord(
 
 		return new TickLabels(labels.integer("server_tick", 0, Long.MAX_VALUE), labels.decimals("velocity", 3), senses(labels.object("senses")), executed, teacher, mode, belief,
 			drifting, driver, guarded, labels.decimal("coverage", 0.0, 1.0), labels.has("clearance") ? ClearanceRays.fromJson(labels.object("clearance")) : null,
-			labels.bool("linger", false));
+			labels.bool("linger", false), labels.bool("planned", false));
 	}
 
 	private static BodySenses senses(JsonFields senses) {

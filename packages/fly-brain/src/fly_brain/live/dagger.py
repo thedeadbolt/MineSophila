@@ -128,6 +128,7 @@ class DaggerRecorder:
                 cleared,
                 truth_distance(truth),
                 _belief_code(teacher_label),
+                bool((teacher_label or {}).get("planned", False)),
             )
         )
 
@@ -161,6 +162,7 @@ class DaggerRecorder:
             clearance_mask=np.array([row[6] for row in rows], dtype=np.bool_),
             distance=np.array([row[7] for row in rows], dtype=np.float32),
             belief=np.array([row[8] for row in rows], dtype=np.int8),
+            planned=np.array([row[9] for row in rows], dtype=np.bool_),
             clip_ids=tuple(str(clip["clip_id"]) for clip in self._clips),
             scene_ids=tuple(str(clip["scene_id"]) for clip in self._clips),
             splits=tuple("train" for _ in self._clips),
@@ -217,6 +219,7 @@ def merge_clip_caches(datasets: Sequence[CachedClipDataset]) -> CachedClipDatase
         linger=np.concatenate([d.linger for d in datasets]),
         belief=np.concatenate([d.belief for d in datasets]),
         visible_degrees=np.concatenate([d.visible_degrees for d in datasets]),
+        planned=np.concatenate([d.planned for d in datasets]),
         clip_ids=tuple(c for d in datasets for c in d.clip_ids),
         scene_ids=tuple(c for d in datasets for c in d.scene_ids),
         splits=tuple(c for d in datasets for c in d.splits),

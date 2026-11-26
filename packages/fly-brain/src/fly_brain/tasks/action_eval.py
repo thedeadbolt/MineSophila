@@ -33,6 +33,7 @@ class ActionEvaluation:
     mask: NDArray[np.bool_]  # (B, T) scored frames
     visible: NDArray[np.bool_]  # (B, T)
     belief: NDArray[np.int8]  # (B, T), -1 unknown
+    planned: NDArray[np.bool_]  # (B, T), the teacher's command was planned over its map
     distance: NDArray[np.float32]  # (B, T), NaN unknown
     clip_types: tuple[str, ...]  # (B,)
     scene_ids: tuple[str, ...]  # (B,)
@@ -74,6 +75,9 @@ def evaluate_clip_actions(
         "all": _score(values, layout, everything),
         "visible": _score(values, layout, layout.visible),
         "hidden": _score(values, layout, ~layout.visible),
+        # Approach issue 4: ticks the teacher planned over its map, a student cannot copy.
+        "planned": _score(values, layout, layout.planned),
+        "not_planned": _score(values, layout, ~layout.planned),
         "by_belief": {
             name: _score(values, layout, layout.belief == code) for name, code in _BELIEFS.items()
         },

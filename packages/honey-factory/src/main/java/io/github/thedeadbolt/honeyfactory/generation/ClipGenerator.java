@@ -767,7 +767,8 @@ public final class ClipGenerator implements Generator {
 			boolean guarded) {
 			return new FrameRecord.TickLabels(step.truth().serverTick(), step.truth().velocity(), step.senses(), executed, decision == null ? null : decision.command(),
 				decision == null ? null : decision.mode(), decision == null ? null : decision.belief(), drifting, driver, guarded, this.coverage,
-				Clearance.cast(this.scene.grid, ClipGenerator.this.arena.core(), step.truth().pose()), this.reachedTick >= 0);
+				Clearance.cast(this.scene.grid, ClipGenerator.this.arena.core(), step.truth().pose()), this.reachedTick >= 0,
+				decision != null && decision.planned());
 		}
 
 		private void record(int tick, int subFrame, ClipEnvironment.Frame captured, FrameRecord.@Nullable TickLabels labels) {

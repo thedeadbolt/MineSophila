@@ -76,6 +76,19 @@ def clip_beliefs(
     return codes
 
 
+def clip_planned(
+    records: Sequence[Mapping[str, Any]], source: NDArray[np.int64]
+) -> NDArray[np.bool_]:
+    """Per row, whether the command the teacher chose from it was planned (``planned`` in the
+    command's tick labels, moved with the command; approach issue 4)."""
+    planned = np.zeros(len(records), dtype=np.bool_)
+    for row, index in enumerate(source):
+        if index >= 0:
+            labels = cast(dict[str, Any], records[int(index)].get("tick_labels") or {})
+            planned[row] = bool(labels.get("planned", False))
+    return planned
+
+
 def teacher_visibility(
     records: Sequence[Mapping[str, Any]],
     *,
@@ -195,6 +208,9 @@ class CachedClipDataset:
     # (frames,): the honey's visible size in degrees (side of a square of its solid angle),
     # NaN when unknown.
     visible_degrees: NDArray[np.float32] = dataclass_field(default_factory=_no_distance)
+    # (frames,): the row's command came from the teacher planning over its map (approach
+    # issue 4), which a student without a map cannot reproduce. All False when unknown.
+    planned: NDArray[np.bool_] = dataclass_field(default_factory=_no_clearance_mask)
 
     def __post_init__(self) -> None:
         sensory = np.asarray(self.sensory_features, dtype=np.float32)
@@ -255,6 +271,13 @@ class CachedClipDataset:
             raise ValueError("cached clip beliefs and visible angles must name every frame")
         if np.any((belief < -1) | (belief > 2)):
             raise ValueError("cached clip beliefs must be -1, 0, 1 or 2")
+        planned = (
+            np.zeros(frames, dtype=np.bool_)
+            if np.size(self.planned) == 0
+            else np.asarray(self.planned, dtype=np.bool_)
+        )
+        if planned.shape != (frames,):
+            raise ValueError("cached clip planned flags must name every frame")
         if distance.shape != (frames,) or np.any(distance[np.isfinite(distance)] < 0):
             raise ValueError("cached clip distances must name every frame and not be negative")
         numerical = (sensory, context, presence, direction, actions, clearance)
@@ -287,6 +310,7 @@ class CachedClipDataset:
             ("linger", linger),
             ("belief", belief),
             ("visible_degrees", degrees),
+            ("planned", planned),
         ):
             object.__setattr__(self, name, readonly(value))
 
@@ -476,6 +500,11 @@ class CachedClipDataset:
             weights[chosen] = shares[clip_type] / total * count / int(chosen.sum())
         return weights
 
+    def planned_share(self, split: str) -> float:
+        """The share of the split's labelled, not lingering frames whose command was planned."""
+        labelled = self._split_frames(split) & self.teacher_action_mask & ~self.linger
+        return float(self.planned[labelled].mean()) if labelled.any() else 0.0
+
     @property
     def has_beliefs(self) -> bool:
         return bool(np.any(self.belief >= 0))
@@ -494,6 +523,7 @@ class CachedClipDataset:
             mask=targets.mask,
             visible=self._padded(split, self.visible, False),
             belief=self._padded(split, self.belief, np.int8(-1)),
+            planned=self._padded(split, self.planned, False),
             distance=self._padded(split, self.distance, np.float32(np.nan)),
             clip_types=tuple(self.clip_types[i] for i in selected),
             scene_ids=tuple(self.scene_ids[i] for i in selected),
@@ -608,6 +638,7 @@ class CachedClipDataset:
         beliefs: Sequence[str] = (),
         clip_type_shares: Mapping[str, float] | None = None,
         every_clip: bool = False,
+        exclude_planned: bool = False,
     ) -> "ClipActionSource":
         """The clips of ``action_batch(split, ...)``, gathered on demand (audit 2): a raw
         receptor cache is too wide to pad every clip at once. ``context_columns`` picks
@@ -628,6 +659,7 @@ class CachedClipDataset:
             pad_to,
             tuple(beliefs),
             dict(clip_type_shares or {}),
+            exclude_planned,
         )
 
     def _action_rows(
@@ -653,8 +685,12 @@ class CachedClipDataset:
             visible[row, :length] = self.visible[start : start + length]
         return visible
 
-    def _action_mask(self, include_hidden: bool, beliefs: Sequence[str] = ()) -> NDArray[np.bool_]:
+    def _action_mask(
+        self, include_hidden: bool, beliefs: Sequence[str] = (), exclude_planned: bool = False
+    ) -> NDArray[np.bool_]:
         mask = np.asarray(self.teacher_action_mask, dtype=np.bool_)
+        if exclude_planned:
+            mask = mask & ~self.planned
         if not include_hidden:
             mask = mask & np.asarray(self.visible, dtype=np.bool_)
         if beliefs:
@@ -697,6 +733,7 @@ class CachedClipDataset:
         mask_linger: bool = True,
         beliefs: Sequence[str] = (),
         clip_type_shares: Mapping[str, float] | None = None,
+        exclude_planned: bool = False,
     ) -> ActionTargets:
         """Teacher commands for every clip of ``split``, row-aligned with ``batch(split)``.
 
@@ -713,7 +750,7 @@ class CachedClipDataset:
             raise ValueError(f"cached clip dataset has no {split!r} clips")
         lengths = [int(self.offsets[index + 1] - self.offsets[index]) for index in selected]
         maximum = max(lengths)
-        labelled = self._action_mask(include_hidden, beliefs)
+        labelled = self._action_mask(include_hidden, beliefs, exclude_planned)
         actions = np.zeros(
             (len(selected), maximum, self.teacher_actions.shape[1]), dtype=np.float32
         )
@@ -765,6 +802,7 @@ class CachedClipDataset:
             linger=self.linger,
             belief=self.belief,
             visible_degrees=self.visible_degrees,
+            planned=self.planned,
             clip_ids=np.asarray(self.clip_ids),
             scene_ids=np.asarray(self.scene_ids),
             splits=np.asarray(self.splits),
@@ -803,6 +841,7 @@ class CachedClipDataset:
                     if "visible_degrees" in values.files
                     else _no_distance()
                 ),
+                planned=(values["planned"] if "planned" in values.files else _no_clearance_mask()),
             )
 
 
@@ -819,6 +858,7 @@ class ClipActionSource:
     pad_to: int = 1
     beliefs: tuple[str, ...] = ()
     clip_type_shares: dict[str, float] = dataclass_field(default_factory=dict[str, float])
+    exclude_planned: bool = False
 
     def __post_init__(self) -> None:
         width = self.dataset.motion_context.shape[1]
@@ -968,6 +1008,7 @@ _ALIGNED_CLIP_FIELDS = (
     "linger",
     "belief",
     "visible_degrees",
+    "planned",
     "clip_ids",
     "scene_ids",
     "splits",
@@ -1048,6 +1089,7 @@ def combine_clip_features(
         linger=first.linger,
         belief=first.belief,
         visible_degrees=first.visible_degrees,
+        planned=first.planned,
         clip_ids=first.clip_ids,
         scene_ids=first.scene_ids,
         splits=first.splits,
@@ -1137,6 +1179,7 @@ def convert_honey_factory_clips(
     clearance_rows: list[NDArray[np.float32]] = []
     clearance_mask_rows: list[NDArray[np.bool_]] = []
     belief_rows: list[NDArray[np.int8]] = []
+    planned_rows: list[NDArray[np.bool_]] = []
     degree_rows: list[NDArray[np.float32]] = []
     teacher = cast(
         dict[str, Any],
@@ -1214,6 +1257,7 @@ def convert_honey_factory_clips(
         # Linger flags mark commands given after the honey was reached: they move with them.
         linger_rows.append((source >= 0) & lingers[np.maximum(source, 0)])
         belief_rows.append(clip_beliefs(records, source))
+        planned_rows.append(clip_planned(records, source))
         clearance, clearance_mask = clearance_adapter.convert(records)
         clearance_rows.append(clearance)
         clearance_mask_rows.append(clearance_mask)
@@ -1250,6 +1294,7 @@ def convert_honey_factory_clips(
         linger=np.concatenate(linger_rows),
         belief=np.concatenate(belief_rows),
         visible_degrees=np.concatenate(degree_rows),
+        planned=np.concatenate(planned_rows),
         clip_ids=tuple(clip_ids),
         scene_ids=tuple(scene_ids),
         splits=tuple(splits),

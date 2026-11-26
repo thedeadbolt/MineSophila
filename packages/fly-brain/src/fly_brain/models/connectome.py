@@ -111,6 +111,9 @@ class ConnectomeModelConfig:
     # ADR 0035 arm: only frames whose command the teacher chose with these beliefs ("seen",
     # "memory", "none") train the action head. Empty: every belief.
     action_beliefs: tuple[str, ...] = ()
+    # Approach issue 4 arm: leave out of the action loss the ticks the teacher planned over
+    # its map (the hybrid teacher's A* when trapped).
+    action_exclude_planned: bool = False
     # Audit 8: the share of the action loss each clip type gets (normalised over the types
     # present). Empty: frames count equally, so long no-honey clips dominate.
     action_clip_type_shares: dict[str, float] = field(default_factory=dict[str, float])

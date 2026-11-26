@@ -67,6 +67,8 @@ class ActionConfig:
     action_beliefs: tuple[str, ...] = ()
     # Audit 8: the action loss share of each clip type; empty: frames count equally.
     clip_type_shares: dict[str, float] = field(default_factory=dict[str, float])
+    # Approach issue 4 arm: leave the teacher's planned (A*) ticks out of training.
+    exclude_planned: bool = False
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
     @property
@@ -109,6 +111,7 @@ def load_action_config(path: Path, expected_format: str = GRU_FORMAT) -> ActionC
             include_hidden=bool(model.pop("include_hidden", True)),
             copycat_arm=bool(model.pop("copycat_arm", False)),
             action_beliefs=tuple(str(b) for b in model.pop("action_beliefs", ())),
+            exclude_planned=bool(model.pop("exclude_planned", False)),
             clip_type_shares={
                 str(k): float(v) for k, v in dict(model.pop("clip_type_shares", {})).items()
             },
@@ -220,6 +223,7 @@ def _gru(
         pad_to=config.training.truncation_steps,
         beliefs=config.action_beliefs,
         clip_type_shares=config.clip_type_shares,
+        exclude_planned=config.exclude_planned,
     )
     model = RecurrentActionModel(train.input_width, config.action_scales, config.hidden_width)
     result = train_recurrent_actions(model, train, config.training)
@@ -247,6 +251,7 @@ def _gru(
             "frame_share_by_clip_type": dataset.clip_type_frame_shares(
                 "train", config.action_beliefs
             ),
+            "planned_share": dataset.planned_share("train"),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],
@@ -365,6 +370,7 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
             beliefs=config.action_beliefs if train else (),
             clip_type_shares=config.clip_type_shares if train else None,
             every_clip=not train,
+            exclude_planned=config.exclude_planned and train,
         )
         index = source.frame_rows()
         sequence, action, actions = source.targets(index)
@@ -418,6 +424,7 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
             "frame_share_by_clip_type": dataset.clip_type_frame_shares(
                 "train", config.action_beliefs
             ),
+            "planned_share": dataset.planned_share("train"),
             "clip_type_shares": config.clip_type_shares or None,
             "initial_loss": result.losses[0],
             "final_loss": result.losses[-1],

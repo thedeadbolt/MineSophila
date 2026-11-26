@@ -141,7 +141,7 @@ public final class HybridTeacher implements Teacher {
 	}
 
 	private static Decision braked(MotorCommand command, Decision local, TeacherInput input, TeacherContext context) {
-		return new Decision(EdgeBrake.apply(command, input, context), local.mode(), local.belief());
+		return new Decision(EdgeBrake.apply(command, input, context), local.mode(), local.belief(), true);
 	}
 
 	private static double distance(CameraPose pose, int[] cell) {
