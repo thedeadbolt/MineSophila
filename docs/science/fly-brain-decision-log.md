@@ -547,3 +547,33 @@ do not rewrite past ones. If a later decision reverses one, say so in the new en
   - No-honey and search clips are twice as long, so generation takes longer.
   - Live evaluation should allow 400-tick episodes to match.
   - Not yet checked in the game; the level-1 smoke dataset is the first check.
+
+## 2026-11-26: Non-fly vision reference on level 1, and check A (the eye's signal)
+
+- **Decision:** the non-fly reference is a segmentation model: a small U-Net predicting the
+  honey's per-pixel cover from the panorama (trained on the mask video), presence from the
+  heatmap's peak, direction from the blob's weighted centre (`fly-brain train-heatmap`). Check
+  A samples the same frames through the fly-vision eye and trains the spatial graph network on
+  the receptor values (`fly-brain eye-check`).
+- **Data:** the finished clips of the level-1 run that was stopped for low memory: 1,188
+  clips, 297 scenes, 16,406 frames (every 5th tick, at most 40 a clip), split by scene
+  (203 / 37 / 57). Not the planned 2,000 scenes; nothing archived.
+- **Evidence (57 test scenes; 95% intervals over scenes):**
+  - U-Net at 1° a pixel: balanced accuracy 0.9997 (0.999–1.000), median direction 0.17°;
+    colour-only baseline 0.984, 4.4°.
+  - Same U-Net at 5° a pixel (about the fly's ommatidial spacing): 0.995 (0.991–0.998);
+    96.7% recall and ~1° at 10–16 blocks, where colour alone finds 3%.
+  - Fly-eye receptors (R1–6, R7, R8 of 1,724 ommatidia) with a 64-wide, 4-layer spatial net:
+    0.988 (0.977–0.996), 94.7% recall and 1.3° median direction at 10–16 blocks. A small
+    under-trained net gave 70%, so most of the early distance drop was the model. RGB
+    through the same eye: 0.995, 96.1%, 0.6°.
+- **Consequences:**
+  - On level 1 (honey within ~16 blocks) the honey's presence and direction are in the
+    photoreceptor signal. A fly model that fails there loses the information downstream of
+    the eye (first suspect: fly-brain audit issue 4, the scrambled ommatidium-to-photoreceptor
+    mapping), not to the eye's resolution.
+  - The user's resolution hypothesis is not refuted beyond 16 blocks: level 1 has no such
+    frames. It needs level-2+ data with honey farther away.
+  - Level 1 is too easy to rank vision models: everything learned scores above 0.98. Harder
+    data (level 1b look-alikes, level 2+ distance and clutter) is the next test.
+  - Single seed each; the larger eye-check runs were still improving at their last step.
