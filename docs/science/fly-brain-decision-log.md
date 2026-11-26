@@ -694,7 +694,7 @@ The user asked Claude to decide these.
 - **Why:** it handed the brain the honey's position (the 2026-11-25 reset), and the model
   under test still had it set (found today). Keeping it as an arm only invited mistakes.
 
-### 2026-11-26: neuron dynamics that carry the signal (ADR 0037)
+## 2026-11-26: Neuron dynamics that carry the signal (ADR 0037)
 
 - **Decision:** change the neuron and synapse model, with the connectome unchanged.
   - Type-pair gains become `exp(θ)`, with no cap.
