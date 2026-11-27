@@ -402,3 +402,37 @@ def test_port_values_derive_from_a_raw_receptor_cache_without_the_eye() -> None:
             valid,
             {},
         )
+
+
+def test_the_live_eye_image_encoder_builds_the_row_derive_eye_image_caches() -> None:
+    from fly_brain.datasets.eye_image import EyeGrid, eye_images
+    from fly_brain.live.encoder import EyeImageEncoder
+
+    senses = {
+        **dict.fromkeys(
+            ("strafe_speed", "vertical_speed", "pitch_rate", "pitch", "on_ground", "bumped"), 0.0
+        ),
+        "in_water": False,
+        "yaw_rate": 2.0,
+        "forward_speed": 0.5,
+    }
+    az, el = np.radians([-10.0, 0.0, 10.0, 20.0]), np.zeros(4)
+    directions = np.stack([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)], axis=1)
+    grid = EyeGrid.build(
+        directions,
+        rows=2,
+        columns=4,
+        azimuth_range=(-20.0, 20.0),
+        elevation_range=(-10.0, 10.0),
+        reach_deg=15.0,
+    )
+    valid = np.array([True, True, False, True])
+    encoder = EyeImageEncoder(FlatEye(), valid, grid, (3,))
+
+    row = encoder.encode(np.zeros((4, 6, 3), np.uint8), senses)
+
+    receptors = np.where(valid[:, None], np.ones((4, 3)), 0.0).reshape(1, -1)
+    expected = eye_images(receptors, grid).ravel().astype(np.float32)
+    assert row.shape == (2 * 4 * 3 + 1,)
+    np.testing.assert_array_equal(row[:-1], expected)
+    assert row[-1] == 2.0

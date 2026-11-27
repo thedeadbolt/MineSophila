@@ -71,6 +71,27 @@ class EyeGrid:
         return min(max(row, 0), rows - 1), min(max(column, 0), columns - 1)
 
 
+#: The view grid ``derive-eye-image`` uses: 320 degrees of azimuth (the eye's 310 plus a
+#: margin), -72 to 88 degrees of elevation, cells reaching 1.2 cell widths.
+AZIMUTH_RANGE = (-160.0, 160.0)
+ELEVATION_RANGE = (-72.0, 88.0)
+EYE_IMAGE_CHANNELS = ("R1_6", "R7", "R8")
+
+
+def fly_eye_grid(directions: NDArray[np.floating], rows: int, columns: int) -> EyeGrid:
+    """The grid of ``derive-eye-image`` for an image ``rows`` x ``columns``: shared with the
+    live encoder so the live image is the training image."""
+    width = AZIMUTH_RANGE[1] - AZIMUTH_RANGE[0]
+    return EyeGrid.build(
+        directions,
+        rows=rows,
+        columns=columns,
+        azimuth_range=AZIMUTH_RANGE,
+        elevation_range=ELEVATION_RANGE,
+        reach_deg=1.2 * width / columns,
+    )
+
+
 def eye_images(features: NDArray[np.floating], grid: EyeGrid) -> NDArray[np.uint8]:
     """(F, rows, columns, 3) uint8 images from (F, sites * 3) site-major receptor features
     (site 0 R1_6, R7, R8, site 1, ...), each value clipped to 0..1 and scaled to 0..255."""

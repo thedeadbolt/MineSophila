@@ -42,11 +42,12 @@ from fly_brain.datasets import (
     CachedClipDataset,
 )
 from fly_brain.datasets.clips import RAW_RECEPTOR_KIND
+from fly_brain.datasets.eye_image import EYE_IMAGE_CHANNELS, fly_eye_grid
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.live.agent import CnnGruAgent, ConstantAgent, RecurrentActionAgent
 from fly_brain.live.dagger import DaggerRecorder
-from fly_brain.live.encoder import PanoramaEncoder, ReceptorEncoder
+from fly_brain.live.encoder import EyeImageEncoder, PanoramaEncoder, ReceptorEncoder
 from fly_brain.live.episode import Agent
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.launch import GameSession, live_control_command
@@ -154,8 +155,9 @@ def _live_controller(args: argparse.Namespace) -> _LiveController:
         )
     if kind == CNN_GRU_FORMAT:
         panorama = cast(dict[str, Any], model["panorama"])
-        factor = int(panorama["factor"])
-        if (
+        is_eye = list(panorama.get("channels", [])) == list(EYE_IMAGE_CHANNELS)
+        factor = int(panorama.get("factor", 0))
+        if not is_eye and (
             args.width // factor != panorama["shape"][2]
             or args.height // factor != panorama["shape"][1]
         ):
@@ -171,6 +173,19 @@ def _live_controller(args: argparse.Namespace) -> _LiveController:
             ),
         )
         weights = cnn_gru_parameters_from_numpy(cast(dict[str, Any], values))
+        if list(panorama.get("channels", [])) == list(EYE_IMAGE_CHANNELS):
+            # Trained on the fly-eye image (derive-eye-image): sample the eye, as the cache did.
+            eye = _live_eye(args)
+            layout = sensor_layout(args.layout_cache)
+            grid = fly_eye_grid(
+                layout.directions, int(panorama["shape"][1]), int(panorama["shape"][2])
+            )
+            return _LiveController(
+                "cnn_gru_eye",
+                EyeImageEncoder(eye, np.asarray(eye.sm.valid, np.bool_), grid, columns),
+                lambda: CnnGruAgent(cnn, weights, COMPARED_ACTION_COLUMNS),
+                COMPARED_ACTION_COLUMNS,
+            )
         return _LiveController(
             "cnn_gru",
             PanoramaEncoder(factor, columns),

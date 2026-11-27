@@ -31,7 +31,7 @@ from fly_brain.datasets.clips import (
     port_values_from_receptors,
     raw_receptor_features,
 )
-from fly_brain.datasets.eye_image import EyeGrid, eye_images
+from fly_brain.datasets.eye_image import EYE_IMAGE_CHANNELS, eye_images, fly_eye_grid
 from fly_brain.experiments import load_checkpoint
 from fly_brain.live.dagger import merge_clip_caches
 from fly_brain.models import (
@@ -256,14 +256,7 @@ def derive_eye_image_command(args: argparse.Namespace) -> int:
     layout = sensor_layout(None)
     if features.get("layout_id") != layout.layout_id:
         raise ValueError("the cache's receptor layout is not the default fly-vision layout")
-    grid = EyeGrid.build(
-        layout.directions,
-        rows=args.rows,
-        columns=args.columns,
-        azimuth_range=(-160.0, 160.0),
-        elevation_range=(-72.0, 88.0),
-        reach_deg=1.2 * 320.0 / args.columns,
-    )
+    grid = fly_eye_grid(layout.directions, args.rows, args.columns)
     kept = int(np.unique(grid.site[grid.site >= 0]).size)
     out_path = panorama_path(args.out)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +268,7 @@ def derive_eye_image_command(args: argparse.Namespace) -> int:
         "shape": [source.frame_count, args.rows, args.columns, 3],
         "dtype": "uint8",
         "downscale": "fly-eye image: nearest ommatidium per 2.5-degree cell (issue #50)",
-        "channels": ["R1_6", "R7", "R8"],
+        "channels": list(EYE_IMAGE_CHANNELS),
         "ommatidia_kept": kept,
         "cells_filled": float(np.mean(grid.site >= 0)),
         "source": str(args.receptor_cache),
