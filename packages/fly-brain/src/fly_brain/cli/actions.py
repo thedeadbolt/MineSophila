@@ -191,13 +191,22 @@ def _finish(
 
 
 def scored(
-    dataset: CachedClipDataset, split: str, predicted: NDArray[np.floating], *, bootstrap: int
+    dataset: CachedClipDataset,
+    split: str,
+    predicted: NDArray[np.floating],
+    *,
+    bootstrap: int,
+    columns: tuple[int, ...] = COMPARED_ACTION_COLUMNS,
 ) -> dict[str, Any]:
-    """The shared evaluator (audit 9) on predictions (B, T, 6) laid out like ``batch(split)``."""
+    """The shared evaluator (audit 9) on predictions (B, T, 6) laid out like ``batch(split)``,
+    scoring ``columns`` (forward, turn and pitch; forward and turn for a level-head model)."""
+    names = {0: "forward", 2: "turn_rate", 3: "pitch_rate"}
     return evaluate_clip_actions(
-        np.asarray(predicted)[..., list(COMPARED_ACTION_COLUMNS)],
+        np.asarray(predicted)[..., list(columns)],
         dataset.action_evaluation(split),
         bootstrap=bootstrap,
+        columns=columns,
+        names=tuple(names[column] for column in columns),
     )
 
 

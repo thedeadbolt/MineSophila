@@ -116,3 +116,19 @@ def test_seed_summaries_need_three_seeds_and_give_the_spread(tmp_path: Path) -> 
     assert turn["mean"] == pytest.approx(2.0)
     assert turn["std"] == pytest.approx(1.0)
     assert (turn["min"], turn["max"]) == (1.0, 3.0)
+
+
+def test_a_level_head_model_is_scored_on_forward_and_turn_only() -> None:
+    # Vision-to-steering issue 5: a model that holds its head level drives no pitch.
+    layout = cache().action_evaluation("test")
+    predicted = np.zeros((*layout.mask.shape, 2))
+
+    report = evaluate_clip_actions(
+        predicted, layout, bootstrap=20, columns=(0, 2), names=("forward", "turn_rate")
+    )
+
+    assert report["columns"] == ["forward", "turn_rate"]
+    assert set(report["all"]["mean_absolute_error"]) == {"forward", "turn_rate"}
+    assert "pitch_rate_mean_absolute_error" not in report["scene_intervals"]
+    with pytest.raises(ValueError, match="turn_rate"):
+        evaluate_clip_actions(predicted[..., :1], layout, columns=(0,), names=("forward",))

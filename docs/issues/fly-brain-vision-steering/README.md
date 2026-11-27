@@ -7,13 +7,13 @@ with a **Resolution** section when it is fixed. The run plan is GitHub #50.
 
 | # | Issue | Severity | Status | GitHub |
 |---|---|---|---|---|
-| [1](01.md) | The egocentric map saturates the PFNs and is not biological | critical | open | not yet |
-| [2](02.md) | Steering reads only the central complex, not the descending neurons | high | open | not yet |
-| [3](03.md) | The honey readout on the steering neurons drives a shortcut | high | open | not yet |
-| [4](04.md) | The honey's side is lost between the eye and the VPNs: staged vision | high | in progress | not yet |
-| [5](05.md) | Head pitch is learned without a sense of head angle | medium | open | #35 |
-| [6](06.md) | No saturation monitor during training | medium | open | not yet |
-| [7](07.md) | The stage probe's random projection dilutes large stages | low | open | not yet |
+| [1](01.md) | The egocentric map saturates the PFNs and is not biological | critical | config applied, awaiting the trained run | not yet |
+| [2](02.md) | Steering reads only the central complex, not the descending neurons | high | config applied, awaiting the trained run | not yet |
+| [3](03.md) | The honey readout on the steering neurons drives a shortcut | high | config applied, awaiting the trained run | not yet |
+| [4](04.md) | The honey's side is lost between the eye and the VPNs: staged vision | high | implemented, stage 1 next | not yet |
+| [5](05.md) | Head pitch is learned without a sense of head angle | medium | fixed | #35 |
+| [6](06.md) | No saturation monitor during training | medium | fixed | not yet |
+| [7](07.md) | The stage probe's random projection dilutes large stages | low | fixed | not yet |
 
 **Order.** 6 first (so later runs are watched), then 1, 2 and 3 together (configuration),
 then 4 (stage 1, then stage 2), then 5. 7 improves the measurements and is not blocking.

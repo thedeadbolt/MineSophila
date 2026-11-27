@@ -491,3 +491,16 @@ def test_eigenpairs_resolve_a_large_clustered_spectrum_with_a_complex_pair() -> 
     assert abs(values[0].imag) == pytest.approx(0.02, abs=1e-3)
     residual = matrix @ vectors[:, 0] - values[0] * vectors[:, 0]
     assert float(np.linalg.norm(residual)) < 1e-3
+
+
+def test_a_level_head_model_sends_no_pitch_to_the_game() -> None:
+    from fly_brain.live.actions import ActionMapper
+
+    mapper = ActionMapper(
+        columns=(0, 2), motor={"max_forward": 1.0, "max_turn_rate": 10.0, "max_pitch_rate": 5.0}
+    )
+
+    command = mapper.command(np.array([0.5, -3.0]), pitch=12.0)
+
+    assert command.pitch_rate == 0.0
+    assert command.turn_rate == pytest.approx(-3.0)

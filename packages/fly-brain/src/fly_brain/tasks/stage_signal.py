@@ -81,15 +81,12 @@ def _auc(scores: NDArray[np.float64], labels: NDArray[np.bool_]) -> float:
     return float((ranks[labels].sum() - positive * (positive + 1) / 2) / (positive * negative))
 
 
-def decodability(
+def _held_out_scores(
     features: NDArray[np.floating],
     labels: NDArray[np.bool_],
     clips: NDArray[np.integer],
-    *,
-    alpha: float = 1.0,
-) -> float:
-    """Held-out AUC of a ridge readout of ``labels`` from ``features`` (frames, F), fitted on
-    half the clips and scored on the other half, both ways (frames of a clip stay together)."""
+    alpha: float,
+) -> NDArray[np.float64]:
     values = np.asarray(features, dtype=np.float64)
     names = np.unique(clips)
     half = np.isin(clips, names[::2])
@@ -101,4 +98,67 @@ def decodability(
         x = (x - mean) / scale
         weights = np.linalg.solve(x.T @ x + alpha * np.eye(x.shape[1]), x.T @ target[train])
         scores[~train] = ((values[~train] - mean) / scale) @ weights
-    return _auc(scores, labels)
+    return scores
+
+
+def decodability(
+    features: NDArray[np.floating],
+    labels: NDArray[np.bool_],
+    clips: NDArray[np.integer],
+    *,
+    alpha: float = 1.0,
+) -> float:
+    """Held-out AUC of a ridge readout of ``labels`` from ``features`` (frames, F), fitted on
+    half the clips and scored on the other half, both ways (frames of a clip stay together)."""
+    return _auc(_held_out_scores(features, labels, clips, alpha), labels)
+
+
+def decodability_interval(
+    features: NDArray[np.floating],
+    labels: NDArray[np.bool_],
+    clips: NDArray[np.integer],
+    *,
+    alpha: float = 1.0,
+    bootstrap: int = 500,
+    seed: int = 0,
+) -> tuple[float, float, float]:
+    """``decodability`` with a 95% interval from resampling whole clips (frames of a clip are
+    correlated, so frames are not independent samples)."""
+    scores = _held_out_scores(features, labels, clips, alpha)
+    point = _auc(scores, labels)
+    names, index = np.unique(clips, return_inverse=True)
+    rows: list[NDArray[np.int64]] = [np.flatnonzero(index == i) for i in range(names.size)]
+    rng = np.random.default_rng(seed)
+    draws: list[float] = []
+    for _ in range(bootstrap):
+        picked = rng.integers(0, names.size, names.size).tolist()
+        chosen: NDArray[np.int64] = np.concatenate([rows[int(i)] for i in picked])
+        value = _auc(scores[chosen], labels[chosen])
+        if np.isfinite(value):
+            draws.append(value)
+    if not draws:
+        return point, float("nan"), float("nan")
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return point, float(low), float(high)
+
+
+@dataclass(frozen=True)
+class PrincipalProjection:
+    """The top principal components of a stage's activity (vision-to-steering issue 7). A
+    fixed random projection to 256 dimensions diluted large stages (30,129 optic-lobe neurons)
+    far more than small ones (36 steering outputs); the strongest directions do not. Averaging
+    each cell type would not do either: it removes which columns are active, the honey's side."""
+
+    mean: NDArray[np.float64]
+    basis: NDArray[np.float64]  # (neurons, components)
+
+    @classmethod
+    def fit(cls, activity: NDArray[np.floating], *, components: int = 128) -> "PrincipalProjection":
+        values = np.asarray(activity, dtype=np.float64)
+        mean = values.mean(axis=0)
+        _, _, vt = np.linalg.svd(values - mean, full_matrices=False)
+        keep = min(components, values.shape[1], vt.shape[0])
+        return cls(mean, vt[:keep].T)
+
+    def apply(self, activity: NDArray[np.floating]) -> NDArray[np.float64]:
+        return (np.asarray(activity, dtype=np.float64) - self.mean) @ self.basis

@@ -47,13 +47,17 @@ def fit_steps(values: NDArray[Any], steps: int) -> NDArray[Any]:
     return np.pad(values, width)
 
 
-def _score(
-    predicted: NDArray[np.floating], layout: ActionEvaluation, mask: NDArray[np.bool_]
+def _score_columns(
+    predicted: NDArray[np.floating],
+    layout: ActionEvaluation,
+    mask: NDArray[np.bool_],
+    columns: tuple[int, ...] = COLUMNS,
+    names: tuple[str, ...] = NAMES,
 ) -> dict[str, Any] | None:
     chosen = layout.mask & mask
     if not chosen.any():
         return None
-    return action_metrics(predicted, layout.actions, chosen, columns=COLUMNS, names=NAMES)
+    return action_metrics(predicted, layout.actions, chosen, columns=columns, names=names)
 
 
 def evaluate_clip_actions(
@@ -62,16 +66,28 @@ def evaluate_clip_actions(
     *,
     bootstrap: int = 1000,
     seed: int = 0,
+    columns: tuple[int, ...] = COLUMNS,
+    names: tuple[str, ...] = NAMES,
 ) -> dict[str, Any]:
-    """Scores of ``predicted`` (B, T, 3): forward, turn rate and pitch rate in teacher units."""
+    """Scores of ``predicted`` (B, T, len(columns)) in teacher units: forward, turn rate and
+    pitch rate by default; a model that holds its head level drives forward and turn only
+    (vision-to-steering issue 5). Turn agreement needs the turn column."""
+    if len(columns) != len(names) or "turn_rate" not in names:
+        raise ValueError("columns and names must match and include turn_rate")
     values = fit_steps(np.asarray(predicted, dtype=np.float64), layout.mask.shape[1])
-    if values.shape[:2] != layout.mask.shape or values.shape[2] != len(COLUMNS):
-        raise ValueError(f"predictions must have shape {(*layout.mask.shape, len(COLUMNS))}")
+    if values.shape[:2] != layout.mask.shape or values.shape[2] != len(columns):
+        raise ValueError(f"predictions must have shape {(*layout.mask.shape, len(columns))}")
     everything = np.ones_like(layout.mask)
     types = np.asarray(layout.clip_types)
+
+    def _score(
+        predicted: NDArray[np.floating], layout: ActionEvaluation, mask: NDArray[np.bool_]
+    ) -> dict[str, Any] | None:
+        return _score_columns(predicted, layout, mask, columns, names)
+
     report: dict[str, Any] = {
         "evaluator": EVALUATOR,
-        "columns": list(NAMES),
+        "columns": list(names),
         "all": _score(values, layout, everything),
         "visible": _score(values, layout, layout.visible),
         "hidden": _score(values, layout, ~layout.visible),
@@ -91,20 +107,25 @@ def evaluate_clip_actions(
             label: _score(values, layout, (layout.distance >= low) & (layout.distance < high))
             for label, (low, high) in DISTANCE_BANDS
         }
-    report["scene_intervals"] = _scene_intervals(values, layout, bootstrap, seed)
+    report["scene_intervals"] = _scene_intervals(values, layout, bootstrap, seed, columns, names)
     return report
 
 
 def _scene_intervals(
-    values: NDArray[np.float64], layout: ActionEvaluation, bootstrap: int, seed: int
+    values: NDArray[np.float64],
+    layout: ActionEvaluation,
+    bootstrap: int,
+    seed: int,
+    columns: tuple[int, ...] = COLUMNS,
+    names: tuple[str, ...] = NAMES,
 ) -> dict[str, Any]:
     scenes, index = np.unique(np.asarray(layout.scene_ids, dtype=np.str_), return_inverse=True)
     rows_of: list[NDArray[np.int64]] = [np.flatnonzero(index == i) for i in range(scenes.size)]
-    truth = layout.actions[..., list(COLUMNS)]
+    truth = layout.actions[..., list(columns)]
     random = np.random.default_rng(seed)
-    samples: dict[str, list[float]] = {f"{name}_mean_absolute_error": [] for name in NAMES}
+    samples: dict[str, list[float]] = {f"{name}_mean_absolute_error": [] for name in names}
     samples["turn_direction_agreement"] = []
-    turn = NAMES.index("turn_rate")
+    turn = names.index("turn_rate")
     for _ in range(bootstrap):
         picked = random.integers(0, scenes.size, scenes.size).tolist()
         rows: NDArray[np.int64] = np.concatenate([rows_of[int(i)] for i in picked])
@@ -112,7 +133,7 @@ def _scene_intervals(
         if not mask.any():
             continue
         error = np.abs(values[rows] - truth[rows])[mask]
-        for column, name in enumerate(NAMES):
+        for column, name in enumerate(names):
             samples[f"{name}_mean_absolute_error"].append(float(error[:, column].mean()))
         turning = np.abs(truth[rows][mask][:, turn]) > 1.0
         if turning.any():

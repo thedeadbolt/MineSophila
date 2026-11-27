@@ -219,7 +219,11 @@ def build_parser() -> argparse.ArgumentParser:
     signal.add_argument("--config", required=True, type=Path)
     signal.add_argument("--run-dir", type=Path, help="a trained run (default: untrained)")
     signal.add_argument("--split", default="test")
-    signal.add_argument("--clips", type=int, default=24)
+    signal.add_argument("--clips", type=int, default=96)
+    signal.add_argument(
+        "--components", type=int, default=128, help="principal components per stage"
+    )
+    signal.add_argument("--bootstrap", type=int, default=500, help="clip resamples per interval")
     signal.add_argument("--out", required=True, type=Path)
     bias = commands.add_parser(
         "probe-turn-bias", help="a trained brain's turn for left-right symmetric stimuli"

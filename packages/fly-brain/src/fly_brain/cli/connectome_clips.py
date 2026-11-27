@@ -96,7 +96,7 @@ from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
-from fly_brain.tasks.stage_signal import decodability
+from fly_brain.tasks.stage_signal import PrincipalProjection, decodability_interval
 from fly_vision.lattice import default_lattice
 
 
@@ -180,8 +180,11 @@ def _clip_action_report(
     head = model.action_head
     if head is None:
         return None
-    if not set(COMPARED_ACTION_COLUMNS) <= set(head.columns):
-        raise ValueError("the shared evaluator scores forward, turn rate and pitch rate")
+    # Forward and turn always; pitch when the model drives it (a level-head model does not:
+    # vision-to-steering issue 5).
+    columns = tuple(column for column in COMPARED_ACTION_COLUMNS if column in head.columns)
+    if not {0, 2} <= set(columns):
+        raise ValueError("the shared evaluator needs the forward and turn-rate columns")
     predicted = model.predict_actions(parameters, test.features, test.time_mask)
     full = np.zeros((*predicted.shape[:2], 6), np.float32)
     full[..., list(head.columns)] = predicted
@@ -190,7 +193,7 @@ def _clip_action_report(
         "neurons": int(np.asarray(head.indexes).size),
         "scales": list(head.scales),
         "trained_on_hidden_frames": config.action_include_hidden,
-        **scored(dataset, split, full, bootstrap=bootstrap),
+        **scored(dataset, split, full, bootstrap=bootstrap, columns=columns),
     }
 
 
@@ -1052,18 +1055,18 @@ def probe_stage_signal_command(args: argparse.Namespace) -> int:
     }
     watched = np.unique(np.concatenate(list(stages.values())))
     local = {name: np.searchsorted(watched, indexes) for name, indexes in stages.items()}
-    projection_rng = np.random.default_rng(1)
-    projections = {
-        name: projection_rng.normal(size=(indexes.size, 256)) / np.sqrt(max(indexes.size, 1))
-        for name, indexes in local.items()
-    }
+    # Vision-to-steering issue 7: each stage's top principal components (fitted on the first
+    # chunk of clips, the same count for every stage), not a fixed random projection.
+    projections: dict[str, PrincipalProjection] = {}
     features: dict[str, list[NDArray[np.float64]]] = {name: [] for name in local}
     labels: list[NDArray[np.bool_]] = []
     sides: list[NDArray[np.bool_]] = []
     clip_rows: list[NDArray[np.int64]] = []
     totals = {name: [0.0, 0] for name in local}
-    for start in range(0, rows.size, 4):
-        chosen = np.sort(rows[start : start + 4])
+    fit_clips = max(8, args.clips // 4)
+    chunks = [np.sort(rows[start : start + 4]) for start in range(0, rows.size, 4)]
+    pending: list[NDArray[np.float64]] = []
+    for number, chosen in enumerate(chunks):
         activity = model.activity(
             parameters, batch.features[chosen], batch.time_mask[chosen], watched
         )
@@ -1074,27 +1077,47 @@ def probe_stage_signal_command(args: argparse.Namespace) -> int:
         clip_rows.append(np.broadcast_to(chosen[:, None], mask.shape)[mask])
         for name, indexes in local.items():
             part = frames[:, indexes]
-            features[name].append(part @ projections[name])
             totals[name][0] += float(np.abs(part).sum())
             totals[name][1] += part.size
+        if not projections:
+            pending.append(frames)
+            if (number + 1) * 4 < fit_clips and number + 1 < len(chunks):
+                continue
+            fitted = np.concatenate(pending)
+            projections = {
+                name: PrincipalProjection.fit(fitted[:, indexes], components=args.components)
+                for name, indexes in local.items()
+            }
+            for held in pending:
+                for name, indexes in local.items():
+                    features[name].append(projections[name].apply(held[:, indexes]))
+            pending = []
+            continue
+        for name, indexes in local.items():
+            features[name].append(projections[name].apply(frames[:, indexes]))
     truth = np.concatenate(labels)
     right = np.concatenate(sides)
     clips = np.concatenate(clip_rows)
     stage_report: dict[str, dict[str, Any]] = {}
     for name in local:
+        values = np.concatenate(features[name])
+        presence = decodability_interval(values, truth, clips, bootstrap=args.bootstrap)
+        # On visible frames: is the honey left or right? The scene cannot tell, so this is
+        # honey-specific (stages fed yaw, the compass and after, also see the turn).
+        side = decodability_interval(
+            values[truth], right[truth], clips[truth], bootstrap=args.bootstrap
+        )
         stage_report[name] = {
             "neurons": int(local[name].size),
+            "components": int(projections[name].basis.shape[1]),
             "mean_abs": totals[name][0] / max(totals[name][1], 1),
-            # Held-out AUC of a linear readout of "honey visible" (random 256-d projection).
-            "presence_auc": decodability(np.concatenate(features[name]), truth, clips),
-            # On visible frames: is the honey left or right? The scene cannot tell, so this is
-            # honey-specific (stages fed yaw, the compass and after, also see the turn).
-            "side_auc": decodability(
-                np.concatenate(features[name])[truth], right[truth], clips[truth]
-            ),
+            "presence_auc": presence[0],
+            "presence_auc_interval": [presence[1], presence[2]],
+            "side_auc": side[0],
+            "side_auc_interval": [side[1], side[2]],
         }
     report = {
-        "format": "fly-brain-stage-signal-v2",
+        "format": "fly-brain-stage-signal-v3",
         "git_revision": git_revision(),
         "config": str(args.config),
         "run_dir": None if args.run_dir is None else str(args.run_dir),
@@ -1102,6 +1125,8 @@ def probe_stage_signal_command(args: argparse.Namespace) -> int:
         "clips": int(rows.size),
         "frames": int(truth.size),
         "visible_fraction": float(truth.mean()),
+        "projection": f"top {args.components} principal components per stage, fitted on "
+        f"{min(fit_clips, rows.size)} clips",
         "stages": stage_report,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -1110,7 +1135,9 @@ def probe_stage_signal_command(args: argparse.Namespace) -> int:
     for name, row in stage_rows.items():
         print(
             f"{name:24s} {row['neurons']:6d} neurons  mean |a| {row['mean_abs']:.4f}  "
-            f"presence {row['presence_auc']:.3f}  side {row['side_auc']:.3f}"
+            f"presence {row['presence_auc']:.3f} [{row['presence_auc_interval'][0]:.2f}, "
+            f"{row['presence_auc_interval'][1]:.2f}]  side {row['side_auc']:.3f} "
+            f"[{row['side_auc_interval'][0]:.2f}, {row['side_auc_interval'][1]:.2f}]"
         )
     return 0
 
