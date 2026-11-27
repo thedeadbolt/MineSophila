@@ -114,3 +114,16 @@ dropped either way.
   `/mnt/fastvault/minesophila/runs/level3-cnn/`.
 - **Tomorrow:** read the level-3 CNN results (3 seeds each), then live tests of the CNN + GRU
   on levels 1 and 3 (fly-eye input), then H.
+
+## Overnight plan (2026-11-27 → 28), followed automatically
+
+| # | Step | Done when | If it fails |
+|---|---|---|---|
+| N1 | Receptor caches for the 6 level-3 slices (running) | 6 logs say `wrote` | rerun the failed slice alone |
+| N2 | Pipeline: merge, fly-eye image cache, CNN + GRU on level 3 (eye and panorama, seeds 0–2, GPU) | 6 run folders with `report.json` | rerun the failed seed; on OOM drop to CPU |
+| N3 | **Code:** live input path for the fly-eye CNN (`EyeImageEncoder`: receptors → `eye_images`), chosen from the run's cache metadata. Tests first | tests pass; a dry encoding of one recorded frame matches the cache's image | the panorama CNN is the live fallback |
+| N4 | Results table: level 1 and level 3, all models, 3 seeds | in this file and the write-up draft | — |
+| N5 | Write-up draft: `docs/reports/2026-11-28-results.md` (models, results, fly-brain diagnosis, audits, next steps) | committed | — |
+| N6 | Live-test commands, ready to paste (CNN eye, level 1 and level 3, turned 90°, filmed) | in this file | — |
+
+No game overnight. Tomorrow morning: the live tests (N6), then finish the write-up, push, PR.
