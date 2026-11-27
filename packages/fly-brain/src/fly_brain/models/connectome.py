@@ -53,6 +53,8 @@ class ConnectomeModelConfig:
     neuron_resting_shift_file: str | None = None
     # SOURCE>TARGET gain factors that keep the linearised network stable (calibrate-dynamics).
     type_pair_scale: dict[str, float] = field(default_factory=dict[str, float])
+    # Components whose neurons' parameters stay fixed in training (staged vision, stage 2).
+    frozen_components: tuple[str, ...] = ()
     components: tuple[str, ...] = (
         "photoreceptors",
         "lamina_relays",
@@ -138,6 +140,10 @@ class ConnectomeModelConfig:
     clearance_weight: float = 0.0
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "frozen_components", tuple(self.frozen_components))
+        for component in self.frozen_components:
+            if component not in self.components:
+                raise ValueError(f"frozen component {component!r}: not a selected component")
         object.__setattr__(self, "clearance_components", tuple(self.clearance_components))
         for component in self.clearance_components:
             if component not in self.components:

@@ -5,6 +5,7 @@ import json
 import resource
 import sys
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, cast
@@ -86,7 +87,9 @@ from fly_brain.models.connectome_clips import (
     ConnectomeClipTrainingConfig,
     LocalisationTargets,
     clearance_metrics,
+    freeze_mask,
     parameter_split,
+    saturation_summary,
     without_egocentric,
 )
 from fly_brain.models.temporal import RecurrentTrainingConfig
@@ -334,11 +337,18 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         elif loaded.edge_gain.shape != fresh.edge_gain.shape:
             raise ValueError("initial checkpoint gains do not match the parameter policy")
         # Keep the circuit; the readout is re-learned because the readout neurons may differ.
+        # Keep the circuit (gains, biases and, when shapes match, the per-type resting
+        # potentials, time constants and release thresholds); readouts are re-learned.
+        carried = ["edge_gain", "neuron_bias"]
         initial = fresh._replace(edge_gain=loaded.edge_gain, neuron_bias=loaded.neuron_bias)
+        for name in ("type_bias", "type_time_constant", "release_threshold"):
+            if np.asarray(getattr(loaded, name)).shape == np.asarray(getattr(fresh, name)).shape:
+                initial = initial._replace(**{name: getattr(loaded, name)})
+                carried.append(name)
         initial_manifest = {
             "path": str(args.initial_checkpoint),
             "sha256": file_sha256(args.initial_checkpoint),
-            "reused": ["edge_gain", "neuron_bias"],
+            "reused": carried,
             "transfer": transfer,
         }
     if (
@@ -429,6 +439,21 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         if model.clearance_head is not None and model.clearance_head.weight > 0
         else None
     )
+    frozen = None
+    if model_config.frozen_components:
+        # Staged vision (vision-to-steering issue 4): keep a pretrained stage fixed.
+        frozen_neurons = np.zeros(model.brain.neuron_ids.size, dtype=np.bool_)
+        for name in model_config.frozen_components:
+            frozen_neurons[np.searchsorted(model.brain.neuron_ids, components[name].neuron_ids)] = (
+                True
+            )
+        start = initial if initial is not None else model.initialize(training_config.seed)
+        initial = start
+        frozen = freeze_mask(model.brain, start, frozen_neurons)
+        print(
+            f"freezing {int(frozen_neurons.sum())} neurons: {list(model_config.frozen_components)}"
+        )
+    monitor_log: list[dict[str, object]] = []
     result = train_connectome_clips(
         model,
         train,
@@ -438,6 +463,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         actions=train_actions,
         clearance=train_clearance,
         localisation=_localisation(dataset, training_config),
+        frozen=frozen,
+        monitor=_saturation_monitor(model, train, components, monitor_log),
     )
     parameters = model.fold_readout_normalization(result.parameters)
     model = model.without_normalization()
@@ -576,6 +603,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             test_prediction, test, threshold, split_scenes(dataset, "test")
         ),
         "temporal_diagnostics": temporal_diagnostics(test_prediction, test, visible),
+        # Vision-to-steering issue 6: per-stage level and saturation during training.
+        "saturation_monitor": monitor_log,
         "test_actions": test_actions,
         "test_clearance": _clip_clearance_report(model, parameters, dataset, test, model_config),
         "runtime": {
@@ -718,6 +747,45 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"mean_turn_rate_deg_per_tick": float(np.mean(turns))}))
     return 0
+
+
+def _saturation_monitor(
+    model: ConnectomeClipModel,
+    batch: TemporalBatch,
+    components: Mapping[str, NetworkComponent],
+    log: list[dict[str, object]],
+    *,
+    clips: int = 2,
+    frames: int = 64,
+) -> Callable[[int, BrainParameters], None]:
+    """Vision-to-steering issue 6: at every progress step, the per-stage mean |state| and
+    saturated share on ``clips`` fixed training clips (``frames`` frames each), printed and
+    appended to ``log``. A stage more than half saturated is flagged: run 1's PFNs went from
+    0.08 to 8.1 and were found only after the 2.5-hour run."""
+    brain = model.brain
+    stages = {
+        name: np.searchsorted(brain.neuron_ids, component.neuron_ids)
+        for name, component in components.items()
+    }
+    every = np.arange(brain.neuron_ids.size)
+    width = min(frames, batch.time_mask.shape[1])
+    rows = np.arange(min(clips, batch.sequences))
+
+    def monitor(step: int, parameters: BrainParameters) -> None:
+        mask = batch.time_mask[rows, :width]
+        activity = model.activity(parameters, batch.features[rows, :width], mask, every)
+        summary = saturation_summary(np.asarray(activity)[mask], stages)
+        log.append({"step": step, "stages": summary})
+        flagged = [name for name, values in summary.items() if values["saturated"] > 0.5]
+        line = "  ".join(
+            f"{name} {values['mean_abs']:.2f}/{values['saturated']:.0%}"
+            for name, values in summary.items()
+        )
+        print(f"  monitor step {step} (mean |state| / saturated): {line}", flush=True)
+        if flagged:
+            print(f"  WARNING: more than half saturated at step {step}: {flagged}", flush=True)
+
+    return monitor
 
 
 def calibrate_dynamics_command(args: argparse.Namespace) -> int:

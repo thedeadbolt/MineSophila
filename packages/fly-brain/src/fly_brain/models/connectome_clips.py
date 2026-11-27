@@ -9,7 +9,7 @@ and the same balanced localisation loss and evaluator as the recurrent (GRU) con
 # pyright: reportUnknownArgumentType=false, reportUnknownLambdaType=false
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal, NamedTuple
@@ -477,8 +477,13 @@ def train_connectome_clips(
     actions: ActionTargets | None = None,
     clearance: ClearanceTargets | None = None,
     localisation: LocalisationTargets | None = None,
+    frozen: BrainParameters | None = None,
+    monitor: Callable[[int, BrainParameters], None] | None = None,
 ) -> ConnectomeClipTrainingResult:
     """Train with truncated backpropagation through time on randomly drawn clips.
+
+    ``frozen`` (from ``freeze_mask``) marks parameter entries kept at their starting value.
+    ``monitor`` is called with the step and the parameters at every progress step.
 
     ``progress`` receives the step and the mean loss of the last ``progress_interval`` steps.
     ``actions`` (rows matching ``batch``) adds the action head's imitation loss.
@@ -513,6 +518,19 @@ def train_connectome_clips(
     parameters = model.with_clearance_parameters(parameters, config.seed, clearance)
     first_moment = jax.tree.map(jnp.zeros_like, parameters)
     second_moment = jax.tree.map(jnp.zeros_like, parameters)
+    frozen_mask = None
+    if frozen is not None:
+        # Readout and action entries added above have no mask yet: they train.
+        frozen_mask = BrainParameters(
+            **{
+                name: (
+                    mask
+                    if np.asarray(mask).shape == np.asarray(getattr(parameters, name)).shape
+                    else jnp.zeros(np.asarray(getattr(parameters, name)).shape, dtype=jnp.bool_)
+                )
+                for name, mask in frozen._asdict().items()
+            }
+        )
     rng = np.random.default_rng(config.seed)
     lengths = batch.time_mask.sum(axis=1)
     loss_and_grad = jax.jit(
@@ -576,7 +594,7 @@ def train_connectome_clips(
             second_moment,
             gradients,
         )
-        parameters = jax.tree.map(
+        updated = jax.tree.map(
             partial(
                 _adamw_update,
                 learning_rate=config.learning_rate,
@@ -588,10 +606,78 @@ def train_connectome_clips(
             first_moment,
             second_moment,
         )
+        if frozen_mask is not None:
+            # Frozen entries keep their value (weight decay included).
+            updated = jax.tree.map(
+                lambda keep, old, new: jnp.where(keep, old, new) if keep.size else new,
+                frozen_mask,
+                parameters,
+                updated,
+            )
+        parameters = updated
         losses.append(float(loss))
-        if progress is not None and (step % progress_interval == 0 or step == config.steps):
-            progress(step, float(np.mean(losses[-progress_interval:])))
+        if step % progress_interval == 0 or step == config.steps:
+            if progress is not None:
+                progress(step, float(np.mean(losses[-progress_interval:])))
+            if monitor is not None:
+                monitor(step, parameters)
     return ConnectomeClipTrainingResult(parameters, tuple(losses))
+
+
+#: |state| past which a neuron's release has lost most of its slope (0.5 tanh(2 s): slope
+#: 1 - tanh(2)^2 = 0.07 at 1).
+SATURATED_STATE = 1.0
+
+
+def saturation_summary(
+    activity: NDArray[np.floating], stages: Mapping[str, NDArray[np.integer]]
+) -> dict[str, dict[str, float]]:
+    """Per stage, the mean |state| and the share of neuron-frames past ``SATURATED_STATE``,
+    from ``activity`` (frames, neurons)."""
+    values = np.abs(np.asarray(activity, dtype=np.float64))
+    return {
+        name: {
+            "mean_abs": float(values[:, index].mean()),
+            "saturated": float(np.mean(values[:, index] > SATURATED_STATE)),
+        }
+        for name, index in stages.items()
+    }
+
+
+def freeze_mask(
+    brain: CompiledBrain, parameters: BrainParameters, frozen_neurons: NDArray[np.bool_]
+) -> BrainParameters:
+    """Which entries of each parameter stay fixed in training (True), so that the ``frozen``
+    neurons' responses do not change: the gains of every edge group that reaches one of them,
+    their biases, and the resting potential, time constant and release threshold of every
+    cell type with a frozen neuron. Everything else (the rest of the brain, the readouts)
+    trains as usual. Used to keep a pretrained optic lobe fixed (staged vision)."""
+    frozen = np.asarray(frozen_neurons, dtype=np.bool_)
+    if frozen.shape != (brain.neuron_ids.size,):
+        raise ValueError("frozen_neurons must have one entry per compiled neuron")
+    groups = np.asarray(brain.edge_group_indexes)
+    reaches = frozen[np.asarray(brain.target_indexes)]
+    edge = np.zeros(np.asarray(parameters.edge_gain).shape, dtype=np.bool_)
+    if edge.size:
+        if edge.ndim == 1 and edge.size == groups.max() + 1:
+            edge[np.unique(groups[reaches])] = True
+        else:
+            edge = np.asarray(reaches.reshape(edge.shape), dtype=np.bool_)
+    masks: dict[str, NDArray[np.bool_]] = {
+        name: np.zeros(np.asarray(value).shape, dtype=np.bool_)
+        for name, value in parameters._asdict().items()
+    }
+    masks["edge_gain"] = edge
+    if masks["neuron_bias"].shape == frozen.shape:
+        masks["neuron_bias"] = frozen.copy()
+    if brain.neuron_type_index is not None and masks["type_bias"].size:
+        types = np.unique(np.asarray(brain.neuron_type_index)[frozen])
+        for name in ("type_bias", "type_time_constant"):
+            masks[name][types] = True
+    if brain.release_group is not None and masks["release_threshold"].size:
+        gated = np.asarray(brain.release_group)[frozen]
+        masks["release_threshold"][np.unique(gated[gated >= 0])] = True
+    return BrainParameters(**{name: jnp.asarray(mask) for name, mask in masks.items()})
 
 
 def guard_gradients(gradients: Any, *, maximum_norm: float | None) -> tuple[Any, bool]:

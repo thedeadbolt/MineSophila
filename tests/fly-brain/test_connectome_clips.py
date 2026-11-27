@@ -730,3 +730,57 @@ def test_clearance_metrics_rank_blocked_frames_even_when_predictions_are_shrunk(
 
     assert metrics["blocked_ahead_balanced_accuracy"] == pytest.approx(0.5)
     assert metrics["blocked_ahead_auc"] == pytest.approx(1.0)
+
+
+def test_frozen_neurons_keep_every_parameter_that_feeds_them() -> None:
+    from fly_brain.models.connectome_clips import freeze_mask
+
+    brain = compiled_brain()
+    model = ConnectomeClipModel(brain, transitions_per_frame=2)
+    start = model.initialize(seed=0)
+    # Freeze the relay neuron (index 2): its input gains (R7>relay, R8>relay) stay put.
+    frozen = np.zeros(brain.neuron_ids.size, dtype=np.bool_)
+    frozen[2] = True
+    mask = freeze_mask(brain, start, frozen)
+
+    result = train_connectome_clips(
+        model,
+        clips(),
+        ConnectomeClipTrainingConfig(steps=20, batch_size=3, learning_rate=0.05, seed=0),
+        start,
+        frozen=mask,
+    )
+
+    gains = np.asarray(result.parameters.edge_gain)
+    into_relay = np.unique(brain.edge_group_indexes[brain.target_indexes == 2])
+    others = np.setdiff1d(np.arange(gains.size), into_relay)
+    np.testing.assert_array_equal(gains[into_relay], np.asarray(start.edge_gain)[into_relay])
+    assert np.any(gains[others] != np.asarray(start.edge_gain)[others])
+
+
+def test_saturation_summary_reports_each_stages_level_and_saturated_share() -> None:
+    from fly_brain.models.connectome_clips import saturation_summary
+
+    # Four frames, three neurons: neuron 0 quiet, neuron 1 saturated, neuron 2 half the time.
+    activity = np.array([[0.1, 3.0, 2.0], [0.1, -4.0, 0.2], [0.1, 3.0, 2.0], [0.1, 5.0, 0.2]])
+
+    summary = saturation_summary(activity, {"quiet": np.array([0]), "mixed": np.array([1, 2])})
+
+    assert summary["quiet"] == {"mean_abs": pytest.approx(0.1), "saturated": 0.0}
+    assert summary["mixed"]["saturated"] == pytest.approx(0.75)  # 6 of 8 neuron-frames past 1
+    assert summary["mixed"]["mean_abs"] == pytest.approx((15.0 + 4.4) / 8)
+
+
+def test_training_calls_the_monitor_at_every_progress_step() -> None:
+    model = ConnectomeClipModel(compiled_brain(), transitions_per_frame=2)
+    seen: list[int] = []
+
+    train_connectome_clips(
+        model,
+        clips(),
+        ConnectomeClipTrainingConfig(steps=10, batch_size=2, seed=0),
+        progress_interval=4,
+        monitor=lambda step, parameters: seen.append(step),
+    )
+
+    assert seen == [4, 8, 10]

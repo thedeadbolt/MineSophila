@@ -107,7 +107,14 @@
     "clearance_weight": 1.0,
     "touch_input": "ascending",
     "gain_parameterization": "log",
-    "type_parameters": true
+    "type_parameters": true,
+    "frozen_components": [
+      "photoreceptors",
+      "lamina_relays",
+      "medulla_relays",
+      "optic_lobe_columns",
+      "visual_projection"
+    ]
   },
   "training": {
     "steps": 400,
