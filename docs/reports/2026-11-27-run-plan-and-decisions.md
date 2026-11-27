@@ -1,0 +1,86 @@
+# Run plan and decision tree, 2026-11-27 to the deadline (about 2026-11-29)
+
+The working plan, so nothing is lost between sessions. It updates GitHub #50; the issues are in
+`docs/issues/fly-brain-vision-steering/`. Runs live under
+`/mnt/fastvault/minesophila/runs/` (`level1-steer/`, `staged-vision/`).
+
+## Where things stand (2026-11-27, 18:30)
+
+| Model, level 1 test | Turn agreement, honey visible | Note |
+|---|---|---|
+| CNN + GRU, RGB panorama (3 seeds) | 0.98 | non-fly reference |
+| CNN + GRU, fly-eye image (3 seeds) | 0.96 | the fly's eye carries enough |
+| Receptor GRU (3 seeds) | 0.83 | |
+| Blind GRU (3 seeds) | 0.73 | lower bound |
+| Fly run 1 (egocentric map, central-complex readout) | 0.56 | PFNs saturated |
+| Fly stage 2 (frozen stage-1 vision, descending-neuron readout) | 0.52 | no saturation; still chance |
+
+- **Stage 1** (the eye-to-VPN path learns the honey) detects it at a balanced accuracy of
+  0.85, with a bearing error of 32°.
+- **The egocentric fix worked:** the PFNs now carry the honey's side best of all stages
+  (AUC 0.76). Run 1 had 0.51.
+- **Both fly runs predict turns worse than a constant guess** (turn MAE 3.70 against 3.59).
+  That points at training of the action head, not only at which neurons it reads.
+
+## Constraints
+
+- **One GPU.** Training runs take about 2.5 h each. RAM fits one model at a time (about 30
+  GB of 46 GB), so the CPU cannot run the 73k-neuron model alongside GPU training (the
+  system killed such a job on 2026-11-27).
+- **The game also uses the GPU.** Live tests and data generation run only between training
+  runs. Keep Firefox closed while training: the GPU reset twice at 12:34, starting from
+  Firefox's graphics queue.
+- **Runs survive crashes:** partial checkpoints every 50 steps, auto-resume, up to 3 retries
+  (`/mnt/fastvault/minesophila/work/2026-11-27-staged-r2.sh`).
+
+## Runs, with their reasoning
+
+| # | Run | Reasoning | When |
+|---|---|---|---|
+| A | **Safety net:** frozen stage-1 vision, steering read straight from the 9,201 VPNs (`staged-vision/vpn-readout-r2`) | NeuroMechFly's design: connectome vision plus a learned controller. The honey readout already works on the VPNs | running, done about 20:00 |
+| B | **Turn-ceiling test:** ridge regression from each stage's activity (descending neurons, steering outputs, steering, goal circuit, PFNs, VPNs, photoreceptors) to the teacher's turn; turn agreement on test clips. Script: scratchpad `diag/turn_ceiling.py` (recreate if the scratchpad was cleared) | Separates "the neurons don't carry it" from "training doesn't extract it" | after A, on the GPU, about 10 min |
+| C | **Readout-first training:** fit the action head in closed form (ridge) on brain activity, then train from it | The standard fix for a head that learns worse than a constant: start from a readout that already works | if B is good |
+| D | **Seeds 1 and 2** of the winning fly model | Three seeds for a fair comparison | overnight |
+| E | **Live level-1 test:** turned 90°, every episode filmed | The real proof that the fly walks to the honey | tomorrow morning |
+| F | **Level-3 data** (walls, hidden honey; config `hybrid-level3-v1`) | Plan B, or the next level if a fly works | overnight if plan B |
+| G | **CNN + GRU on level 3,** fly-eye and panorama inputs, 3 seeds (CPU, about 30 min each), then a live test | Plan B's working model | tomorrow if plan B |
+| H | Write-up, push, PR | Results, the fly-brain diagnosis, the audits | tomorrow afternoon |
+
+## Decision tree (at about 20:00, after A and B)
+
+```
+A: does the VPN-readout fly steer? (visible-frame turn agreement)
+├── yes, clearly above the blind GRU (> 0.80)
+│     → A is the fly model.
+│       Tonight: D (seeds of A). Tomorrow: E (live test), then H.
+│       Optional if time: C on the central-complex readout, to try the full brain.
+└── no (≤ 0.80)
+      B: does a linear readout of some stage predict turns? (turn agreement on test)
+      ├── yes, a stage reaches > 0.80 (likely the PFNs or VPNs)
+      │     → the information is there; the action head's training fails.
+      │       Tonight: C (readout-first) on that stage, one run (about 2.5 h).
+      │       Then: if C steers → D overnight, E tomorrow, H.
+      │             if not → plan B (below), tomorrow.
+      └── no stage does
+            → the brain does not carry steerable information that far.
+              Plan B: tonight F (level-3 data, game), tomorrow G, E with the CNN, H.
+              The fly-brain work becomes a diagnosed finding in the write-up.
+```
+
+**Thresholds:** 0.80 sits between the blind GRU (0.73) and the receptor GRU (0.83). Below it,
+a model is not clearly using vision.
+
+**Plan B** (agreed with the user): the CNN + GRU on the fly's own compound-eye image is the
+working model. It is close to NeuroMechFly's own approach (a CNN on the ommatidia). The story:
+the fly eye carries enough to steer (0.96); routing that through the whole connectome is
+harder, and the audits show exactly where and why it breaks. Level 3 for the fly brain is
+dropped either way.
+
+## Log
+
+- 2026-11-27 10:49: stage 1 started. The GPU reset at 12:34 killed it at step 300.
+- 12:44: restart with partial checkpoints (`-r2`). Stage 1 done 15:07.
+- 15:07: stage 2 started. Done 17:32, and failed (0.52).
+- 17:32: safety net (A) started.
+- About 17:40: turn-ceiling test on the CPU was killed (low memory). It moves to the GPU,
+  after A.
