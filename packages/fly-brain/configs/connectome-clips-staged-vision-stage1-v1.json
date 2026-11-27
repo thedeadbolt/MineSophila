@@ -1,0 +1,125 @@
+{
+  "format": "fly-brain-connectome-clip-experiment-v1",
+  "model": {
+    "minimum_synapse_count": 5,
+    "time_constant": 2.0,
+    "dt": 1.0,
+    "activation": "graded",
+    "initial_edge_gain": 1.0,
+    "train_neuron_bias": false,
+    "edge_gain_mode": "cell_type_pair",
+    "use_neurotransmitter_signs": true,
+    "components": [
+      "photoreceptors",
+      "lamina_relays",
+      "medulla_relays",
+      "optic_lobe_columns",
+      "visual_projection",
+      "anterior_visual_inputs",
+      "tubercle_bulb",
+      "ring_neurons",
+      "compass",
+      "steering",
+      "vector_inputs",
+      "goal_circuit",
+      "steering_outputs",
+      "collision_relays",
+      "descending_steering",
+      "steering_bridges",
+      "touch_ascending"
+    ],
+    "readout_components": [
+      "visual_projection"
+    ],
+    "input_transform": "receptor",
+    "readout_normalization": "initial",
+    "transitions_per_frame": 4,
+    "compass_operating_point": "fitted",
+    "self_motion_input": "pen_yaw",
+    "self_motion_scale": 0.010455102659761906,
+    "compass_gains": {
+      "Delta7>Delta7": 0.02586151659488678,
+      "Delta7>EPG": 3.9996066093444824,
+      "Delta7>PEG": 3.9999165534973145,
+      "Delta7>PEN_a(PEN1)": 3.974580764770508,
+      "Delta7>PEN_b(PEN2)": 3.9999709129333496,
+      "EPG>Delta7": 3.9996066093444824,
+      "EPG>EPG": 3.9997949600219727,
+      "EPG>PEG": 3.9991204738616943,
+      "EPG>PEN_a(PEN1)": 3.996359348297119,
+      "EPG>PEN_b(PEN2)": 3.9741435050964355,
+      "PEG>EPG": 3.998911142349243,
+      "PEG>PEG": 3.9971463680267334,
+      "PEG>PEN_a(PEN1)": 0.034889690577983856,
+      "PEG>PEN_b(PEN2)": 3.9997458457946777,
+      "PEN_a(PEN1)>EPG": 3.998960256576538,
+      "PEN_a(PEN1)>PEG": 3.4299678802490234,
+      "PEN_a(PEN1)>PEN_a(PEN1)": 0.0009080773452296853,
+      "PEN_a(PEN1)>PEN_b(PEN2)": 0.010558262467384338,
+      "PEN_b(PEN2)>EPG": 3.9998645782470703,
+      "PEN_b(PEN2)>PEG": 3.9996519088745117,
+      "PEN_b(PEN2)>PEN_a(PEN1)": 3.9965193271636963,
+      "PEN_b(PEN2)>PEN_b(PEN2)": 0.00021844811271876097
+    },
+    "compass_type_bias": {
+      "Delta7": -0.0019050049595534801,
+      "EPG": -0.0007010167464613914,
+      "PEG": -0.03286736458539963,
+      "PEN_a(PEN1)": -0.10112389922142029,
+      "PEN_b(PEN2)": 0.1024983823299408
+    },
+    "release_thresholds": {
+      "PEN_a(PEN1)": -0.12896956503391266,
+      "PEN_b(PEN2)": -0.03025745041668415,
+      "PFL3": 0.2,
+      "PFNa": 0.0,
+      "PFNd": 0.0,
+      "PFNm_a": 0.0,
+      "PFNm_b": 0.0,
+      "PFNv": 0.0
+    },
+    "release_threshold_sharpness": 20.0,
+    "egocentric_input": "none",
+    "goal_plasticity": "tangential_fc2",
+    "readout_signal": "release",
+    "action_components": [],
+    "action_weight": 1.0,
+    "action_include_hidden": true,
+    "neuron_models": {
+      "goal_circuit": "threshold",
+      "steering_outputs": "threshold"
+    },
+    "learn_release_thresholds": true,
+    "action_clip_type_shares": {
+      "approach": 0.5,
+      "pass_by": 0.15,
+      "scan": 0.15,
+      "no_honey": 0.2
+    },
+    "receptor_map": "retinotopic",
+    "optic_lobe_input_share": 0.005,
+    "clearance_components": [
+      "collision_relays",
+      "descending_steering"
+    ],
+    "clearance_weight": 0.0,
+    "touch_input": "ascending",
+    "gain_parameterization": "log",
+    "type_parameters": true
+  },
+  "training": {
+    "steps": 400,
+    "batch_size": 20,
+    "learning_rate": 0.001,
+    "weight_decay": 1e-05,
+    "truncation_steps": 128,
+    "seed": 0,
+    "localisation_weight": 1.0,
+    "localisation_targets": "teacher_belief",
+    "gradient_clip": 1.0
+  },
+  "provenance": {
+    "compass": "fit-compass-integrator cap 4 on hybrid-l1-v1 labels (runs/compass-refit/cap4.json), 2026-11-26"
+  },
+  "purpose": "Staged vision (1/2): train the eye-to-VPN path to detect the honey and its bearing (readout on the VPNs, no action head)"
+}
