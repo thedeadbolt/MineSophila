@@ -101,3 +101,16 @@ dropped either way.
   No stage passes 0.80 on visible frames, so the tree says **plan B**. The brain makes the
   honey's direction no easier to read than the eye already does. Readout-first (C) would
   reach about the blind model's level.
+- 20:06: plan B, step F. Level-3 data generation (`hybrid-level3-600-v1`: 600 scenes, 6
+  instances, world seed 2026127) into `/mnt/fastvault/minesophila/datasets/hybrid-l3-600`.
+  The generator process was stopped by mistake, but the clients finished on their own.
+- 22:57: done. 600 scenes, 2,400 clips, 9 rejected; all slices `complete` (not yet merged
+  into one dataset).
+- 22:57: receptor caches per slice into
+  `/mnt/fastvault/minesophila/derived/hybrid-l3-600-receptors`, about 2.2 h.
+- `/mnt/fastvault/minesophila/work/2026-11-27-l3-pipeline.sh` runs detached, log next to it.
+  It waits for the slices, merges them, builds the fly-eye image cache, then trains CNN + GRU
+  on level 3 (fly-eye image and panorama, seeds 0–2, GPU) into
+  `/mnt/fastvault/minesophila/runs/level3-cnn/`.
+- **Tomorrow:** read the level-3 CNN results (3 seeds each), then live tests of the CNN + GRU
+  on levels 1 and 3 (fly-eye input), then H.
