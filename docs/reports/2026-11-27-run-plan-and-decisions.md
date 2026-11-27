@@ -84,3 +84,20 @@ dropped either way.
 - 17:32: safety net (A) started.
 - About 17:40: turn-ceiling test on the CPU was killed (low memory). It moves to the GPU,
   after A.
+- 19:59: A (VPN readout) finished, and failed. Turn agreement on visible frames 0.60; turn
+  MAE 6.12 against a constant 3.59.
+- About 20:15: B (turn ceiling, stage-2 brain, 96 test clips). Best linear readout of the
+  teacher's turn on visible frames:
+
+  | Stage | Visible |
+  |---|---|
+  | Descending neurons | 0.58 |
+  | Steering outputs | 0.60 |
+  | Goal circuit | 0.73 (0.80 on all frames) |
+  | PFNs | 0.71 |
+  | VPNs | 0.72 |
+  | Photoreceptors | 0.77 |
+
+  No stage passes 0.80 on visible frames, so the tree says **plan B**. The brain makes the
+  honey's direction no easier to read than the eye already does. Readout-first (C) would
+  reach about the blind model's level.
