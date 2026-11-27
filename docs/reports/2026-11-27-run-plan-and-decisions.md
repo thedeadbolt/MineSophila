@@ -127,3 +127,30 @@ dropped either way.
 | N6 | Live-test commands, ready to paste (CNN eye, level 1 and level 3, turned 90°, filmed) | in this file | — |
 
 No game overnight. Tomorrow morning: the live tests (N6), then finish the write-up, push, PR.
+
+### N6: live-test commands (morning; the game uses the GPU, so nothing else runs)
+
+Standard: 90° turned starts with the side set by the seed; every episode filmed into
+`OUT/videos/`; 20 scenes per level; seed 777. `--launch` starts and stops the game.
+
+```bash
+cd ~/Documents/GitHub/personal/MineSophila
+source /mnt/fastvault/minesophila/work/2026-11-26/gpu-env.sh
+M=/mnt/fastvault/minesophila/derived/matrix-cache
+L=/mnt/fastvault/minesophila/runs/live
+
+# Level 1, CNN + GRU on the fly-eye image (seed-0 model; 0.96 offline)
+$FB run-live --launch --run-dir /mnt/fastvault/minesophila/runs/level1-steer/cnn-gru-eye-image-level1-v1-s0 \
+  --matrix-cache $M --seed 777 --scene-indexes 0-19 --scene '{"preset": "level1"}' --out-dir $L/l1-cnn-eye-s0
+
+# Level 1 blind control (the teacher's mean command every tick), for comparison
+$FB run-live --launch --run-dir /mnt/fastvault/minesophila/runs/level1-steer/cnn-gru-eye-image-level1-v1-s0 \
+  --matrix-cache $M --seed 777 --scene-indexes 0-19 --scene '{"preset": "level1"}' \
+  --control-policy mean-command --port-cache /mnt/fastvault/minesophila/derived/hybrid-l1-v1-receptors/receptors.fly-brain.npz \
+  --out-dir $L/l1-mean-command
+
+# Level 3, CNN + GRU on the fly-eye image (the level-3 seed-0 model from tonight)
+$FB run-live --launch --run-dir /mnt/fastvault/minesophila/runs/level3-cnn/cnn-gru-eye-s0 \
+  --matrix-cache $M --seed 777 --scene-indexes 0-19 --scene '{"preset": "level3"}' --out-dir $L/l3-cnn-eye-s0
+```
+Each writes `summary.json` (reached, ticks, Wilson interval) and videos.
