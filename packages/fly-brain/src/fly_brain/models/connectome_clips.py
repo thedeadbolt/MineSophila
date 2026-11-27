@@ -12,6 +12,7 @@ and the same balanced localisation loss and evaluator as the recurrent (GRU) con
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
+from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
 import jax
@@ -479,11 +480,13 @@ def train_connectome_clips(
     localisation: LocalisationTargets | None = None,
     frozen: BrainParameters | None = None,
     monitor: Callable[[int, BrainParameters], None] | None = None,
+    first_step: int = 1,
 ) -> ConnectomeClipTrainingResult:
     """Train with truncated backpropagation through time on randomly drawn clips.
 
     ``frozen`` (from ``freeze_mask``) marks parameter entries kept at their starting value.
     ``monitor`` is called with the step and the parameters at every progress step.
+    ``first_step`` resumes a run (from ``load_partial``) at that step.
 
     ``progress`` receives the step and the mean loss of the last ``progress_interval`` steps.
     ``actions`` (rows matching ``batch``) adds the action head's imitation loss.
@@ -546,7 +549,11 @@ def train_connectome_clips(
     )
     losses: list[float] = []
     skipped = 0
-    for step in range(1, config.steps + 1):
+    if not 1 <= first_step <= config.steps:
+        raise ValueError("first_step must lie within the training steps")
+    for _ in range(1, first_step):  # the draws a resumed run already used
+        rng.integers(0, batch.sequences, size=config.batch_size)
+    for step in range(first_step, config.steps + 1):
         rows = rng.integers(0, batch.sequences, size=config.batch_size)
         # Pad each draw to a multiple of the truncation length to bound recompilation.
         longest = int(lengths[rows].max())
@@ -678,6 +685,32 @@ def freeze_mask(
         gated = np.asarray(brain.release_group)[frozen]
         masks["release_threshold"][np.unique(gated[gated >= 0])] = True
     return BrainParameters(**{name: jnp.asarray(mask) for name, mask in masks.items()})
+
+
+def save_partial(path: Path, step: int, parameters: BrainParameters) -> None:
+    """Every parameter after ``step`` training steps, written atomically, so a run that
+    crashes (the GPU reset twice on 2026-11-27) can resume there."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.stem + ".writing.npz")
+    arrays: dict[str, NDArray[Any]] = {
+        f"parameter.{name}": np.asarray(value) for name, value in parameters._asdict().items()
+    }
+    arrays["step"] = np.asarray(step)
+    np.savez(temporary, **arrays)  # pyright: ignore[reportArgumentType]
+    temporary.replace(path)
+
+
+def load_partial(path: Path) -> tuple[int, BrainParameters] | None:
+    """The step and parameters ``save_partial`` wrote, or None when there are none."""
+    if not path.exists():
+        return None
+    with np.load(path) as data:
+        values = {
+            name.removeprefix("parameter."): jnp.asarray(data[name])
+            for name in data.files
+            if name.startswith("parameter.")
+        }
+        return int(data["step"]), BrainParameters(**values)
 
 
 def guard_gradients(gradients: Any, *, maximum_norm: float | None) -> tuple[Any, bool]:

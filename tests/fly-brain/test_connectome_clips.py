@@ -1,5 +1,6 @@
 # pyright: reportUnknownMemberType=false
 from collections.abc import Callable
+from pathlib import Path
 
 import jax.numpy as jnp
 import numpy as np
@@ -784,3 +785,38 @@ def test_training_calls_the_monitor_at_every_progress_step() -> None:
     )
 
     assert seen == [4, 8, 10]
+
+
+def test_partial_checkpoints_let_a_crashed_run_resume_where_it_stopped(tmp_path: Path) -> None:
+    from fly_brain.models.connectome_clips import load_partial, save_partial
+
+    model = ConnectomeClipModel(compiled_brain(), transitions_per_frame=2)
+    parameters = model.initialize(seed=3)
+    path = tmp_path / "checkpoint-partial.npz"
+
+    assert load_partial(path) is None
+    save_partial(path, 150, parameters)
+    partial = load_partial(path)
+    assert partial is not None
+    step, loaded = partial
+
+    assert step == 150
+    np.testing.assert_array_equal(np.asarray(loaded.edge_gain), np.asarray(parameters.edge_gain))
+    np.testing.assert_array_equal(np.asarray(loaded.type_bias), np.asarray(parameters.type_bias))
+
+
+def test_training_can_start_at_a_later_step() -> None:
+    model = ConnectomeClipModel(compiled_brain(), transitions_per_frame=2)
+    seen: list[int] = []
+
+    result = train_connectome_clips(
+        model,
+        clips(),
+        ConnectomeClipTrainingConfig(steps=10, batch_size=2, seed=0),
+        progress_interval=4,
+        monitor=lambda step, parameters: seen.append(step),
+        first_step=6,
+    )
+
+    assert seen == [8, 10]
+    assert len(result.losses) == 5

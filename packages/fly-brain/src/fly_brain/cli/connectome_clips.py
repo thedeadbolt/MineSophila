@@ -88,8 +88,10 @@ from fly_brain.models.connectome_clips import (
     LocalisationTargets,
     clearance_metrics,
     freeze_mask,
+    load_partial,
     parameter_split,
     saturation_summary,
+    save_partial,
     without_egocentric,
 )
 from fly_brain.models.temporal import RecurrentTrainingConfig
@@ -442,6 +444,14 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         if model.clearance_head is not None and model.clearance_head.weight > 0
         else None
     )
+    # Resume a crashed run from its last partial checkpoint (written every progress step).
+    partial_path = args.checkpoint.with_name("checkpoint-partial.npz")
+    first_step = 1
+    resumed = load_partial(partial_path)
+    if resumed is not None:
+        first_step = resumed[0] + 1
+        initial = resumed[1]
+        print(f"resuming from step {resumed[0]} ({partial_path})", flush=True)
     frozen = None
     if model_config.frozen_components:
         # Staged vision (vision-to-steering issue 4): keep a pretrained stage fixed.
@@ -467,7 +477,10 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         clearance=train_clearance,
         localisation=_localisation(dataset, training_config),
         frozen=frozen,
-        monitor=_saturation_monitor(model, train, components, monitor_log),
+        monitor=_and_save_partial(
+            _saturation_monitor(model, train, components, monitor_log), partial_path
+        ),
+        first_step=min(first_step, training_config.steps),
     )
     parameters = model.fold_readout_normalization(result.parameters)
     model = model.without_normalization()
@@ -750,6 +763,18 @@ def probe_turn_bias_command(args: argparse.Namespace) -> int:
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"mean_turn_rate_deg_per_tick": float(np.mean(turns))}))
     return 0
+
+
+def _and_save_partial(
+    monitor: Callable[[int, BrainParameters], None], path: Path
+) -> Callable[[int, BrainParameters], None]:
+    """``monitor``, then a partial checkpoint (``save_partial``) at the same step."""
+
+    def both(step: int, parameters: BrainParameters) -> None:
+        monitor(step, parameters)
+        save_partial(path, step, parameters)
+
+    return both
 
 
 def _saturation_monitor(
