@@ -202,7 +202,9 @@ dependencies = [
     { name = "fly-vision" },
     { name = "honey-factory-tools" },
     { name = "jax" },
+    { name = "matplotlib" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "pyarrow" },
     { name = "scipy" },
 ]
@@ -219,7 +221,9 @@ requires-dist = [
     { name = "fly-vision", editable = "packages/fly-vision" },
     { name = "honey-factory-tools", editable = "packages/honey-factory-tools" },
     { name = "jax", specifier = ">=0.11.1" },
+    { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.5.4" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pyarrow", specifier = ">=22.0.0" },
     { name = "scipy", specifier = ">=1.18.1" },
 ]

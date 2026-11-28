@@ -93,6 +93,21 @@ def build_parser() -> argparse.ArgumentParser:
     perception.add_argument("--config", required=True, type=Path)
     perception.add_argument("--run-dir", required=True, type=Path)
     perception.add_argument("--seed", type=int)
+    diagnose = commands.add_parser(
+        "diagnose-perception", help="why the fly does not see the honey, for one live run"
+    )
+    diagnose.add_argument("live_run", type=Path, help="a run-live --out-dir")
+    diagnose.add_argument(
+        "--perception", type=Path, help="a train-perception run to replay on the video"
+    )
+    diagnose.add_argument(
+        "--training-cache", type=Path, help="default: the --perception run's training cache"
+    )
+    diagnose.add_argument("--out-dir", type=Path, help="default: LIVE_RUN/diagnosis")
+    diagnose.add_argument("--matrix-cache", required=True, type=Path)
+    diagnose.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    diagnose.add_argument("--width", type=int, default=2480, help="PANORAMA_310 frame width")
+    diagnose.add_argument("--height", type=int, default=1280, help="PANORAMA_310 frame height")
     eye_image = commands.add_parser(
         "derive-eye-image", help="a raw-receptor cache whose panorama is the fly-eye image"
     )

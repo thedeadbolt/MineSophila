@@ -65,6 +65,7 @@ from fly_brain.models.connectome_clips import without_egocentric
 from fly_brain.models.perception_cnn import (
     PerceptionCnn,
     PerceptionCnnConfig,
+    PerceptionParameters,
     perception_parameters_from_numpy,
 )
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
@@ -541,10 +542,8 @@ def _turn_sign(seed: int, scene_index: int) -> float:
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
 
 
-def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnPerception:
-    """Navigation A step 6: a train-perception run behind the Perception interface, sampling
-    the fly-eye image live as derive-eye-image did for its training cache."""
-    run = Path(str(config["run_dir"]))
+def load_perception_run(run: Path) -> tuple[PerceptionCnn, PerceptionParameters]:
+    """A train-perception run's model and trained parameters."""
     values, _ = load_checkpoint(run / "checkpoint.npz")
     report = cast(dict[str, Any], json.loads((run / "report.json").read_text()))
     model_report = cast(dict[str, Any], report["model"])
@@ -555,6 +554,14 @@ def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnP
             tuple(int(w) for w in model_report["widths"]), int(model_report["feature_width"])
         ),
     )
+    return model, perception_parameters_from_numpy(values)
+
+
+def eye_image_function(
+    args: argparse.Namespace, height: int, width: int
+) -> Callable[[NDArray[np.uint8]], NDArray[np.uint8]]:
+    """The fly-eye image of a full-resolution panorama frame, as derive-eye-image built the
+    training caches (needs ``matrix_cache``, ``layout_cache``, ``width`` and ``height``)."""
     eye = _live_eye(args)
     grid = fly_eye_grid(sensor_layout(args.layout_cache).directions, height, width)
     encoder = EyeImageEncoder(eye, np.asarray(eye.sm.valid, np.bool_), grid, ())
@@ -563,7 +570,15 @@ def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnP
         pixels = encoder.encode(frame, {})
         return np.rint(pixels).clip(0, 255).astype(np.uint8).reshape(height, width, 3)
 
-    return CnnPerception(model, perception_parameters_from_numpy(values), to_image)
+    return to_image
+
+
+def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnPerception:
+    """Navigation A step 6: a train-perception run behind the Perception interface, sampling
+    the fly-eye image live as derive-eye-image did for its training cache."""
+    model, parameters = load_perception_run(Path(str(config["run_dir"])))
+    height, width = model.image_shape
+    return CnnPerception(model, parameters, eye_image_function(args, height, width))
 
 
 def _connectome_perception(

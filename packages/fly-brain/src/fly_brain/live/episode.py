@@ -184,6 +184,13 @@ def _yaw_error(observation: Observation) -> float | None:
     return float((heading - float(yaw) + 180.0) % 360.0 - 180.0)
 
 
+def _bearing(direction: NDArray[np.float32]) -> float:
+    """The honey bearing a policy reported, from its (forward, right, up) direction, in
+    degrees, positive to the right (as ``yaw_error_deg``)."""
+    vector = np.asarray(direction, np.float64)
+    return float(np.degrees(np.arctan2(vector[1], vector[0])))
+
+
 def _yaw(observation: Observation) -> float | None:
     truth = observation.truth
     value = truth.get("yaw") if isinstance(truth, dict) else None
@@ -426,6 +433,7 @@ def run_episode(
                 "yaw_error_deg": _yaw_error(observation),
                 **_scoring_fields(observation),
                 "presence": output.presence_probability,
+                "bearing_deg": _bearing(output.direction),
                 "forward": command.forward,
                 "turn_rate": command.turn_rate,
                 "pitch_rate": command.pitch_rate,

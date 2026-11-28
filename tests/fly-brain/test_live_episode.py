@@ -498,3 +498,12 @@ def test_reaching_needs_the_eye_near_the_honey_and_the_honey_in_view() -> None:
     assert final["reached"] == 1.0  # the tick that reaches is kept
     assert final["eye_distance"] is not None
     assert float(final["eye_distance"]) <= 1.5
+
+
+def test_traces_record_the_bearing_perception_reported() -> None:
+    """Perception diagnostics compare the reported honey bearing with the truth each tick."""
+    result = episode(FakeConnection(8.0), FakeAgent(0.0), max_steps=2, reach_distance=1.5)
+    row = result.trace[0]
+    assert "bearing_deg" in row
+    assert row["bearing_deg"] is not None
+    assert -180.0 <= float(row["bearing_deg"]) <= 180.0
