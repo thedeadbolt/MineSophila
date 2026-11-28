@@ -50,6 +50,15 @@ each, nothing else changes.
 **Success bar (proposed):** at least 10/20 on level 3 with the CNN perception, and at least
 17/20 on level 1.
 
+**Step 5 log (oracle perception, level 3, 20 scenes, current reach rule):**
+
+| Navigator | Reached | What changed |
+|---|---|---|
+| first (bearing memory, no wall following) | 9/20 | — |
+| path-integrating memory, wall following, raised-honey and edge fixes | 16/20 | the honey's column and the arena edge no longer count as obstacles |
+| + turn toward a goal behind, aim at the visible part of the honey | 19/20 | the misses were wall-following circles |
+| + Unstick (bumper reflex), + Bug2 leave rule | to run | scene 15 was pressed against a corner for 120 ticks; the user saw a honey inside a reverse U trap the fly |
+
 **Why.** It is how NeuroMechFly v2 builds its trained visual task (a CNN extracts object
 direction and distance, a separate controller acts; Fig. 5) and how most robots navigate.
 Every part can be tested on its own, and it does not need a copyable teacher (issue B).

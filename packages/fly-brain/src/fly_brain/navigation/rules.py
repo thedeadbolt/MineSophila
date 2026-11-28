@@ -197,22 +197,40 @@ class ApproachHoney:
 
 @dataclass
 class FollowWall:
-    """Bug2-style: keep to the chosen side of the obstacle, steering to the open ray nearest
-    straight ahead on that side, until the way to the goal is clear."""
+    """Bug2 (Lumelsky and Stepanov 1987): on meeting an obstacle between it and the goal, the
+    fly follows the obstacle's edge on one side, and only lets go once the way to the goal is
+    clear **and** it is ``progress_blocks`` closer than where it met the obstacle. Without that
+    leave rule it lets go at a U's outer corner, heads back into the closed side and loops.
+    While following it steers to the open ray nearest straight ahead on its side, which hugs
+    the edge around corners. It gives up after ``max_ticks`` and tries the other side."""
 
     name: str = "follow_wall"
+    progress_blocks: float = 0.5
+    max_ticks: int = 150
     _side: int = field(default=0, init=False)
+    _start_distance: float | None = field(default=None, init=False)
+    _ticks: int = field(default=0, init=False)
 
     def reset(self) -> None:
-        self._side = 0
+        self._side, self._start_distance, self._ticks = 0, None, 0
 
     def propose(self, situation: Situation) -> Command | None:
         goal, free = situation.goal, situation.free
-        if goal is None or not _blocked(free, goal[0], goal[1]):
-            self._side = 0
+        if goal is None:
+            self.reset()
             return None
-        if self._side == 0:
+        blocked = _blocked(free, goal[0], goal[1])
+        if self._start_distance is None:
+            if not blocked:
+                return None
+            self._start_distance, self._ticks = goal[1], 0
             self._side = _open_side(free, goal[0])
+        elif not blocked and goal[1] < self._start_distance - self.progress_blocks:
+            self.reset()  # Bug2's leave rule: clear and closer than where it met the wall
+            return None
+        self._ticks += 1
+        if self._ticks > self.max_ticks:
+            self._side, self._ticks, self._start_distance = -self._side, 0, goal[1]
         rays = range(AHEAD_RAY, AHEAD_RAY + 5) if self._side > 0 else range(AHEAD_RAY, -1, -1)
         for ray in rays:
             if free[ray] >= BLOCKED_BLOCKS:

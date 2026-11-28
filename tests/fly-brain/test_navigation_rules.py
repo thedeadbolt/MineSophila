@@ -105,13 +105,16 @@ def test_a_wall_between_it_and_the_remembered_honey_is_followed_around() -> None
     assert command.forward > 0
 
 
-def test_wall_following_ends_once_the_way_to_the_goal_is_clear() -> None:
+def test_wall_following_ends_once_the_way_is_clear_and_the_fly_is_closer() -> None:
     navigator = RuleNavigator()
     navigator.act(percept(seen=1.0, bearing=0.0, distance=8.0), still())
     navigator.act(percept(clearance=blocked(range(3, 6), 2.5)), still())
     assert navigator.last_behaviour == "follow_wall"
 
-    navigator.act(percept(), still())  # the way ahead is clear again
+    navigator.act(percept(), still())  # clear, but no closer: Bug2 keeps following
+    assert navigator.last_behaviour == "follow_wall"
+
+    navigator.act(percept(), still(forward=1.0))  # clear and a block closer: let go
     assert navigator.last_behaviour == "go_to_goal"
 
 
@@ -293,3 +296,20 @@ def test_a_moving_fly_is_never_unstuck() -> None:
     for _ in range(10):
         navigator.act(percept(seen=1.0, bearing=0.0, distance=5.0), moving)
     assert navigator.last_behaviour == "approach"
+
+
+def test_wall_following_only_lets_go_once_closer_than_where_it_started() -> None:
+    # Bug2's leave rule, for a honey inside a U: at the U's outer corner the way toward the
+    # honey looks clear, but the fly is no closer than when it met the wall; heading straight
+    # back there would loop. It keeps following until it is closer.
+    from fly_brain.navigation.rules import FollowWall
+
+    follow = FollowWall()
+    wall = blocked(range(3, 6), 2.0)
+    assert follow.propose(situation(percept(clearance=wall), (0.0, 5.0))) is not None  # meets it
+
+    corner = situation(percept(), (60.0, 5.5))  # way looks clear, but farther than at the start
+    assert follow.propose(corner) is not None  # keeps following
+
+    closer = situation(percept(), (30.0, 4.0))  # way clear and closer: let go
+    assert follow.propose(closer) is None
