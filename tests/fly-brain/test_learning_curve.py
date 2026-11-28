@@ -39,6 +39,7 @@ def test_the_command_reads_the_runs_and_writes_a_decision_per_level(tmp_path: Pa
             run.mkdir(parents=True)
             rate = 1.0 - (0.5 * n**-0.5 + 0.03) + 0.002 * seed
             standard = {
+                "balanced_accuracy": rate - 0.01,
                 "detection_rate": rate,
                 "detection_rate_scene_interval": [rate - 0.02, rate + 0.02],
                 "false_alarm_rate": 0.05,
@@ -51,5 +52,10 @@ def test_the_command_reads_the_runs_and_writes_a_decision_per_level(tmp_path: Pa
     assert decision["sizes"] == [25, 50, 100, 200]
     assert decision["seeds"] == 2
     assert "stop" in decision["decision"]
+    # The rule holds for detection and for balanced accuracy (false alarms count too).
+    assert set(decision["by_metric"]) == {"detection_error", "balanced_error"}
+    assert decision["decision"]["stop"] == all(
+        d["stop"] for d in decision["by_metric"].values()
+    )
     assert (out / "learning-curve.md").is_file()
     assert (out / "learning-curve.png").is_file()
