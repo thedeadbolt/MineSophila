@@ -1,0 +1,46 @@
+{
+  "format": "fly-brain-connectome-clip-experiment-v1",
+  "purpose": "Endgame E3: the fly's visual system as perception. Eye on the full column grid (ADR 0039: column_template, this fly's pale/yellow map), photoreceptors to lamina, medulla, the R7 pathway, the optic-lobe columns and the visual projection neurons (VPNs); readout of honey in view (2.5 degrees or more) and its 3D direction from the VPNs. Wiring fixed, strengths per cell-type pair trained (Lappalainen et al. 2024). No action or clearance head.",
+  "model": {
+    "minimum_synapse_count": 5,
+    "time_constant": 2.0,
+    "dt": 1.0,
+    "activation": "graded",
+    "initial_edge_gain": 1.0,
+    "train_neuron_bias": false,
+    "edge_gain_mode": "cell_type_pair",
+    "use_neurotransmitter_signs": true,
+    "components": [
+      "photoreceptors",
+      "lamina_relays",
+      "medulla_relays",
+      "r7_pathway",
+      "optic_lobe_columns",
+      "visual_projection"
+    ],
+    "readout_components": ["visual_projection"],
+    "input_transform": "receptor",
+    "receptor_map": "column_template",
+    "readout_normalization": "initial",
+    "readout_signal": "release",
+    "transitions_per_frame": 4,
+    "optic_lobe_input_share": 0.005,
+    "gain_parameterization": "log",
+    "type_parameters": true,
+    "learn_release_thresholds": false,
+    "action_components": [],
+    "clearance_components": [],
+    "clearance_weight": 0.0
+  },
+  "training": {
+    "steps": 2000,
+    "batch_size": 20,
+    "learning_rate": 0.001,
+    "weight_decay": 1e-05,
+    "truncation_steps": 128,
+    "seed": 0,
+    "localisation_weight": 1.0,
+    "localisation_targets": "visible",
+    "gradient_clip": 1.0
+  }
+}
