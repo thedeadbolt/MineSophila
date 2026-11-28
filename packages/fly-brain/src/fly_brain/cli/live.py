@@ -204,10 +204,11 @@ def _live_controller(args: argparse.Namespace) -> _LiveController:
     raise ValueError(f"run-live cannot drive a run of format {kind!r}")
 
 
-def _live_session(args: argparse.Namespace) -> _LiveSession:
-    """The trained run's model and the frame encoder its port-value cache was built with."""
+def _live_session(args: argparse.Namespace, *, perception: bool = False) -> _LiveSession:
+    """The trained run's model and the frame encoder its port-value cache was built with. A
+    run used as perception (endgame E3) needs no action head."""
     model_config, transitions, _ = load_connectome_clip_config(args.run_dir / "config.json")
-    if not model_config.action_components:
+    if not perception and not model_config.action_components:
         raise ValueError("live control needs a run trained with an action head")
     layout = sensor_layout(args.layout_cache)
     graph, _, components, input_map, compiler = build_connectome(
@@ -587,14 +588,18 @@ def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnP
 def _connectome_perception(
     args: argparse.Namespace, config: Mapping[str, Any]
 ) -> ReadoutPerception:
-    """The fly's connectome visual system as perception (ADR 0038): a trained connectome run's
-    encoder and brain, through ReadoutPerception, which reads its honey readout (presence and
-    direction from the visual projection neurons) and ignores its actions."""
-    run_args = argparse.Namespace(**{**vars(args), "run_dir": Path(str(config["run_dir"]))})
-    controller = _live_controller(run_args)
-    if controller.kind != "connectome":
-        raise ValueError(f"{config['run_dir']} is not a connectome run")
-    return ReadoutPerception(controller.encoder, controller.agent())
+    """The fly's connectome visual system as perception (ADR 0038, endgame E3): a trained
+    connectome run's encoder and brain, through ReadoutPerception, which reads its honey
+    readout (presence and direction from the visual projection neurons) at the run's selected
+    presence threshold. The run needs no action head."""
+    run_dir = Path(str(config["run_dir"]))
+    run_args = argparse.Namespace(**{**vars(args), "run_dir": run_dir})
+    session = _live_session(run_args, perception=True)
+    report = cast(dict[str, Any], json.loads((run_dir / "report.json").read_text()))
+    threshold = float(report["training"]["selected_presence_threshold"])
+    return ReadoutPerception(
+        session.encoder, BrainAgent(session.model, session.parameters), threshold=threshold
+    )
 
 
 def run_live_command(args: argparse.Namespace) -> int:

@@ -139,6 +139,9 @@ class ReadoutPerception:
 
     encoder: Encoder
     agent: Agent
+    #: The run's selected presence threshold (endgame E3). Its logit is subtracted, so this
+    #: threshold maps to 0.5, the navigator's.
+    threshold: float = 0.5
 
     def reset(self) -> None:
         self.agent.reset()
@@ -154,7 +157,13 @@ class ReadoutPerception:
                 np.float32
             )
         )
-        return Percept(float(step.presence_probability), bearing, None, clearance)
+        presence = float(np.clip(step.presence_probability, 1e-6, 1 - 1e-6))
+        shift = float(np.log(self.threshold / (1.0 - self.threshold)))
+        seen = float(1.0 / (1.0 + np.exp(-(np.log(presence / (1.0 - presence)) - shift))))
+        elevation = float(
+            np.degrees(np.arctan2(direction[2], np.hypot(direction[0], direction[1])))
+        )
+        return Percept(seen, bearing, None, clearance, elevation)
 
 
 @dataclass

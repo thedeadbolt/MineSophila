@@ -186,3 +186,32 @@ def test_the_factory_builds_a_composite_from_its_parts() -> None:
     )
     assert isinstance(policy, ModularPolicy)
     assert isinstance(policy.perception, CompositePerception)
+
+
+def test_a_readout_with_its_own_threshold_is_rescaled_to_the_navigators() -> None:
+    from fly_brain.live.agent import AgentStep
+    from fly_brain.navigation.perception import ReadoutPerception
+
+    class Encoder:
+        def encode(self, rgb: np.ndarray, senses: object) -> np.ndarray:
+            return np.ones(3, np.float32)
+
+    class Brain:
+        def __init__(self, presence: float) -> None:
+            self.presence = presence
+
+        def reset(self) -> None:
+            pass
+
+        def step(self, port_values: np.ndarray) -> AgentStep:
+            return AgentStep(
+                self.presence, np.array([1.0, 0.0, 0.0], np.float32), np.zeros(0, np.float32)
+            )
+
+    def seen(presence: float) -> float:
+        perception = ReadoutPerception(Encoder(), Brain(presence), threshold=0.33)
+        return perception.perceive(observe(dx=0.0, dz=1.0)).honey_seen
+
+    assert seen(0.33) == pytest.approx(0.5)
+    assert seen(0.4) > 0.5
+    assert seen(0.2) < 0.5

@@ -46,12 +46,15 @@ def _agent_frame(
     next_state, outputs = frame_outputs(effective, state, values, active, model=model)
     raw = outputs["readout"] @ effective.readout_weights + effective.readout_bias
     clearance = outputs["clearance"][0] if "clearance" in outputs else jnp.zeros((0,))
-    return next_state, raw[0], outputs["actions"][0], clearance
+    # A perception-only model (endgame E3: the connectome as eyes) has no action head.
+    actions = outputs["actions"][0] if "actions" in outputs else jnp.zeros((0,))
+    return next_state, raw[0], actions, clearance
 
 
 @dataclass
 class BrainAgent:
-    """One fly brain, stepped one frame at a time."""
+    """One fly brain, stepped one frame at a time. A model without an action head (the
+    connectome as perception, endgame E3) steps too; its actions are empty."""
 
     model: ConnectomeClipModel
     parameters: BrainParameters
@@ -59,11 +62,10 @@ class BrainAgent:
     _state: BrainState = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        if self.model.action_head is None:
-            raise ValueError("a live agent needs a model with an action head")
         self._effective = _effective_parameters(self.parameters, self.model)
         self._frame = jax.jit(partial(_agent_frame, model=self.model))
-        self._scales = np.asarray(self.model.action_head.scales, dtype=np.float32)
+        head = self.model.action_head
+        self._scales = np.asarray(head.scales if head is not None else (), dtype=np.float32)
         self.reset()
 
     def reset(self) -> None:
