@@ -56,6 +56,7 @@ from fly_brain.connectome.central_complex import (
 from fly_brain.connectome.column_inputs import (
     TemplatedGraph,
     add_template_photoreceptors,
+    assign_columns,
     covering_template,
     photoreceptor_template,
 )
@@ -75,7 +76,13 @@ from fly_brain.connectome.pathways import (
     touch_port_values,
 )
 from fly_brain.connectome.ports import EgocentricProjection, PlasticSynapses
-from fly_brain.connectome.retinotopy import build_column_input_map, build_retinotopic_input_map
+from fly_brain.connectome.retinotopy import (
+    DORSAL_RIM_TYPES,
+    ColumnMatch,
+    build_column_input_map,
+    build_retinotopic_input_map,
+    match_column_grid,
+)
 from fly_brain.connectome.visual import (
     LAMINA_RELAY_TYPES,
     MEDULLA_RELAY_TYPES,
@@ -503,16 +510,30 @@ def build_connectome(
         input_totals=config.weight_normalization == "full",
     ).load()
     templated: TemplatedGraph | None = None
-    column_grid: dict[str, NDArray[np.float64]] = {}
+    column_match: ColumnMatch | None = None
     if config.receptor_map == "column_template":
-        # Endgame E1: every column gets a full photoreceptor set before the network is built.
+        # Endgame E1/E1b: real photoreceptors take the column most of their synapses go to
+        # (capped at the fly's 6/1/1), the column grid is matched one to one to the eye, and
+        # matched columns are filled with template photoreceptors of their ommatidium's subtype.
         cell_columns, grid = selector_loader.cell_columns()
-        photoreceptor_ids = graph.neurons.neuron_ids[
-            np.isin(graph.neurons.cell_types, PHOTORECEPTOR_TYPES)
-        ]
-        real_columns = selector_loader.photoreceptor_columns(
-            np.asarray(photoreceptor_ids, dtype=np.int64)
+        photoreceptor_ids = np.asarray(
+            graph.neurons.neuron_ids[np.isin(graph.neurons.cell_types, PHOTORECEPTOR_TYPES)],
+            dtype=np.int64,
         )
+        types = dict(
+            zip(graph.neurons.neuron_ids.tolist(), graph.neurons.cell_types.tolist(), strict=True)
+        )
+        sides = dict(
+            zip(graph.neurons.neuron_ids.tolist(), graph.neurons.sides.tolist(), strict=True)
+        )
+        real_columns, over_capacity = assign_columns(
+            selector_loader.photoreceptor_column_support(photoreceptor_ids), types, sides
+        )
+        rim_columns: dict[str, set[tuple[float, float]]] = {"L": set(), "R": set()}
+        for body, column in real_columns.items():
+            if types[body] in DORSAL_RIM_TYPES and sides[body] in rim_columns:
+                rim_columns[sides[body]].add(column)
+        column_match = match_column_grid(layout, grid, rim_columns)
         template = photoreceptor_template(
             graph, real_columns, cell_columns, minimum_count=config.minimum_synapse_count
         )
@@ -520,14 +541,23 @@ def build_connectome(
             graph, real_columns, cell_columns, minimum_count=config.minimum_synapse_count
         )
         templated = add_template_photoreceptors(
-            graph, grid, real_columns, cell_columns, template, covering=covering
+            graph,
+            column_match.subtypes(layout),
+            real_columns,
+            cell_columns,
+            template,
+            covering=covering,
         )
         graph = templated.graph
         templated = replace(
             templated,
-            summary={**templated.summary, "template": template, "covering": covering[0]},
+            summary={
+                **templated.summary,
+                "template": template,
+                "covering": covering[0],
+                "over_capacity": len(over_capacity),
+            },
         )
-        column_grid = grid
     network = build_first_visual_network(
         graph,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -549,8 +579,9 @@ def build_connectome(
     release_thresholds, spiking_types = _release_settings(config, component_types)
     photoreceptors = components["photoreceptors"]
     if templated is not None:
+        assert column_match is not None
         input_map = build_column_input_map(
-            layout, graph, photoreceptors, templated.columns, column_grid
+            layout, graph, photoreceptors, templated.columns, column_match
         )
         input_map = replace(
             input_map,

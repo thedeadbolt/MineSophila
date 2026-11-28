@@ -115,6 +115,46 @@ class MaleCNSLoader:
             for side, values in grid.items()
         }
 
+    def photoreceptor_column_support(
+        self, photoreceptor_ids: NDArray[np.int64]
+    ) -> dict[int, dict[tuple[float, float], int]]:
+        """Endgame E1b: per photoreceptor, its synapses into each partner column (partners
+        with ``assignedOlHex1/2``, all synapses, no count floor), for
+        ``column_inputs.assign_columns``."""
+        annotations = feather.read_table(
+            self.root / _FILES["annotations"][0],
+            columns=["bodyId", "assignedOlHex1", "assignedOlHex2"],
+            memory_map=True,
+        )
+        hexed = annotations.filter(pc.is_valid(annotations["assignedOlHex1"]))
+        column = {
+            int(body): (float(a), float(b))
+            for body, a, b in zip(
+                hexed["bodyId"].to_pylist(),
+                hexed["assignedOlHex1"].to_pylist(),
+                hexed["assignedOlHex2"].to_pylist(),
+                strict=True,
+            )
+            if a is not None and b is not None
+        }
+        weights = feather.read_table(self.root / _FILES["weights"][0], memory_map=True)
+        edges = weights.filter(
+            pc.is_in(weights["body_pre"], value_set=pa.array(np.asarray(photoreceptor_ids)))
+        )
+        support: dict[int, dict[tuple[float, float], int]] = {}
+        for pre, post, weight in zip(
+            edges["body_pre"].to_pylist(),
+            edges["body_post"].to_pylist(),
+            edges["weight"].to_pylist(),
+            strict=True,
+        ):
+            place = column.get(int(post))
+            if place is None:
+                continue
+            into = support.setdefault(int(pre), {})
+            into[place] = into.get(place, 0) + int(weight)
+        return support
+
     def photoreceptor_columns(
         self, photoreceptor_ids: NDArray[np.int64]
     ) -> dict[int, tuple[float, float]]:

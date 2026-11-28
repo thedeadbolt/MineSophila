@@ -37,6 +37,9 @@ from fly_brain.connectome.graph import ConnectomeGraph
 from fly_brain.connectome.ports import ReceptorInputMap
 from fly_brain.contracts import Eye, SensorLayout
 
+#: Template photoreceptor IDs (``column_inputs``) start here, above every MaleCNS v1.0 body ID
+#: (the largest is 1.57e9).
+TEMPLATE_ID_BASE = 10**12
 #: Rows: the hex1 and hex2 axes of the medulla column grid in a plane, one column apart.
 HEX_AXES = np.array([[1.0, 0.0], [-0.5, np.sqrt(3.0) / 2.0]])
 _MIRROR = np.diag([-1.0, 1.0])
@@ -284,20 +287,73 @@ def build_retinotopic_input_map(
     )
 
 
+@dataclass(frozen=True)
+class ColumnMatch:
+    """The column grid matched one to one to the eye (endgame E1): the alignment, and each
+    matched (side, column)'s ommatidium as a layout site index."""
+
+    alignment: Alignment
+    sites: dict[tuple[str, tuple[float, float]], int]
+    columns: dict[str, int]
+
+    def subtypes(self, layout: SensorLayout) -> dict[tuple[str, tuple[float, float]], str]:
+        """Each matched column's ommatidium subtype (fly-vision's pale, yellow, ...)."""
+        names = list(layout.ommatidium_subtypes)
+        return {key: str(names[site]) for key, site in self.sites.items()}
+
+
+def match_column_grid(
+    layout: SensorLayout,
+    grid: Mapping[str, NDArray[np.floating]],
+    rim_columns: Mapping[str, set[tuple[float, float]]],
+    *,
+    rim_tolerance_deg: float = 35.0,
+) -> ColumnMatch:
+    """Align every column of ``grid`` (per side, (n, 2) axial hexes) to the eye as
+    ``build_retinotopic_input_map`` does (``rim_columns``: the dorsal-rim columns, from the
+    reconstructed R7d/R8d), then match them one to one (``match_one_to_one``)."""
+    eye_of = np.asarray([eye.value for eye in layout.eyes])
+    eye_sides = {"L": Eye.LEFT.value, "R": Eye.RIGHT.value}
+    rim_sites = np.asarray(layout.ommatidium_subtypes) == "dra"
+    present = sorted(side for side in grid if side in eye_sides)
+    hexes = {side: np.asarray(grid[side], dtype=np.float64) for side in present}
+    rims = {
+        side: np.asarray(
+            [(float(a), float(b)) in rim_columns.get(side, set()) for a, b in hexes[side].tolist()],
+            dtype=np.bool_,
+        )
+        for side in present
+    }
+    site_indexes = {side: np.flatnonzero(eye_of == eye_sides[side]) for side in present}
+    alignment = align_columns(
+        hexes,
+        rims,
+        {side: eye_plane(layout.directions[site_indexes[side]]) for side in present},
+        {side: rim_sites[site_indexes[side]] for side in present},
+        rim_tolerance_deg=rim_tolerance_deg,
+        one_to_one=True,
+    )
+    sites: dict[tuple[str, tuple[float, float]], int] = {}
+    for side in present:
+        for (a, b), where in zip(
+            hexes[side].tolist(), alignment.ommatidium[side].tolist(), strict=True
+        ):
+            if where >= 0:
+                sites[(side, (float(a), float(b)))] = int(site_indexes[side][where])
+    return ColumnMatch(alignment, sites, {side: len(hexes[side]) for side in present})
+
+
 def build_column_input_map(
     layout: SensorLayout,
     graph: ConnectomeGraph,
     photoreceptors: NetworkComponent,
     columns: Mapping[int, tuple[float, float]],
-    grid: Mapping[str, NDArray[np.floating]],
-    *,
-    rim_tolerance_deg: float = 35.0,
+    match: ColumnMatch,
 ) -> ReceptorInputMap:
-    """Endgame E1: the eye on the connectome's whole column grid. ``grid`` holds every
-    column per side ((n, 2) axial hexes, from all columnar cells); it is aligned to the eye as
-    ``build_retinotopic_input_map`` does, but matched one to one (``match_one_to_one``), so
-    each ommatidium drives exactly one column. Each photoreceptor in ``columns`` (real and
-    template, ``column_inputs``) gets its column's ommatidium in its channel."""
+    """Endgame E1: each photoreceptor in ``columns`` (real and template, ``column_inputs``)
+    gets its column's ommatidium (``match``) in its channel. The details record the coverage
+    per eye and how many reconstructed R7/R8 of a known subtype (p, y, d) sit on an
+    ommatidium of the same subtype."""
     if photoreceptors.graph_sha256 != graph.graph_sha256:
         raise ValueError("photoreceptor component belongs to a different graph")
     channel_indexes = {name: index for index, name in enumerate(layout.channel_names)}
@@ -307,65 +363,50 @@ def build_column_input_map(
     ids = graph.neurons.neuron_ids[selected].tolist()
     types = dict(zip(ids, graph.neurons.cell_types[selected].tolist(), strict=True))
     sides = dict(zip(ids, graph.neurons.sides[selected].tolist(), strict=True))
+    subtype_of_site = list(layout.ommatidium_subtypes)
     eye_of = np.asarray([eye.value for eye in layout.eyes])
     eye_sides = {"L": Eye.LEFT.value, "R": Eye.RIGHT.value}
-    rim_sites = np.asarray(layout.ommatidium_subtypes) == "dra"
-    sides_present = sorted(side for side in grid if side in eye_sides)
-    hexes = {side: np.asarray(grid[side], dtype=np.float64) for side in sides_present}
-    lookup = {
-        side: {(float(a), float(b)): i for i, (a, b) in enumerate(hexes[side].tolist())}
-        for side in sides_present
-    }
-    rims: dict[str, NDArray[np.bool_]] = {}
-    for side in sides_present:
-        rim = np.zeros(len(hexes[side]), dtype=np.bool_)
-        for body in ids:
-            if sides[body] == side and types[body] in DORSAL_RIM_TYPES and body in columns:
-                where = lookup[side].get(columns[body])
-                if where is not None:
-                    rim[where] = True
-        rims[side] = rim
-    site_indexes = {side: np.flatnonzero(eye_of == eye_sides[side]) for side in sides_present}
-    alignment = align_columns(
-        hexes,
-        rims,
-        {side: eye_plane(layout.directions[site_indexes[side]]) for side in sides_present},
-        {side: rim_sites[site_indexes[side]] for side in sides_present},
-        rim_tolerance_deg=rim_tolerance_deg,
-        one_to_one=True,
-    )
+    letter = {"pale": "p", "yellow": "y", "dorsal_yellow": "y", "dra": "d"}
     channels = len(layout.channel_names)
     targets: list[int] = []
     sources: list[int] = []
     drive: dict[str, dict[str, int]] = {}
-    for side in sides_present:
-        matched = alignment.ommatidium[side]
+    agreement: dict[str, dict[str, int]] = {}
+    for side in sorted(match.columns):
         counts = {"R1_6": 0, "R7": 0, "R8": 0}
         without = 0
+        agree = {"same": 0, "different": 0}
         for body in ids:
             if sides[body] != side:
                 continue
             channel = _channel(str(types[body]))
-            where = lookup[side].get(columns[body]) if body in columns else None
             if channel is None:
                 continue
-            if where is None or matched[where] < 0:
+            site = match.sites.get((side, columns[body])) if body in columns else None
+            if site is None:
                 without += 1
                 continue
             targets.append(int(body))
-            sources.append(
-                int(site_indexes[side][matched[where]]) * channels + channel_indexes[channel]
-            )
+            sources.append(site * channels + channel_indexes[channel])
             counts[channel] += 1
-        driven = {int(i) for i in matched[matched >= 0].tolist()}
+            name = str(types[body])
+            if (
+                body < TEMPLATE_ID_BASE
+                and channel != "R1_6"
+                and len(name) == 3
+                and name[2] in "pyd"
+            ):
+                agree["same" if letter[subtype_of_site[site]] == name[2] else "different"] += 1
         drive[side] = {
             **counts,
-            "ommatidia": int(site_indexes[side].size),
-            "ommatidia_used": len(driven),
-            "columns": len(hexes[side]),
-            "columns_matched": int(np.count_nonzero(matched >= 0)),
+            "ommatidia": int(np.count_nonzero(eye_of == eye_sides[side])),
+            "ommatidia_used": len({site for (s, _), site in match.sites.items() if s == side}),
+            "columns": match.columns[side],
+            "columns_matched": sum(1 for s, _ in match.sites if s == side),
             "photoreceptors_without_column": without,
         }
+        agreement[side] = agree
+    alignment = match.alignment
     target_ids = np.asarray(sorted(set(targets)), dtype=np.int64)
     return ReceptorInputMap(
         layout.layout_id,
@@ -388,6 +429,7 @@ def build_column_input_map(
             "outline_error_deg": alignment.outline_error_deg,
             "candidates": alignment.candidates,
             "drive": drive,
+            "subtype_agreement": agreement,
         },
     )
 
