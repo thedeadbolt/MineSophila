@@ -158,3 +158,11 @@ Each writes `summary.json` (reached, ticks, Wilson interval) and videos.
   fly-eye image: **19/20 reached** (95%, Wilson 76–99%), median 47 steps. Blind mean-command
   control: 0/20. Both in `/mnt/fastvault/minesophila/runs/live/*-r2` (the first try failed on
   `--inputs`, which only works for connectome runs; fixed with `--no-inputs`).
+- 2026-11-28, 03:02–04:20: N1 and N2 done. Merged 2,400 level-3 clips (250,734 frames); fly-eye
+  images; CNN + GRU on level 3, 3 seeds each. Visible-frame turn agreement: fly-eye 0.81,
+  panorama 0.84, blind 0.73. Overall the CNNs equal the blind model (0.80–0.81).
+- 04:21–04:51: live level 3, fly-eye CNN seed 0: 4/20 (20%, 8–42%); blind control 0/20.
+  7 misses left the arena; about 5 ended 1.6–2.4 blocks away.
+- 12:50: the session had run out of tokens overnight. The scripts finished on their own.
+  **Next (proposed):** level-3 CNN with 3x the steps (seed 0), then live again if offline
+  improves. Level 1's 19/20 is the headline.
