@@ -1,0 +1,718 @@
+---
+theme: default
+title: MineSophila
+author: Rafael Correia and João Moutinho
+colorSchema: dark
+aspectRatio: 16/9
+canvasWidth: 1200
+---
+
+<main class="title-slide">
+  <HiveWingFrame />
+  <section class="title-lockup">
+    <h1>Mine<span>Sophila</span></h1>
+    <div class="authors">
+      <span class="authors-label">Work done by</span>
+      <div class="author-names">
+        <span>Rafael Correia</span>
+        <span>João Moutinho</span>
+      </div>
+    </div>
+  </section>
+  <div class="mark-stage"><HoneyOrbit /></div>
+</main>
+
+<!--
+MineSophila started with a simple idea: put a fly in Minecraft and ask whether it could find honey.
+-->
+
+---
+title: The Premise
+---
+
+<main class="premise-slide">
+  <img
+    class="premise-scene"
+    src="/assets/level4-premise-s000015-c00-f000.png"
+    alt="Generated Level 4 Minecraft courtyard with a partially enclosed honey target"
+  />
+  <div class="premise-shade" aria-hidden="true"></div>
+
+  <section class="premise-copy">
+    <span class="premise-kicker">The premise</span>
+    <h2>Putting a <em>fly</em><br>in Minecraft was<br>the easy part.</h2>
+    <p>Could it <strong>see</strong> — and <strong>act</strong> — like a fly?</p>
+  </section>
+
+  <div v-click="1" class="target-callout" aria-label="The generated scene's honey target">
+    <span class="target-ring"></span>
+    <span class="target-line"></span>
+    <span class="target-label"><small>OBJECTIVE</small>Reach the honey</span>
+  </div>
+
+  <section v-click="2" class="premise-system" aria-label="Presentation map from biological grounding to conclusions">
+    <header>
+      <small>PROJECT PATH</small>
+    </header>
+    <div class="premise-rail">
+      <div class="premise-stage is-biology">
+        <span class="stage-dot"></span>
+        <small>BIOLOGY</small>
+        <strong>Starting constraints</strong>
+      </div>
+      <div class="premise-stage is-world">
+        <span class="stage-dot"></span>
+        <small>WORLD</small>
+        <strong>Minecraft scene</strong>
+      </div>
+      <div class="premise-stage">
+        <span class="stage-dot"></span>
+        <small>SEE</small>
+        <strong>Compound eye</strong>
+      </div>
+      <div class="premise-stage">
+        <span class="stage-dot"></span>
+        <small>PROCESS</small>
+        <strong>Models + connectome</strong>
+      </div>
+      <div class="premise-stage">
+        <span class="stage-dot"></span>
+        <small>ACT</small>
+        <strong>Closed-loop results</strong>
+      </div>
+      <div class="premise-stage">
+        <span class="stage-dot"></span>
+        <small>INSPECT</small>
+        <strong>Visualizer</strong>
+      </div>
+      <div class="premise-stage">
+        <span class="stage-dot"></span>
+        <small>LEARNED</small>
+        <strong>Conclusions</strong>
+      </div>
+    </div>
+  </section>
+
+  <span class="scene-provenance">LEVEL 4 · S000015-C00 · RAW RGB</span>
+</main>
+
+<!--
+MineSophila began with a fairly unserious idea: put a fly in Minecraft and teach it to find
+honey. But we did not want a conventional vision agent wearing a fly skin. First click: reveal
+the target. Second click: the question becomes the project — biological grounding, a controllable
+world, a fly-inspired eye, neural circuits, and finally behaviour. The map establishes
+the order of the presentation and will return as section navigation. This generated Level 4 scene
+shows the task in its intended form: reaching the honey requires the complete system.
+-->
+
+---
+title: Section · Biology
+---
+
+<SectionDivider section="biology" />
+
+---
+title: The Compound Eye
+---
+
+<main class="biology-slide">
+  <header class="biology-heading">
+    <span class="section-kicker">01 · Biology</span>
+    <h2>A fly sees through hundreds<br>of small <em>directional lenses.</em></h2>
+  </header>
+  <section class="eye-anatomy" aria-label="Compound-eye field of view and ommatidium anatomy">
+    <article class="field-card">
+      <div class="fov-visuals" aria-hidden="true">
+        <div class="field-ring">
+          <div class="field-head">
+            <span class="field-eye left"><i v-for="n in 15" :key="`l${n}`"></i></span>
+            <span class="field-eye right"><i v-for="n in 15" :key="`r${n}`"></i><i class="selected-facet"></i></span>
+            <span class="field-wing left"></span>
+            <span class="field-wing right"></span>
+            <span class="field-body"></span>
+          </div>
+          <span class="facet-definition">ONE FACET = ONE OMMATIDIUM</span>
+          <span class="field-forward">FRONT</span>
+          <span class="field-rear">SMALL REAR BLIND REGION</span>
+          <span class="field-angle">≈310°</span>
+        </div>
+        <div class="vertical-ring">
+          <span class="vertical-head"></span>
+          <b>≈160°</b>
+          <i class="vertical-up">+90°</i>
+          <i class="vertical-down">−70°</i>
+          <small>VERTICAL</small>
+        </div>
+      </div>
+      <div class="field-copy">
+        <small>THE COMPOUND EYE</small>
+        <strong>Hundreds of repeated optical units</strong>
+        <span>Each visible facet is the lens of one ommatidium.</span>
+      </div>
+    </article>
+    <span class="facet-zoom" aria-hidden="true"><i></i></span>
+    <article class="ommatidium-card ommatidium-simple">
+      <div class="ommatidium-visual" aria-hidden="true">
+        <svg class="ommatidium-cutaway" viewBox="0 0 240 330">
+          <path class="cutaway-lens" d="M42 49 Q120 -8 198 49 L188 74 Q120 48 52 74 Z" />
+          <path class="cutaway-cone" d="M60 77 Q120 52 180 77 L160 122 Q120 101 80 122 Z" />
+          <path class="cutaway-pigment" d="M51 73 L79 121 L91 271 L68 286 L37 110 Z" />
+          <path class="cutaway-pigment" d="M189 73 L161 121 L149 271 L172 286 L203 110 Z" />
+          <path class="cutaway-cell cell-left-outer" d="M79 112 L98 119 L101 273 L84 284 Z" />
+          <path class="cutaway-cell cell-left-inner" d="M99 116 L112 120 L113 273 L102 280 Z" />
+          <path class="cutaway-cell cell-right-inner" d="M141 116 L128 120 L127 273 L138 280 Z" />
+          <path class="cutaway-cell cell-right-outer" d="M161 112 L142 119 L139 273 L156 284 Z" />
+          <rect class="rhabdomere outer-rhabdomere" x="88" y="126" width="7" height="137" rx="3" />
+          <rect class="rhabdomere outer-rhabdomere" x="145" y="126" width="7" height="137" rx="3" />
+          <rect class="rhabdomere r7-rhabdomere" x="116" y="126" width="9" height="62" rx="4" />
+          <rect class="rhabdomere r8-rhabdomere" x="116" y="190" width="9" height="73" rx="4" />
+          <path class="cutaway-axon" d="M89 280 C89 306 89 313 88 329 M106 278 C106 306 108 313 108 329 M132 278 C132 306 130 313 130 329 M151 280 C151 306 151 313 152 329" />
+        </svg>
+        <div class="ommatidium-section">
+          <i v-for="n in 6" :key="n" class="section-r16"></i>
+          <i class="section-r7">7</i>
+          <i class="section-r8">8</i>
+        </div>
+      </div>
+      <div class="ommatidium-copy">
+        <small>ONE OMMATIDIUM</small>
+        <strong>One lens · eight photoreceptors</strong>
+        <div class="receptor-key">
+          <span class="key-r16"><b>R1–6</b>contrast · motion</span>
+          <span class="key-r7"><b>R7</b>ultraviolet</span>
+          <span class="key-r8"><b>R8</b>blue · green</span>
+        </div>
+      </div>
+    </article>
+  </section>
+  <section class="eye-facts" aria-label="Key compound-eye quantities">
+    <div><strong>≈750–800</strong><span>ommatidia per eye</span></div>
+    <div><strong>≈5°</strong><span>inter-ommatidial angle</span></div>
+    <div><strong>≈310° H · ≈160° V</strong><span>combined field of view</span></div>
+    <div><strong>8</strong><span>photoreceptors per ommatidium</span></div>
+  </section>
+  <footer class="biology-source">
+    Biological values are approximate · Zhao et al., Nature 2025 · eLife 2015
+  </footer>
+</main>
+
+<!--
+This is the bridge from the camera model taught in computer vision. A conventional camera uses one
+lens to form one image plane. A compound eye distributes the optics across hundreds of lenslets,
+each aimed in a different direction. Zoom into one facet: its corneal lens directs light onto eight
+photoreceptors. R1–6 mainly support broad-band contrast and motion; the central R7/R8 pair carries
+spectral information. The exact neural-superposition wiring is beyond this slide and our pooling
+approximation is introduced next.
+
+Sources:
+- https://elifesciences.org/articles/10721
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC12488493/
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC4646663/
+-->
+
+---
+title: The Fly Connectome
+---
+
+<main class="eye-encoding-slide connectome-intro">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">01 · Biology</span>
+    <h2>What does a <em>connectome</em> tell us?</h2>
+  </header>
+  <section class="connectome-intro-body">
+    <figure class="connectome-anatomy">
+      <div class="connectome-anatomy-image">
+        <img src="/assets/malecns-frontal.webp" alt="Frontal reconstruction of the adult male fly central nervous system, with the optic lobes flanking the central brain and the ventral nerve cord below" />
+        <span class="connectome-optic-label">Optic lobe</span>
+        <span class="connectome-central-label">Central brain</span>
+        <span class="connectome-cord-label">Ventral nerve cord</span>
+      </div>
+      <figcaption>MaleCNS reconstruction · FlyEM and collaborators · CC BY 4.0</figcaption>
+    </figure>
+    <div class="connectome-data">
+      <div class="connectome-scale">
+        <div><b>166k</b><span>neurons</span></div>
+        <div><b>124M</b><span>synaptic contacts</span></div>
+      </div>
+      <div>
+        <h3>From electron microscopy to a directed graph</h3>
+        <p>MaleCNS v1.0 maps one adult male fruit fly. Each arrow records synapses from a source neuron to a target neuron.</p>
+      </div>
+      <div class="connectome-edge" aria-label="Example structure of a directed edge">
+        <span>Source neuron</span><span><small>synapse count</small><b>⟶</b></span><span>Target neuron</span>
+      </div>
+      <div>
+        <h3>What we load</h3>
+        <p>Neuron IDs, cell types, neurotransmitter predictions and synapse counts for directed connections.</p>
+      </div>
+    </div>
+  </section>
+  <aside class="connectome-boundary">
+    <strong>The wiring constrains our model.</strong>
+    <span>Synapse counts describe anatomy. We supply the activity dynamics separately.</span>
+  </aside>
+</main>
+
+<!--
+The adult male dataset covers the central brain, both optic lobes and the ventral nerve cord.
+Electron microscopy allows the project to reconstruct individual cells and identify pre- and
+postsynaptic sites. The flat files we use provide annotations and aggregated counts between
+neurons. The scale figures are rounded publication estimates for the reconstruction, not counts
+for our selected circuits or the raw flat-file rows. We select and simulate circuits later.
+The gallery image shows the cord pivoted down for visibility. The image was cropped and resized.
+Sources:
+- https://doi.org/10.1016/j.cell.2026.08.015
+- https://male-cns.janelia.org/download/
+- https://male-cns.janelia.org/media/
+- https://creativecommons.org/licenses/by/4.0/
+-->
+
+---
+title: Section · World
+---
+
+<SectionDivider section="world" />
+
+---
+title: Why Minecraft?
+---
+
+<main class="eye-encoding-slide world-story-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">02 · World</span>
+    <h2>Minecraft gives us <em>a world the fly can act in.</em></h2>
+  </header>
+  <section class="world-control-loop" aria-label="Tick-by-tick demo and why we chose Minecraft">
+    <figure>
+      <video controls loop muted playsinline preload="metadata" poster="/assets/world-tick-poster.webp" aria-label="Slowed Level 4 replay showing one observation per tick and the recorded forward and turn commands">
+        <source src="/assets/world-tick-replay.mp4" type="video/mp4">
+      </video>
+      <figcaption><strong>Level 4 · recorded rollout</strong><span>One frame per tick · slowed 4×</span></figcaption>
+    </figure>
+    <div class="world-engine">
+      <div><h3>Minecraft provides the world</h3><p>Block geometry, lighting, rendering and collision physics.</p></div>
+      <div><h3>Fabric lets us control it</h3><p>Honey Factory places the camera, applies motor inputs and steps the simulation.</p></div>
+      <div class="world-action-cycle">
+        <strong>Send motor input</strong><span aria-hidden="true">↓</span>
+        <strong>Advance one Minecraft tick</strong><span aria-hidden="true">↓</span>
+        <strong>Get the next observation <b aria-hidden="true">↺</b></strong>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--
+The reason to simulate is that actions change the next observation. Fabric lets us reuse Minecraft's
+working renderer, block geometry and collision physics while controlling what the game does and when
+it advances. The lock-step controller sends one motor input per step, advances one server tick and
+one player tick, then waits for the corresponding observation. Forward is a normalized input and
+turn is a requested rate in degrees per tick. The replay comes from a recorded Level 4 rollout,
+m12-2e pilot s000015-c00, ticks 100–138. It uses one settled frame per tick, displayed at 5 fps
+instead of the nominal 20 game ticks per second. The on-screen values are the executed motor
+commands recorded in the clip metadata.
+-->
+
+---
+title: How We Generate Difficulty Levels
+---
+
+<main class="eye-encoding-slide world-story-slide world-level-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">02 · World</span>
+    <h2>We can set up <em>the arena we want to test.</em></h2>
+  </header>
+  <WorldLevelPicker />
+</main>
+
+<!--
+The in-game generator reads JSON. Select a thumbnail to show a compact example configuration
+for its preset. To try an example, save it with the name shown in the command and run the command
+in a claimed dataset world. The examples demonstrate the presets used by their levels.
+Difficulty selects a preset. For platform arenas, the JSON can set the arena dimensions and floor
+blocks, and swap layout parts such as walls, clutter and look-alikes. Part settings control counts
+and distance from the honey. These settings share the same capture and labeling pipeline. The
+configuration can also set target balance, capture settings and, with a clips section, motion
+generation. Weather and time of day can vary independently of the difficulty preset. The rain
+thumbnail is a real Level 5 capture from m9-matrix-l5-panorama, s000002-v00. Seeds reproduce the
+layout, while moving weather particles can vary across captures. Repeatable scenes let us compare
+models on matched conditions. Exact replay of Level 5 natural terrain also requires the original
+world or a copy. The images are crops from
+generated clips: Level 1 s000205-c00, Level 2 s000013-c03, Level 3 s000002-c00, Level 4 s000015-c00.
+-->
+
+---
+title: How We Capture and Label a View
+---
+
+<main class="eye-encoding-slide world-story-slide world-data-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">02 · World</span>
+    <h2>How do we capture <em>what the fly can see?</em></h2>
+  </header>
+  <section class="world-data-flow" aria-label="Check the viewpoint, render six faces, and export a panorama and visibility mask">
+    <article class="world-rays">
+      <h3>Screen the viewpoint</h3>
+      <div class="world-ray-demo" aria-hidden="true">
+        <i class="world-ray-origin"></i><i class="world-ray-wall"></i><i class="world-ray-target"></i>
+        <i class="world-ray-clear"></i><i class="world-ray-blocked"></i>
+        <span class="world-ray-camera-label">Camera</span><span class="world-ray-wall-label">Wall</span><span class="world-ray-honey-label">Honey</span>
+      </div>
+      <p><b>Ray casts</b> test line of sight before rendering.</p>
+    </article>
+    <span class="world-data-arrow" aria-hidden="true">→</span>
+    <article class="world-faces">
+      <h3>Take six square screenshots</h3>
+      <div class="world-cube-net" role="img" aria-label="Six cube face previews with hatching to mark the areas omitted during stitching">
+        <span>Up</span><span>Left</span><span>Front</span><span>Right</span><span>Back</span><span>Down</span>
+      </div>
+      <p><b>90° per face</b><br><span class="world-face-key">Hatched areas are left out when stitching.</span></p>
+    </article>
+    <div class="world-data-arrow world-data-reproject"><span>Reproject<br>and stitch</span><b aria-hidden="true">→</b><small>Apply the fly’s field of view here</small></div>
+    <article class="world-data-output">
+      <div>
+        <h3>310° × 160° panorama</h3>
+        <div class="world-output-panorama">
+          <img src="/assets/level4-premise-s000015-c00-f000.png" alt="The same Level 4 view reprojected to a wide equirectangular panorama, with the honey marked." />
+          <i class="eye-sample-ring" aria-hidden="true"></i>
+        </div>
+      </div>
+      <div class="world-mask-pair">
+        <img src="/assets/world-visible-mask.webp" alt="Detail of the actual target mask, with gold marking the visible honey pixels." />
+        <div>
+          <strong>88% of the honey is visible</strong>
+          <small>3,735 visible pixels ÷ 4,254 pixels with occluders ignored</small>
+          <small>GPU masks · gold shows the visible pixels</small>
+        </div>
+      </div>
+    </article>
+  </section>
+  <aside class="world-capture-note">
+    <b>Label from the pixel counts</b>
+    <span>100% · fully visible</span><span>Between 0 and 100% · partly hidden</span><span>0% with target pixels behind an obstacle · fully occluded</span>
+  </aside>
+</main>
+
+<!--
+We know the target block's coordinates, so cheap ray casts screen candidate views and validate
+occlusion fixtures. We draw the honey twice on the GPU. The visible mask depth-tests against the
+scene. The unoccluded mask ignores scene occluders. Count the pixels in each mask and divide the
+visible count by the unoccluded count. The example has 3,735 / 4,254 = 87.8%. Fully occluded means
+zero visible pixels with a positive unoccluded count. The metadata also distinguishes an absent
+target, an out-of-view target and a subpixel target. When the unoccluded count is zero, the ratio
+is undefined. The masks are aligned with the 2,480 × 1,280 RGB panorama for training and testing.
+The renderer takes six full square, 90-degree views from one position and frozen tick. The cube
+previews use image content from the finished panorama, with hatching added to show what the
+stitch leaves out. To stitch the views, we lay out the output over 310° horizontally and 160°
+vertically. Each output pixel
+represents a viewing direction, and a cached lookup finds where that ray hits a cube face.
+RGB uses bilinear sampling; masks use nearest-neighbour sampling.
+The measured 35 ms is for reprojection of RGB and masks, excluding GPU readback, rendering and
+PNG encoding. The mask inset is a tinted crop of the matching visible-mask frame from the pilot clip.
+Repo sources: packages/honey-factory/docs/m4-dataset-runner.md, m5-panoramic-capture.md,
+m8-inspector-and-replay.md, m11-animal-like-control.md and spec.md.
+-->
+
+---
+title: How the Simulator and Models Fit Together
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM
+
+---
+title: Section · See
+---
+
+<SectionDivider section="see" />
+
+---
+title: Spatial Encoding
+---
+
+<main class="eye-encoding-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">03 · See / spatial sampling</span>
+    <h2>Which pixels feed <em>one ommatidium?</em></h2>
+  </header>
+  <section class="eye-sampling-flow" aria-label="From panorama pixels to samples on the compound eye">
+    <figure class="eye-sampling-input">
+      <figcaption><strong>Minecraft panorama</strong><small>2,480 × 1,280 · equirectangular</small></figcaption>
+      <div class="eye-input-image">
+        <img src="/assets/level4-premise-s000015-c00-f000.png" alt="Level 4 panorama with the centre of the sampled region marked in gold" />
+        <i class="eye-sample-ring" aria-hidden="true"></i>
+      </div>
+      <p>Decode sRGB to <b>linear light</b> before averaging. Map each pixel to a viewing ray.</p>
+    </figure>
+    <div class="eye-sampling-link" aria-hidden="true"><span>Gaussian<br>weights</span><b>→</b><span>5° FWHM</span></div>
+    <figure class="eye-sampling-output">
+      <figcaption><strong>Samples on the compound eye</strong><small>same frame</small></figcaption>
+      <div class="eye-output-image">
+        <img src="/assets/fly-view-s000015-linear-rgb.png" alt="Left and right eye lattices with the corresponding sample circled on the right eye" />
+        <i class="eye-sample-ring" aria-hidden="true"></i>
+      </div>
+      <p><b>One hexagon = one linear RGB triplet.</b><br>Shown in sRGB for display.</p>
+    </figure>
+  </section>
+  <aside class="eye-sampling-math">
+    <div>
+      <strong>Weight nearby rays</strong>
+      <span class="eye-equation">W<sub>ij</sub> ∝ e<sup>−θ<sub>ij</sub>² / (2σ²)</sup> ΔΩ<sub>j</sub></span>
+      <p>θ is angular offset, ΔΩ is pixel solid angle. Normalize each valid row.</p>
+    </div>
+    <div>
+      <strong>Reuse the same geometry</strong>
+      <span class="eye-equation">X<sub>eye</sub> = W X<sub>linear RGB</sub></span>
+      <p>Cache W in compressed sparse row (CSR) format. Reuse it across frames and for mask coverage.</p>
+    </div>
+  </aside>
+</main>
+
+<!--
+Follow one real right-eye sample from this Level 4 frame. The rings mark its direction in the
+panorama and the corresponding output facet. The panorama ring is a locator. The 5° figure is the
+full width at half maximum of the angular Gaussian. Each valid row of W averages the nearby
+linear-RGB pixels, correcting for the solid angle of each pixel. Geometry is cached by projection,
+lattice and sampling settings. Each hexagon still carries RGB. Next we calculate its receptor catches.
+-->
+
+---
+title: The Spectral Approximation
+---
+
+<main class="eye-encoding-slide eye-receptor-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">03 · See / spectral encoding</span>
+    <h2>What do its <em>photoreceptors</em> respond to?</h2>
+  </header>
+  <section class="eye-receptor-flow" aria-label="One linear RGB sample, its spectral calculation and three stored receptor responses">
+    <article class="eye-triplet">
+      <h3>One ommatidium</h3>
+      <p>Linear RGB from the marked facet.</p>
+      <div class="eye-sample-hex" aria-hidden="true"></div>
+      <div class="eye-rgb-values" aria-label="Linear RGB values">
+        <span>R <b>0.167</b></span><span>G <b>0.093</b></span><span>B <b>0.033</b></span>
+      </div>
+    </article>
+    <span class="eye-flow-arrow" aria-hidden="true">→</span>
+    <article class="eye-spectral-model">
+      <h3>Calculate spectral overlap</h3>
+      <p>Model RGB as three Gaussian spectra, peaking at <b>610 / 545 / 465 nm</b>.</p>
+      <div class="eye-equation">C<sub>kb</sub> ∝ ∫ S<sub>k</sub>(λ) P<sub>b</sub>(λ) dλ</div>
+      <p>Multiply each pigment sensitivity <b>S</b> by each primary spectrum <b>P</b> and integrate.</p>
+      <div class="eye-equation">a = C<sub>yellow</sub> x<sub>linear RGB</sub></div>
+      <p>Precompute the weights. Select three rows for this yellow subtype.</p>
+    </article>
+    <span class="eye-flow-arrow" aria-hidden="true">→</span>
+    <article class="eye-receptor-results">
+      <h3>Three stored values</h3>
+      <p>Yellow ommatidium</p>
+      <dl>
+        <div><dt>R1–6 <small>six Rh1 receptors pooled</small></dt><dd>0.090</dd></div>
+        <div><dt>R7 <small>Rh4</small></dt><dd>0.021</dd></div>
+        <div><dt>R8 <small>Rh6</small></dt><dd>0.108</dd></div>
+      </dl>
+    </article>
+  </section>
+  <aside class="eye-uv-remap">
+    <div>
+      <strong>Minecraft RGB contains no UV band</strong>
+      <p>We remap the pigment axis from <b>300–600 nm</b> to <b>420–650 nm</b>. The RGB primaries stay fixed.</p>
+      <p>At this facet, R7 goes from <b>0.00005 → 0.021</b>, driven by visible light.</p>
+    </div>
+    <figure class="eye-remap-plots">
+      <div class="eye-remap-headings"><strong>Physical pigments</strong><strong>Visible remap</strong></div>
+      <img src="/assets/pigment-remap.png" alt="Two wavelength plots with the same filled RGB primaries. The highlighted Rh4 sensitivity curve shifts from 375 nm in the physical model to 478 nm after remapping, overlapping the blue primary." />
+      <figcaption>Wavelength (nm) · Lines show relative pigment sensitivity. Shaded peaks show the RGB primaries.</figcaption>
+    </figure>
+  </aside>
+</main>
+
+<!--
+This is the same real right-eye sample as on the sampling slide. Yellow is the biological subtype
+assigned by the lattice, independent of the displayed swatch colour. The full catch matrix has five
+rhodopsin rows and three RGB columns. The coefficients share one normalization that makes the Rh1
+catch of white equal to one. The yellow subtype selects Rh1, Rh4 and Rh6. Pale uses Rh1, Rh3 and Rh5.
+The default pigment remap is affine, and the modeled RGB primaries stay fixed. This gives R7 a
+visible-light proxy at the cost of departing from the biological sensitivity curves.
+-->
+
+---
+title: See · Implementation Diagram
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM
+
+---
+title: Section · Process
+---
+
+<SectionDivider section="process" />
+
+---
+title: Where Is the Honey?
+---
+
+<main class="eye-encoding-slide honey-localization-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">04 · Process / localization</span>
+    <h2>Where is the <em>honey?</em></h2>
+    <p>From a single frame, predict whether the honey is visible and which way it is.</p>
+  </header>
+  <section class="honey-localization-example" aria-label="Localization targets from a real Level 4 frame">
+    <figure class="honey-localization-frame">
+      <div class="honey-localization-panorama">
+        <img src="/assets/level4-premise-s000015-c00-f000.png" alt="Level 4 panorama with the honey partly obscured by an obstacle" />
+        <img class="honey-localization-mask" src="/assets/level4-honey-mask-s000015-c00-f000.png" alt="Visible honey pixels highlighted in gold, just right of the camera's forward axis" />
+        <div class="honey-localization-axis" aria-hidden="true"><span>Forward · 0°</span></div>
+        <div class="honey-localization-arrow" aria-hidden="true"></div>
+      </div>
+      <figcaption><span>Level 4 · same frame as the opening</span><span><i aria-hidden="true"></i> Visible honey pixels</span></figcaption>
+    </figure>
+    <dl class="honey-localization-targets">
+      <div>
+        <dt>Is any honey visible?</dt>
+        <dd><strong>Yes</strong><small>3,735 pixels in the mask</small></dd>
+      </div>
+      <div>
+        <dt>Which way is it?</dt>
+        <dd><strong>15.3° right</strong><small>Horizontal bearing to the mask centroid</small></dd>
+      </div>
+    </dl>
+  </section>
+  <aside class="honey-localization-metrics" aria-label="How we score visibility and direction">
+    <header>Scoring</header>
+    <section class="honey-accuracy-example">
+      <h3>Balanced accuracy</h3>
+      <div class="honey-accuracy-steps">Threshold the sigmoid score → check the yes/no call against the mask.</div>
+      <div class="honey-accuracy-calculation">
+        <div class="honey-accuracy-rates">
+          <div><span>Visible frames correct</span><i style="--correct: 80%" aria-hidden="true"></i><b>80%</b></div>
+          <div><span>Non-visible frames correct</span><i style="--correct: 60%" aria-hidden="true"></i><b>60%</b></div>
+        </div>
+        <div class="honey-accuracy-average"><strong>70%</strong><small>Equal-weight average</small></div>
+      </div>
+    </section>
+    <section class="honey-error-example">
+      <h3>Mean 3D bearing error</h3>
+      <div class="honey-error-calculation">
+        <div class="honey-error-angle" role="img" aria-label="The angle between the true direction and the predicted direction is 30 degrees">
+          <i class="honey-error-arc"></i>
+          <i class="honey-error-ray is-true"></i>
+          <i class="honey-error-ray is-predicted"></i>
+          <span class="honey-error-true">True</span>
+          <span class="honey-error-predicted">Predicted</span>
+          <strong>30°</strong>
+        </div>
+        <p><strong>310° horizontal × 160° vertical</strong><br>Across the full panorama, average the 3D angle between the true and predicted rays on visible frames.</p>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<!--
+Before asking the fly to move, test what it can recover from one frame. Point out the visible
+pixels and the direction from the forward axis. The gold overlay is the simulator's actual
+visibility mask for the Level 4 opening frame, shown here as a reference label. The arrow shows
+the horizontal component. The angle comes from the mask centroid's x coordinate (about 1362 out
+of 2480) and the panorama's 310-degree horizontal field of view. The static benchmark derives
+its shared direction and visibility targets from the mask projected onto the eye lattice.
+Its bearing error is the angle between unit vectors in camera coordinates. The panorama
+spans azimuth −155° to +155° and elevation −70° to +90°. The sketch shows the angle in
+the plane of the two rays. Evaluation uses both azimuth and elevation across the panorama.
+Next compare RGB and fly-eye inputs on the same held-out scenes.
+The scoring examples are illustrative. Apply the threshold selected on validation data to the
+sigmoid score for each test frame. Compare the resulting yes/no call with the visibility label
+derived from the mask. Average the fraction of visible frames correctly detected and the
+fraction of non-visible frames correctly rejected, 80% and 60% in the example.
+For bearing error, the 30-degree gap is an example for one visible frame.
+-->
+
+---
+title: From Frame to Prediction
+---
+
+<LocalizationModels />
+
+<!--
+Minecraft provides the frame at a fixed camera pose. Each model runs once on its input.
+The RGB CNN applies three convolution layers, then uses global mean and max pooling and
+a linear output layer. The fly-eye model links up to six neighbours within 7.5° on the
+same eye, using only the viewing angles. It combines nearby signals to predict honey
+coverage at each site, and weights the sites' viewing directions by that coverage to
+estimate a direction. It pools the site logits for the visibility score. The separate
+connectome experiment uses MaleCNS synapses to carry receptor signals through the optic lobe.
+Both models return a sigmoid score and a normalized 3D direction. A higher score means
+the model puts more weight on honey being visible. The score was not calibrated as an
+empirical probability. A threshold chosen on validation data turns the score into
+yes or no. No action is sent to Minecraft.
+Next compare the two predictions with the labels on held-out frames.
+-->
+
+---
+title: RGB vs. Fly-Eye Localization
+---
+
+<LocalizationBenchmark />
+
+<!--
+Start at Level 1. After encoding the scene with the compound eye, the model can still
+locate the honey: 97.5% balanced accuracy and 3.5 degrees mean bearing error. Then point
+to Level 3, where both inputs yield their lowest accuracy and largest errors in this
+comparison. The same held-out views and target labels are used for both models within
+each level. Each level has its own trained models and test scenes. The RGB CNN takes
+124 × 64 RGB plus pixel ray directions. The fly-eye spatial model takes the three
+receptor values per site and uses a fixed angular-neighbour graph. It is also trained
+with dense honey coverage as an auxiliary target. These tests compare the two trained
+systems. The architecture and supervision also differ.
+
+Source: docs/science/per-level-static-input-comparison.md, selected test results.
+Bridge: The fly’s eye still gives a trained model enough signal to find honey in a
+simple scene. How much of that direction signal survives the modeled visual circuit?
+-->
+
+---
+title: Process · Implementation Diagram
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM
+
+---
+title: Section · Act
+---
+
+<SectionDivider section="act" />
+
+---
+title: Section · Inspect
+---
+
+<SectionDivider section="inspect" />
+
+---
+title: Inspect · Implementation Diagram
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM
+
+---
+title: Section · Learned
+---
+
+<SectionDivider section="learned" />
+
+---
+title: Learned · Implementation Diagram
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM
+
+---
+title: Complete System · Combined Diagram
+layout: center
+---
+
+# PLACEHOLDER - INSERT DIAGRAM

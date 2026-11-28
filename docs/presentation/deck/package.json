@@ -1,0 +1,20 @@
+{
+  "name": "minesophila-presentation",
+  "private": true,
+  "scripts": {
+    "dev": "slidev slides.md",
+    "build": "slidev build slides.md"
+  },
+  "devDependencies": {
+    "@slidev/cli": "51.8.2",
+    "@slidev/theme-default": "0.25.0",
+    "@unocss/extractor-mdc": "66.5.9",
+    "@unocss/reset": "66.5.9",
+    "unocss": "66.5.9"
+  },
+  "overrides": {
+    "@unocss/extractor-mdc": "66.5.9",
+    "@unocss/reset": "66.5.9",
+    "unocss": "66.5.9"
+  }
+}

@@ -63,6 +63,29 @@ each, nothing else changes.
 
 **Known limitation:** in a tight corner next to the honey, FollowWall only steers into rays with 3 blocks of open space, which none has, so it turns in place. Next fix when this is picked up again: scale that threshold with the goal distance. Each run is one sample, so 18 against 19 is one corner case, not a trend.
 
+**Step 6 (2026-11-28): perception CNN** (`train-perception`, level-3 fly-eye cache, test split):
+
+| Model | Seen (balanced accuracy) | Bearing | Distance | Clearance |
+|---|---|---|---|---|
+| 3,000 steps | 0.76 | 18° | 1.6 blocks | 0.46 blocks |
+| 15,000 steps (used) | 0.73 | 19° | 1.4 blocks | 0.16 blocks |
+| 15,000 steps, seen from 2.5° (teacher rule) | 0.73 | 19° | 1.4 blocks | 0.20 blocks |
+
+Honey detection per frame tops out around 0.73–0.76 on level 3 whatever the label: look-alikes
+and partial hiding at fly-eye resolution. Walls are learned well.
+
+**Step 7 (2026-11-28): live level 3, same 20 scenes, current reach rule:**
+
+| Policy | Reached | Left the arena |
+|---|---|---|
+| End-to-end CNN + GRU | 4/20 | 7 |
+| **CNN perception + smoothing + rules** | **7/20** | **0** |
+| Oracle perception + rules (ceiling) | 18/20 | 0 |
+
+The controller is the same as with the oracle, so the gap to 18/20 is perception. Misses either
+end close (1.7–2.5 blocks) while wall-following, from bearing and distance errors near walls, or
+never find the honey. Level 1 (with the level-3 perception model) is running.
+
 **Why.** It is how NeuroMechFly v2 builds its trained visual task (a CNN extracts object
 direction and distance, a separate controller acts; Fig. 5) and how most robots navigate.
 Every part can be tested on its own, and it does not need a copyable teacher (issue B).
