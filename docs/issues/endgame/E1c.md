@@ -1,6 +1,6 @@
 # E1c: One pale/yellow map for the eye and the connectome
 
-- **Status:** in progress (go: user, 2026-11-28)
+- **Status:** done (2026-11-28; ADR 0039 amendment 2)
 - **Parent:** [index](README.md), after [E1b](E1b.md)
 
 ## Problem
@@ -29,7 +29,7 @@ subtypes.
    - **all other ommatidia** keep fly-vision's draw.
    
    It writes the map, with its provenance and counts, to
-   `packages/fly-brain/configs/eye/male-cns-v1-subtypes.json`.
+   `packages/fly-brain/src/fly_brain/eye_maps/male-cns-v1-subtypes.json`.
 2. **One lattice provider,** `fly_brain.eye.fly_lattice()`: fly-vision's default lattice with
    that map applied.
    - Every place fly-brain builds an eye or a layout (11 call sites of `default_lattice()`)
@@ -49,3 +49,15 @@ subtypes.
   conflict.
 - ADR 0039 is amended, and the decision is logged.
 - Receptor caches are regenerated with E2's data.
+
+## Resolution (2026-11-28)
+
+Done (commits cc69b63 and the map in `eye_maps/`, 466 tests).
+- **Agreement:** 53% → 94% (1,611 of 1,713 real R7/R8).
+- **The map:** 809 ommatidia set, 374 changed; 3 conflicts.
+- **The remaining 102 mismatches are at the dorsal rim,** kept as fly-vision places it
+  because it anchors the alignment.
+- **The model build checks out on MaleCNS v1.0:** agreement left 780 of 827 and right 831 of
+  886; coverage and drive parity unchanged.
+- **Caches** are regenerated with E2's data.
+

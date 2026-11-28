@@ -789,3 +789,17 @@ The user asked Claude to decide these.
     regenerated, and it is the user's call.
   - Calibration and port caches are rebuilt for E3 with this map.
 
+## 2026-11-28: The eye's pale/yellow map comes from this fly (endgame E1c, ADR 0039 amendment 2)
+
+- **Decision:**
+  - ommatidia matched to a column with a reconstructed R7/R8 of known subtype take that
+    subtype;
+  - the dorsal rim stays as fly-vision places it;
+  - every eye in fly-brain is built from `fly_lattice()`;
+  - fly-vision's code is unchanged.
+- **Evidence:** agreement of real R7/R8 with their ommatidium rose from 53% (chance) to 94%.
+  809 ommatidia were set (374 changed), with 3 conflicts. The remaining 102 mismatches are at
+  the rim boundary.
+- **Consequences:** all receptor and eye-image caches are rebuilt with the new lattice, with
+  E2's data. Earlier results used fly-vision's random map.
+

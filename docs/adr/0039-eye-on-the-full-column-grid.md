@@ -165,11 +165,47 @@ These are kept and stated:
 - **Template cells are inferred,** with measured wiring:
   - their multi-column partner is the nearest real photoreceptor's;
   - counts are means, rounded, with partners under the model's 5-synapse threshold dropped.
-- **The pale/yellow map mismatch** above.
+- **The dorsal rim boundary** (amendment 2): 6% of real R7/R8 sit on an ommatidium of the
+  other subtype.
 - **Not modelled:**
   - true UV: the game renders RGB, and fly-vision's default spectral mode warps the opsin
     curves onto visible light;
   - polarisation;
   - photoreceptor temporal filtering (under one 50 ms tick);
   - eye movements.
+
+## Amendment 2: one pale/yellow map for the eye and the connectome (2026-11-28, endgame E1c)
+
+**Problem.** fly-vision draws each ommatidium's subtype at random, so only 53% of the
+reconstructed R7/R8 sat on an ommatidium of their own subtype. Half received the other
+opsin's signal.
+
+**Decision.**
+- `derive-eye-subtypes` applies, to each ommatidium matched to a column holding a
+  reconstructed R7 or R8 of known subtype, that subtype:
+  - p → pale;
+  - y → dorsal yellow in fly-vision's dorsal zone, yellow below it;
+  - if the column's R7 and R8 disagree, the R7's.
+- **The dorsal rim stays as fly-vision places it.** It anchors the column alignment, and
+  moving it would make the model's matching differ from the one the map was derived from.
+- **fly-vision's code is unchanged.** Every eye and layout in fly-brain comes from
+  `fly_brain.eye.fly_lattice()` (fly-vision's lattice with the map), and the map ships in
+  `fly_brain/eye_maps/male-cns-v1-subtypes.json`.
+- The layout ID includes the lattice hash, so caches built with the old map no longer match.
+
+**Result on MaleCNS v1.0:**
+
+| | Count |
+|---|---:|
+| Ommatidia set from reconstructed cells | 809 (374 changed) |
+| R7/R8 conflicts within a column | 3 |
+| Real R7/R8 on their own subtype, before → after | 900 of 1,713 (53%) → **1,611 of 1,713 (94%)** |
+
+- **The remaining 102 mismatches are at the dorsal rim:** 49 real rim cells (R7d/R8d) sit
+  just outside fly-vision's rim, and 39 of its rim ommatidia hold non-rim cells.
+- **Template photoreceptors follow the map,** so they always match. Coverage and drive parity
+  are unchanged.
+
+**Consequence.** Receptor and eye-image caches must be regenerated with the fly lattice. They
+are, with E2's data. Earlier caches and results used fly-vision's random map.
 
