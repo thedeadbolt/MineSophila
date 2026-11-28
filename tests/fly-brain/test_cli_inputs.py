@@ -12,7 +12,7 @@ from fly_brain.cli.inputs import (
 )
 from fly_brain.datasets import CachedStillDataset
 from fly_vision.config import FlyVisionConfig, config_hash
-from fly_vision.lattice import default_lattice, lattice_hash
+from fly_vision.lattice import lattice_hash
 from fly_vision.projection import to_unit
 
 CONFIGS = Path(__file__).parents[2] / "packages" / "fly-brain" / "configs"
@@ -32,9 +32,12 @@ def stills_cache(layout_id: str, directions: np.ndarray) -> CachedStillDataset:
     )
 
 
-def test_the_sensor_layout_comes_from_the_default_lattice_without_a_stills_cache() -> None:
-    # Audit 14: the eye layout needs no cached stills dataset.
-    lattice = default_lattice()
+def test_the_sensor_layout_comes_from_the_fly_lattice_without_a_stills_cache() -> None:
+    # Audit 14: the eye layout needs no cached stills dataset. Endgame E1c: it is the fly
+    # lattice (fly-vision's, with this fly's pale/yellow map).
+    from fly_brain.eye import fly_lattice
+
+    lattice = fly_lattice()
     vision = config_hash(FlyVisionConfig())
 
     layout = default_sensor_layout()
@@ -42,6 +45,7 @@ def test_the_sensor_layout_comes_from_the_default_lattice_without_a_stills_cache
     assert layout.layout_id == f"{lattice.version}:{lattice_hash(lattice)}:{vision}"
     assert layout.config_hash == vision
     np.testing.assert_array_equal(layout.site_ids, lattice.ommatidium_id)
+    assert list(layout.ommatidium_subtypes) == lattice.subtype.tolist()
     np.testing.assert_allclose(
         layout.directions,
         to_unit(lattice.direction_deg[:, 0], lattice.direction_deg[:, 1]),

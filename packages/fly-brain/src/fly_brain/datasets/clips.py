@@ -21,6 +21,7 @@ from fly_brain.adapters.honey_factory import (
 )
 from fly_brain.contracts import BrainTargets
 from fly_brain.contracts._arrays import readonly
+from fly_brain.eye import fly_lattice
 from fly_brain.models import (
     ActionTargets,
     ActionTemporalBatch,
@@ -30,7 +31,7 @@ from fly_brain.models import (
 )
 from fly_vision.config import FlyVisionConfig, config_hash
 from fly_vision.eye import FlyEye
-from fly_vision.lattice import default_lattice, lattice_hash
+from fly_vision.lattice import lattice_hash
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
 
@@ -1147,7 +1148,7 @@ def convert_honey_factory_clips(
     if capture.get("mode") != "PANORAMA_310":
         raise ValueError("clip conversion currently requires PANORAMA_310")
     width, height = int(capture["width"]), int(capture["height"])
-    lattice = default_lattice()
+    lattice = fly_lattice()
     vision_config = FlyVisionConfig()
     eye = (
         None

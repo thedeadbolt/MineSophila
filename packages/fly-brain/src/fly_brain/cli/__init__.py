@@ -27,6 +27,7 @@ from fly_brain.cli.connectome_clips import (
     train_connectome_clips_command,
 )
 from fly_brain.cli.diagnose import diagnose_perception_command
+from fly_brain.cli.eye_subtypes import derive_eye_subtypes_command
 from fly_brain.cli.fits import (
     fit_compass_integrator_command,
     fit_goal_memory_command,
@@ -63,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "derive-eye-subtypes":
+            return derive_eye_subtypes_command(args)
         if args.command == "diagnose-perception":
             return diagnose_perception_command(args)
         if args.command == "train-perception":

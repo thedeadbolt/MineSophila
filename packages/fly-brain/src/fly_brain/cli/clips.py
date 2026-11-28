@@ -33,6 +33,7 @@ from fly_brain.datasets.clips import (
 )
 from fly_brain.datasets.eye_image import EYE_IMAGE_CHANNELS, eye_images, fly_eye_grid
 from fly_brain.experiments import load_checkpoint
+from fly_brain.eye import fly_lattice
 from fly_brain.live.dagger import merge_clip_caches
 from fly_brain.models import (
     ConnectomeActivityEncoder,
@@ -43,7 +44,6 @@ from fly_brain.models import (
 from fly_brain.tasks import evaluate_localization
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
-from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama
 
 
@@ -288,7 +288,7 @@ def derive_port_clips_command(args: argparse.Namespace) -> int:
     graph, _, _, input_map, _ = build_connectome(layout, args.connectome_root, model_config)
     frontend, frontend_manifest = connectome_frontend(model_config, layout, input_map)
     eye = FlyEye(
-        default_lattice(),
+        fly_lattice(),
         honey_factory_panorama(args.width, args.height),
         FlyVisionConfig(),
         cache_dir=args.matrix_cache,

@@ -93,6 +93,12 @@ def build_parser() -> argparse.ArgumentParser:
     perception.add_argument("--config", required=True, type=Path)
     perception.add_argument("--run-dir", required=True, type=Path)
     perception.add_argument("--seed", type=int)
+    eye_subtypes = commands.add_parser(
+        "derive-eye-subtypes",
+        help="the eye's pale/yellow map from the connectome's reconstructed R7 and R8 (E1c)",
+    )
+    eye_subtypes.add_argument("--connectome-root", required=True, type=Path)
+    eye_subtypes.add_argument("--out", required=True, type=Path)
     diagnose = commands.add_parser(
         "diagnose-perception", help="why the fly does not see the honey, for one live run"
     )

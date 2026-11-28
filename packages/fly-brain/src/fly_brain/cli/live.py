@@ -44,6 +44,7 @@ from fly_brain.datasets import (
 from fly_brain.datasets.clips import RAW_RECEPTOR_KIND
 from fly_brain.datasets.eye_image import EYE_IMAGE_CHANNELS, fly_eye_grid
 from fly_brain.experiments import load_checkpoint
+from fly_brain.eye import fly_lattice
 from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, run_episode
 from fly_brain.live.agent import CnnGruAgent, ConstantAgent, RecurrentActionAgent
 from fly_brain.live.dagger import DaggerRecorder
@@ -73,7 +74,6 @@ from fly_brain.navigation.factory import default_factory
 from fly_brain.navigation.perception import CnnPerception, ReadoutPerception
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
-from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama, to_unit
 from honey_factory_tools.clips import iter_clips
 from honey_factory_tools.control import ControlClient
@@ -92,7 +92,7 @@ class _LiveSession:
 
 def _live_eye(args: argparse.Namespace) -> FlyEye:
     return FlyEye(
-        default_lattice(),
+        fly_lattice(),
         honey_factory_panorama(args.width, args.height),
         FlyVisionConfig(),
         cache_dir=args.matrix_cache,
@@ -226,7 +226,7 @@ def _live_session(args: argparse.Namespace) -> _LiveSession:
     trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
     check_cache_frontend(model_config, cast(dict[str, Any], trained["dataset"]["sensory_features"]))
     frontend, _ = connectome_frontend(model_config, layout, input_map)
-    lattice = default_lattice()
+    lattice = fly_lattice()
     eye = _live_eye(args)
     pen = model_config.self_motion_input == "pen_yaw"
 

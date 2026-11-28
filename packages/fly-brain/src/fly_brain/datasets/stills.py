@@ -13,11 +13,11 @@ from numpy.typing import NDArray
 
 from fly_brain.adapters import sensor_layout_from_frame
 from fly_brain.contracts._arrays import readonly
+from fly_brain.eye import fly_lattice
 from fly_brain.models import LocalizationBatch
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.frame import SourceRef, load_mask, load_panorama
-from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama
 
 
@@ -173,7 +173,7 @@ def convert_honey_factory_dataset(
     if capture.get("mode") != "PANORAMA_310":
         raise ValueError("bulk still conversion currently requires PANORAMA_310")
     width, height = int(capture["width"]), int(capture["height"])
-    lattice = default_lattice()
+    lattice = fly_lattice()
     eye = FlyEye(
         lattice,
         honey_factory_panorama(width, height),

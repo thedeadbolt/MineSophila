@@ -62,14 +62,14 @@ def sample_cache(
     what the sampling costs from what the spectral transform costs)."""
     if channels not in ("receptors", "rgb"):
         raise ValueError(f"unknown eye-check channels {channels!r}")
+    from fly_brain.eye import fly_lattice
     from fly_vision.config import FlyVisionConfig
     from fly_vision.eye import FlyEye, linearise
-    from fly_vision.lattice import default_lattice
     from fly_vision.projection import honey_factory_panorama
     from fly_vision.sampler import apply_sampling
 
     count, height, width = cache.masks.shape
-    lattice = default_lattice()
+    lattice = fly_lattice()
     eye = FlyEye(lattice, honey_factory_panorama(width, height), FlyVisionConfig())
     activations: NDArray[np.float32] | None = None
     coverage = np.zeros((count, lattice.direction_deg.shape[0]), np.float32)

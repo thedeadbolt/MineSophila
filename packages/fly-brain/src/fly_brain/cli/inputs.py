@@ -15,6 +15,7 @@ from fly_brain.contracts import Eye, SensorLayout
 from fly_brain.datasets import (
     CachedStillDataset,
 )
+from fly_brain.eye import fly_lattice
 from fly_brain.models import (
     ConnectomeBatch,
     ConnectomeInputTransform,
@@ -26,7 +27,7 @@ from fly_brain.models import (
 )
 from fly_brain.models.connectome import DirectReceptorInputTransform
 from fly_vision.config import FlyVisionConfig, config_hash
-from fly_vision.lattice import default_lattice, lattice_hash
+from fly_vision.lattice import Lattice, lattice_hash
 from fly_vision.projection import to_unit
 
 
@@ -40,10 +41,15 @@ def input_map_sha256(input_map: ReceptorInputMap) -> str:
 
 
 def default_sensor_layout() -> SensorLayout:
-    """The eye layout of fly-vision's default lattice and sensor config (audit 14).
+    """The eye layout of the fly lattice (``fly_brain.eye``: fly-vision's, with this fly's
+    pale/yellow map) and fly-vision's sensor config (audit 14, endgame E1c).
 
     It is the layout a stills cache built with them records, without needing one."""
-    lattice = default_lattice()
+    return layout_of(fly_lattice())
+
+
+def layout_of(lattice: Lattice) -> SensorLayout:
+    """The sensor layout of ``lattice`` with fly-vision's default sensor config."""
     layout_id = f"{lattice.version}:{lattice_hash(lattice)}:{config_hash(FlyVisionConfig())}"
     return SensorLayout(
         layout_id,
@@ -78,7 +84,7 @@ def cached_sensor_layout(datasets: list[CachedStillDataset]) -> SensorLayout:
     if not datasets:
         raise ValueError("at least one cached dataset is required")
     first = datasets[0]
-    lattice = default_lattice()
+    lattice = fly_lattice()
     if first.activations.shape[1] != lattice.ommatidium_id.size:
         raise ValueError("cached sensor sites do not match the default fly-vision lattice")
     return SensorLayout(

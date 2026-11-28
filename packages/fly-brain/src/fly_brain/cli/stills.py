@@ -38,6 +38,7 @@ from fly_brain.datasets import (
     load_image_localization_batches,
 )
 from fly_brain.experiments import save_checkpoint
+from fly_brain.eye import fly_lattice
 from fly_brain.models import (
     CNNLocalizationModel,
     ConnectomeLocalizationModel,
@@ -53,7 +54,6 @@ from fly_brain.models import (
     train_spatial,
 )
 from fly_brain.tasks import evaluate_localization
-from fly_vision.lattice import default_lattice
 
 
 def prepare_stills_command(args: argparse.Namespace) -> int:
@@ -514,7 +514,7 @@ def train_spatial_command(args: argparse.Namespace) -> int:
     train = spatial_batch(datasets, "train")
     validation = spatial_batch(datasets, "validation")
     test = spatial_batch(datasets, "test")
-    lattice = default_lattice()
+    lattice = fly_lattice()
     if lattice.ommatidium_id.size != train.site_count:
         raise ValueError("cached sensor sites do not match the default fly-vision lattice")
     topology = build_angular_topology(

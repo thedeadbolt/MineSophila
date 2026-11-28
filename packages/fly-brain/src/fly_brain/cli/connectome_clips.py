@@ -76,6 +76,7 @@ from fly_brain.datasets import (
 )
 from fly_brain.experiments import load_checkpoint, save_checkpoint
 from fly_brain.experiments.runs import finish_run, list_runs, start_run
+from fly_brain.eye import fly_lattice
 from fly_brain.models import (
     ConnectomeClipModel,
     ConnectomeModelConfig,
@@ -99,7 +100,6 @@ from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
 from fly_brain.tasks.stage_signal import PrincipalProjection, decodability_interval
-from fly_vision.lattice import default_lattice
 
 
 def train_connectome_clips_command(args: argparse.Namespace) -> int:
@@ -706,7 +706,7 @@ def _trained_run(args: argparse.Namespace) -> _TrainedRun:
 def mirrored_sites() -> NDArray[np.int64]:
     """For each ommatidium, its mirror image in the other eye: the other eye's ommatidium at
     (-azimuth, elevation). fly-vision builds the left eye as the right one mirrored."""
-    lattice = default_lattice()
+    lattice = fly_lattice()
     mirror = np.zeros(lattice.eye.size, dtype=np.int64)
     for eye, other in (("L", "R"), ("R", "L")):
         here, there = np.flatnonzero(lattice.eye == eye), np.flatnonzero(lattice.eye == other)

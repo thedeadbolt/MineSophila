@@ -9,10 +9,10 @@ from typing import Any, cast
 import numpy as np
 
 from fly_brain.datasets.stills import CachedStillDataset
+from fly_brain.eye import fly_lattice
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.frame import SourceRef, load_mask, load_panorama
-from fly_vision.lattice import default_lattice
 from fly_vision.projection import honey_factory_panorama, to_unit
 
 
@@ -121,7 +121,7 @@ def audit_still_labels(
     indices = np.sort(rng.choice(limit, size=count, replace=False)) if count else np.array([])
     capture = cast(dict[str, Any], manifest["capture"])
     projection = honey_factory_panorama(int(capture["width"]), int(capture["height"]))
-    eye = FlyEye(default_lattice(), projection, FlyVisionConfig(), cache_dir=matrix_cache)
+    eye = FlyEye(fly_lattice(), projection, FlyVisionConfig(), cache_dir=matrix_cache)
     centroid_errors: list[float] = []
     for index_value in indices:
         index = int(index_value)
