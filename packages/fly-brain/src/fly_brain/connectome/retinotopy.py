@@ -29,6 +29,7 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.optimize import linear_sum_assignment  # pyright: ignore[reportMissingTypeStubs]
 from scipy.spatial import cKDTree  # pyright: ignore[reportMissingTypeStubs]
 
 from fly_brain.connectome.components import NetworkComponent
@@ -103,6 +104,19 @@ def _score(
     return rim, outline
 
 
+def match_one_to_one(placed: NDArray[np.floating], eye: NDArray[np.floating]) -> NDArray[np.int64]:
+    """Each placed column's ommatidium (index into ``eye``), or -1: a minimum-total-distance
+    matching in which no ommatidium serves two columns (endgame E1). With more columns than
+    ommatidia every ommatidium is used once and the farthest columns are left without one."""
+    columns = np.asarray(placed, dtype=np.float64)
+    points = np.asarray(eye, dtype=np.float64)
+    cost = ((columns[:, None, :] - points[None, :, :]) ** 2).sum(-1)
+    rows, cols = linear_sum_assignment(cost)
+    matched = np.full(len(columns), -1, dtype=np.int64)
+    matched[rows] = cols
+    return matched
+
+
 def align_columns(
     columns: Mapping[str, NDArray[np.floating]],
     column_rim: Mapping[str, NDArray[np.bool_]],
@@ -110,10 +124,13 @@ def align_columns(
     eye_rim: Mapping[str, NDArray[np.bool_]],
     *,
     rim_tolerance_deg: float = 35.0,
+    one_to_one: bool = False,
 ) -> Alignment:
     """Place each side's columns ((n, 2) axial hex coordinates) on its eye (equal-area
     points); ``*_rim`` mark dorsal-rim columns and ommatidia. Sides are ``"L"`` and ``"R"``;
-    with both, the left orientation is the right one mirrored."""
+    with both, the left orientation is the right one mirrored. ``one_to_one`` matches columns
+    to ommatidia without reuse (``match_one_to_one``; unmatched columns get -1) instead of
+    giving each column its nearest ommatidium."""
     sides = sorted(columns)
     positions = {side: column_positions(columns[side]) for side in sides}
     eyes = {side: np.asarray(eye_points[side], dtype=np.float64) for side in sides}
@@ -148,8 +165,11 @@ def align_columns(
         base = hex_symmetry(chosen["rotation"], chosen["mirror"])
         transform = _MIRROR @ base if side == "L" and "R" in sides else base
         placed, _ = _fit(positions[side], eyes[side], transform)
-        index = cKDTree(eyes[side]).query(placed)[1]  # pyright: ignore[reportUnknownMemberType]
-        ommatidium[side] = np.asarray(index, dtype=np.int64)
+        if one_to_one:
+            ommatidium[side] = match_one_to_one(placed, eyes[side])
+        else:
+            index = cKDTree(eyes[side]).query(placed)[1]  # pyright: ignore[reportUnknownMemberType]
+            ommatidium[side] = np.asarray(index, dtype=np.int64)
         symmetry[side] = (
             (chosen["rotation"], chosen["mirror"])
             if side == "R" or "R" not in sides
@@ -262,6 +282,119 @@ def build_retinotopic_input_map(
             "drive": drive,
         },
     )
+
+
+def build_column_input_map(
+    layout: SensorLayout,
+    graph: ConnectomeGraph,
+    photoreceptors: NetworkComponent,
+    columns: Mapping[int, tuple[float, float]],
+    grid: Mapping[str, NDArray[np.floating]],
+    *,
+    rim_tolerance_deg: float = 35.0,
+) -> ReceptorInputMap:
+    """Endgame E1: the eye on the connectome's whole column grid. ``grid`` holds every
+    column per side ((n, 2) axial hexes, from all columnar cells); it is aligned to the eye as
+    ``build_retinotopic_input_map`` does, but matched one to one (``match_one_to_one``), so
+    each ommatidium drives exactly one column. Each photoreceptor in ``columns`` (real and
+    template, ``column_inputs``) gets its column's ommatidium in its channel."""
+    if photoreceptors.graph_sha256 != graph.graph_sha256:
+        raise ValueError("photoreceptor component belongs to a different graph")
+    channel_indexes = {name: index for index, name in enumerate(layout.channel_names)}
+    if {"R1_6", "R7", "R8"} - channel_indexes.keys():
+        raise ValueError("sensor layout is missing receptor channels")
+    selected = np.isin(graph.neurons.neuron_ids, photoreceptors.neuron_ids)
+    ids = graph.neurons.neuron_ids[selected].tolist()
+    types = dict(zip(ids, graph.neurons.cell_types[selected].tolist(), strict=True))
+    sides = dict(zip(ids, graph.neurons.sides[selected].tolist(), strict=True))
+    eye_of = np.asarray([eye.value for eye in layout.eyes])
+    eye_sides = {"L": Eye.LEFT.value, "R": Eye.RIGHT.value}
+    rim_sites = np.asarray(layout.ommatidium_subtypes) == "dra"
+    sides_present = sorted(side for side in grid if side in eye_sides)
+    hexes = {side: np.asarray(grid[side], dtype=np.float64) for side in sides_present}
+    lookup = {
+        side: {(float(a), float(b)): i for i, (a, b) in enumerate(hexes[side].tolist())}
+        for side in sides_present
+    }
+    rims: dict[str, NDArray[np.bool_]] = {}
+    for side in sides_present:
+        rim = np.zeros(len(hexes[side]), dtype=np.bool_)
+        for body in ids:
+            if sides[body] == side and types[body] in DORSAL_RIM_TYPES and body in columns:
+                where = lookup[side].get(columns[body])
+                if where is not None:
+                    rim[where] = True
+        rims[side] = rim
+    site_indexes = {side: np.flatnonzero(eye_of == eye_sides[side]) for side in sides_present}
+    alignment = align_columns(
+        hexes,
+        rims,
+        {side: eye_plane(layout.directions[site_indexes[side]]) for side in sides_present},
+        {side: rim_sites[site_indexes[side]] for side in sides_present},
+        rim_tolerance_deg=rim_tolerance_deg,
+        one_to_one=True,
+    )
+    channels = len(layout.channel_names)
+    targets: list[int] = []
+    sources: list[int] = []
+    drive: dict[str, dict[str, int]] = {}
+    for side in sides_present:
+        matched = alignment.ommatidium[side]
+        counts = {"R1_6": 0, "R7": 0, "R8": 0}
+        without = 0
+        for body in ids:
+            if sides[body] != side:
+                continue
+            channel = _channel(str(types[body]))
+            where = lookup[side].get(columns[body]) if body in columns else None
+            if channel is None:
+                continue
+            if where is None or matched[where] < 0:
+                without += 1
+                continue
+            targets.append(int(body))
+            sources.append(
+                int(site_indexes[side][matched[where]]) * channels + channel_indexes[channel]
+            )
+            counts[channel] += 1
+        driven = {int(i) for i in matched[matched >= 0].tolist()}
+        drive[side] = {
+            **counts,
+            "ommatidia": int(site_indexes[side].size),
+            "ommatidia_used": len(driven),
+            "columns": len(hexes[side]),
+            "columns_matched": int(np.count_nonzero(matched >= 0)),
+            "photoreceptors_without_column": without,
+        }
+    target_ids = np.asarray(sorted(set(targets)), dtype=np.int64)
+    return ReceptorInputMap(
+        layout.layout_id,
+        graph.graph_sha256,
+        target_ids,
+        np.searchsorted(target_ids, np.asarray(targets)).astype(np.int32),
+        np.asarray(sources, dtype=np.int32),
+        np.ones(len(targets), dtype=np.float32),
+        layout.site_ids,
+        layout.channel_names,
+        layout.site_count * channels,
+        method="eye-column-template-v1",
+        unused_sources_allowed=True,
+        details={
+            "column_source": "every column of the columnar cells' assignedOlHex1/2",
+            "assignment": "one to one (minimum total distance)",
+            "symmetry": {side: list(value) for side, value in alignment.symmetry.items()},
+            "scale_deg": alignment.scale_deg,
+            "dorsal_rim_error_deg": alignment.dorsal_rim_error_deg,
+            "outline_error_deg": alignment.outline_error_deg,
+            "candidates": alignment.candidates,
+            "drive": drive,
+        },
+    )
+
+
+def receptor_channel(cell_type: str) -> str | None:
+    """The eye channel a photoreceptor type reads: R1_6, R7 or R8 (None for others)."""
+    return _channel(cell_type)
 
 
 def _channel(cell_type: str) -> str | None:

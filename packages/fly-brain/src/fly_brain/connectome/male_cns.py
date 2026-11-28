@@ -85,6 +85,36 @@ class MaleCNSLoader:
         )
         return tuple(sorted(found))
 
+    def cell_columns(self) -> tuple[dict[int, tuple[float, float]], dict[str, NDArray[np.float64]]]:
+        """Endgame E1: every annotated cell's optic-lobe column (``assignedOlHex1/2``), and the
+        whole column grid per side (L, R; side from ``somaSide``, else ``rootSide``): the
+        distinct columns of all columnar cells, sorted."""
+        annotations = feather.read_table(
+            self.root / _FILES["annotations"][0],
+            columns=["bodyId", "assignedOlHex1", "assignedOlHex2", "somaSide", "rootSide"],
+            memory_map=True,
+        )
+        hexed = annotations.filter(pc.is_valid(annotations["assignedOlHex1"]))
+        hexed = hexed.filter(pc.is_valid(hexed["assignedOlHex2"]))
+        sides = _coalesce(_strings(hexed["somaSide"]), _strings(hexed["rootSide"]))
+        columns: dict[int, tuple[float, float]] = {}
+        grid: dict[str, set[tuple[float, float]]] = {"L": set(), "R": set()}
+        for body, a, b, side in zip(
+            hexed["bodyId"].to_pylist(),
+            hexed["assignedOlHex1"].to_pylist(),
+            hexed["assignedOlHex2"].to_pylist(),
+            sides.tolist(),
+            strict=True,
+        ):
+            column = (float(a), float(b))
+            columns[int(body)] = column
+            if side in grid:
+                grid[side].add(column)
+        return columns, {
+            side: np.asarray(sorted(values), dtype=np.float64).reshape(-1, 2)
+            for side, values in grid.items()
+        }
+
     def photoreceptor_columns(
         self, photoreceptor_ids: NDArray[np.int64]
     ) -> dict[int, tuple[float, float]]:

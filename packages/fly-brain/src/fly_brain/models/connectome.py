@@ -68,7 +68,7 @@ class ConnectomeModelConfig:
     # How ommatidia reach the photoreceptors (audit 4): "retinotopic" by each photoreceptor's
     # medulla column (``connectome.retinotopy``); "rank" by eye, receptor class and sorted body
     # ID, which scrambles the image (kept as the control arm).
-    receptor_map: Literal["rank", "retinotopic"] = "rank"
+    receptor_map: Literal["rank", "retinotopic", "column_template"] = "rank"
     # Approach issue 1: with the optic_lobe_columns component, the types giving at least this
     # share of the visual projection neurons' pooled input are simulated too.
     optic_lobe_input_share: float = 0.005
@@ -158,8 +158,8 @@ class ConnectomeModelConfig:
             raise ValueError("action_cell_types extend an action head; set action_components too")
         if not 0.0 < self.optic_lobe_input_share < 1.0:
             raise ValueError("optic_lobe_input_share must lie in (0, 1)")
-        if self.receptor_map not in {"rank", "retinotopic"}:
-            raise ValueError("receptor_map must be 'rank' or 'retinotopic'")
+        if self.receptor_map not in {"rank", "retinotopic", "column_template"}:
+            raise ValueError("receptor_map must be 'rank', 'retinotopic' or 'column_template'")
         object.__setattr__(self, "action_beliefs", tuple(self.action_beliefs))
         if not set(self.action_beliefs) <= {"seen", "memory", "none"}:
             raise ValueError("action_beliefs must name seen, memory or none")

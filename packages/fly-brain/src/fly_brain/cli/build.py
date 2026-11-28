@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -52,6 +53,11 @@ from fly_brain.connectome.central_complex import (
     VECTOR_INPUT_TYPES,
     data_driven_component_specs,
 )
+from fly_brain.connectome.column_inputs import (
+    TemplatedGraph,
+    add_template_photoreceptors,
+    photoreceptor_template,
+)
 from fly_brain.connectome.compass import (
     CompassOperatingPoint,
     connectivity_angles,
@@ -68,7 +74,7 @@ from fly_brain.connectome.pathways import (
     touch_port_values,
 )
 from fly_brain.connectome.ports import EgocentricProjection, PlasticSynapses
-from fly_brain.connectome.retinotopy import build_retinotopic_input_map
+from fly_brain.connectome.retinotopy import build_column_input_map, build_retinotopic_input_map
 from fly_brain.connectome.visual import (
     LAMINA_RELAY_TYPES,
     MEDULLA_RELAY_TYPES,
@@ -491,6 +497,24 @@ def build_connectome(
         neuron_ids=selected_ids,
         input_totals=config.weight_normalization == "full",
     ).load()
+    templated: TemplatedGraph | None = None
+    column_grid: dict[str, NDArray[np.float64]] = {}
+    if config.receptor_map == "column_template":
+        # Endgame E1: every column gets a full photoreceptor set before the network is built.
+        cell_columns, grid = selector_loader.cell_columns()
+        photoreceptor_ids = graph.neurons.neuron_ids[
+            np.isin(graph.neurons.cell_types, PHOTORECEPTOR_TYPES)
+        ]
+        real_columns = selector_loader.photoreceptor_columns(
+            np.asarray(photoreceptor_ids, dtype=np.int64)
+        )
+        template = photoreceptor_template(
+            graph, real_columns, cell_columns, minimum_count=config.minimum_synapse_count
+        )
+        templated = add_template_photoreceptors(graph, grid, real_columns, cell_columns, template)
+        graph = templated.graph
+        templated = replace(templated, summary={**templated.summary, "template": template})
+        column_grid = grid
     network = build_first_visual_network(
         graph,
         minimum_synapse_count=config.minimum_synapse_count,
@@ -511,16 +535,23 @@ def build_connectome(
     }
     release_thresholds, spiking_types = _release_settings(config, component_types)
     photoreceptors = components["photoreceptors"]
-    input_map = (
-        build_retinotopic_input_map(
+    if templated is not None:
+        input_map = build_column_input_map(
+            layout, graph, photoreceptors, templated.columns, column_grid
+        )
+        input_map = replace(
+            input_map,
+            details={**input_map.details, "template_photoreceptors": templated.summary},
+        )
+    elif config.receptor_map == "retinotopic":
+        input_map = build_retinotopic_input_map(
             layout,
             graph,
             photoreceptors,
             selector_loader.photoreceptor_columns(np.asarray(photoreceptors.neuron_ids)),
         )
-        if config.receptor_map == "retinotopic"
-        else build_receptor_input_map(layout, graph, photoreceptors)
-    )
+    else:
+        input_map = build_receptor_input_map(layout, graph, photoreceptors)
     readout_neuron_ids = np.unique(
         np.concatenate([components[name].neuron_ids for name in config.readout_components])
     )
