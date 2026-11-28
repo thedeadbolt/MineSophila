@@ -154,3 +154,7 @@ $FB run-live --launch --run-dir /mnt/fastvault/minesophila/runs/level3-cnn/cnn-g
   --matrix-cache $M --seed 777 --scene-indexes 0-19 --scene '{"preset": "level3"}' --out-dir $L/l3-cnn-eye-s0
 ```
 Each writes `summary.json` (reached, ticks, Wilson interval) and videos.
+- 2026-11-28, 00:07–00:37: live level 1 (user's permission to run overnight). CNN + GRU on the
+  fly-eye image: **19/20 reached** (95%, Wilson 76–99%), median 47 steps. Blind mean-command
+  control: 0/20. Both in `/mnt/fastvault/minesophila/runs/live/*-r2` (the first try failed on
+  `--inputs`, which only works for connectome runs; fixed with `--no-inputs`).
