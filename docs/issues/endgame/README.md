@@ -78,13 +78,13 @@ decision; no issue is skipped.
 | [E1](E1.md) | **Map the eye onto the connectome's full column grid:** 879 and 892 columns against 863 ommatidia per side; one-to-one matching; every column driven, with measured-average weights where the photoreceptors are not reconstructed | 1,726 of 1,726 ommatidia drive the connectome; tests | **done** (ADR 0039) |
 | [E1b](E1b.md) | **Photoreceptor identity:** column assignment by all partners, capped at 6/1/1; no inert edge cells; template subtypes (pale, yellow, rim) from the eye with per-subtype wiring; one pale/yellow map for eye and brain; approximations stated | Tests; subtype agreement reported; drive parity between template and real columns | **done** except one pale/yellow map (open, user's call) |
 | [E1c](E1c.md) | **One pale/yellow map for eye and connectome:** the eye's subtypes from this fly's reconstructed R7/R8 (fly-vision code unchanged; one lattice provider for all 11 call sites) | Agreement from 53% to the non-conflicting share; tests | **done**: 94% (the rest at the rim boundary) |
-| [E1d](E1d.md) | **One standard set of perception metrics:** detection, azimuth, elevation and 3D angle errors on every in-view frame, mean/median/p90, by distance; used by every model and report | Definitions confirmed by the user; every report uses the module | proposed |
+| [E1d](E1d.md) | **One standard set of perception metrics:** detection, azimuth, elevation and 3D angle errors on every in-view frame, mean/median/p90, by distance; used by every model and report | Definitions confirmed by the user; every report uses the module | **done** (ADR 0040) |
 | [E2](E2.md) | **How many scenes per level (1–4):** a learning curve on the CNN, then generation in batches | N per level, from the curve's stopping rule set in advance | open |
 | [E3](E3.md) | Build the connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Tests; parity between the training path and the live path | open |
 | [E4](E4.md) | Train it: a pilot for the step cost, then the full budget | Loss falls; no saturation | open |
-| [E5](E5.md) | Offline gate against the CNN, plus the hold test | Detection ≥ 0.95 per distance band 0–16, false alarms ≤ 5%, bearing ≤ 10°, no collapse | open |
+| [E5](E5.md) | Offline gate against the CNN, plus the hold test | Standard metrics (ADR 0040): detection ≥ 0.95 per distance band 0–16, false alarms ≤ 5%, median azimuth error ≤ 10° on all in-view frames, no collapse | open |
 | [E6](E6.md) | Live development runs (seed 777): level 1, then levels 2–4 | Level 1 ≥ 19/20, aiming for 20/20 | open |
-| [E7](E7.md) | Final evaluation on held-out seeds, then the write-up | Every condition with intervals; ADR 0040, results, presentation | open |
+| [E7](E7.md) | Final evaluation on held-out seeds, then the write-up | Every condition with intervals; ADR 0041, results, presentation | open |
 | [E8](E8.md) | Could, only after E7 | — | open |
 
 ## Already done and kept

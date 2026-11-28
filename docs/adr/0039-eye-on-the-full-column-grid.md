@@ -172,7 +172,9 @@ These are kept and stated:
     curves onto visible light;
   - polarisation;
   - photoreceptor temporal filtering (under one 50 ms tick);
-  - eye movements.
+  - eye movements;
+  - the ocelli (Rh2), the Hofbauer-Buchner eyelet (Rh6; its photoreceptors are in the
+    connectome's photoreceptor list but receive no input), and Rh7 (central brain).
 
 ## Amendment 2: one pale/yellow map for the eye and the connectome (2026-11-28, endgame E1c)
 

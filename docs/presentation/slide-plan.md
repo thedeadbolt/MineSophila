@@ -41,10 +41,10 @@ the prediction targets. [Honey Factory labeling spec](../../packages/honey-facto
 |---|---|---|
 | 15 | **Process** | Introduce the vision experiment and follow it through the offline benchmark. |
 | 16 | **Three ways to see the honey** | Follow an eye patch into the CNN receptor raster, show the RGB control and shared layer sizes, and show the separate MaleCNS path from the original receptor samples. |
-| 17 | **Can the fly’s wiring carry the signal?** | Locate the optic lobes and summarize the verified full-column input map and template photoreceptors. Show the selected regions, shared gains and VPN readout. |
-| 18 | **What does the model predict?** | Show a worked visibility score and bearing on one real frame. Explain cutoff selection and the bearing readout. |
-| 19 | **Where was the honey?** | Reveal the real mask on the same frame. Compare the prediction against the 2.5° sighting rule and true bearing before aggregating metrics. |
-| 20 | **How well can each model find honey?** | Fill the three-model by four-level offline benchmark with matched test results. Report detection by distance, false alarms and median bearing error. |
+| 17 | **How does MaleCNS find the honey?** | Follow three receptor channels into matched columns, through the simulated optic lobe, and from the projection neurons to the two honey predictions. Explain which wiring is fixed and what the model learns. |
+| 18 | **What does the model predict?** | Show a worked visibility score and 3D direction on one real frame. Explain the cutoff and how azimuth is used for steering. |
+| 19 | **Where was the honey?** | Reveal the real mask on the same frame. Apply the 2.5° sighting rule and compare the two directions using the recorded direction to the block centre. |
+| 20 | **How well can each model find honey?** | Fill the three-model by four-level offline benchmark with matched test results. Report detection by distance, false alarms and median 3D, azimuth and elevation errors. |
 | 21 | **Process diagram** | Diagram pending. Show the path from the two input representations to the three perception results. |
 
 Use one matched held-out set per level for all three vision systems. Keep the earlier
@@ -56,11 +56,11 @@ specifies inputs, comparisons and the data the slides need.
 | # | Slide | What the audience learns |
 |---|---|---|
 | 22 | **Act** | Introduce the closed-loop navigation test. |
-| 23 | **Can it reach the honey?** | Introduce four policies: fly-eye CNN + rules, MaleCNS + rules, oracle + rules, and end-to-end CNN + GRU. The oracle is the control for the navigator. |
+| 23 | **Can it reach the honey?** | Show the oracle first as the controller reference, followed by the two learned sources feeding the same rule navigator and the direct-action CNN + GRU. Show what one recorded command changes between two consecutive camera frames. |
 | 24 | **A wall makes the fly choose a route** | Show why a bearing alone cannot tell the agent which way to go around an obstacle. The teacher gives one action per tick even when several routes could work. |
 | 25 | **What happened when the fly drove itself?** | Show one successful rollout and one failure on a harder scene. Explain the direct-action reference. |
 | 26 | **Which part of navigation is failing?** | Hold the rules and test scenes fixed. Compare the oracle with the learned perception conditions and identify what each policy receives. |
-| 27 | **Live navigation results** | Show reaches out of all episodes and uncertainty for every policy on Levels 1–4 under matched conditions. Mark unfinished runs as pending. |
+| 27 | **How often does it reach the honey?** | Show reaches out of all episodes and uncertainty for every policy on Levels 1–4 under matched conditions. Put the oracle reference first. Mark unfinished runs as pending. |
 
 Use the same seeds, scenes, starting poses, tick limit and reach criterion. Keep seed
 777 development runs separate from the final holdout. [Modular navigation design](../adr/0038-modular-navigation.md)

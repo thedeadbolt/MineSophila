@@ -339,12 +339,14 @@ Difficulty selects a preset. For platform arenas, the JSON can set the arena dim
 blocks, and swap layout parts such as walls, clutter and look-alikes. Part settings control counts
 and distance from the honey. These settings share the same capture and labeling pipeline. The
 configuration can also set target balance, capture settings and, with a clips section, motion
-generation. Weather and time of day can vary independently of the difficulty preset. The rain
-thumbnail is a real Level 5 capture from m9-matrix-l5-panorama, s000002-v00. Seeds reproduce the
-layout, while moving weather particles can vary across captures. Repeatable scenes let us compare
-models on matched conditions. Exact replay of Level 5 natural terrain also requires the original
-world or a copy. The images are crops from
-generated clips: Level 1 s000205-c00, Level 2 s000013-c03, Level 3 s000002-c00, Level 4 s000015-c00.
+generation. Weather and time of day can vary independently of the difficulty preset.
+Seeds reproduce the layout, while moving weather particles can vary across captures.
+Repeatable scenes let us compare models on matched conditions.
+Level 1 and 2 thumbnails are crops from clips s000205-c00 and s000013-c03.
+The Level 3 and 4 demo thumbnails are crops from actual Honey Factory panoramas, both using
+dataset and world seed 2026103. Level 3 is s000001-v03 at tick 16000 in clear weather.
+Level 4 is s000001-v00 at tick 6000 with rain. The Level 4 demo used a temporary plains biome
+override in the arena world preset because the default void biome renders no rain particles.
 -->
 
 ---
@@ -602,10 +604,16 @@ title: The MaleCNS Visual Circuit
 <ConnectomeVisualCircuit />
 
 <!--
+This is the architecture of the third vision model. Follow the three receptor
+channels into a matched column, through the selected optic-lobe circuit, and out
+through a learned readout of the VPN activity. The next slide shows how to read
+the same two predictions from all three models.
 The new MaleCNS input map matches all 863 samples per eye to distinct optic-lobe
 columns by minimizing distance after alignment (ADR 0039). There are 879 left and
 892 right columns in the reconstruction. The 16 and 29 excess columns are at the
-rim. Templates cover missing photoreceptors with average measured synapse counts.
+rim. Templates cover missing photoreceptors using average measured synapse counts
+by receptor subtype where available. The eye's pale and yellow assignments use
+the same reconstructed fly's subtype map where it is known (ADR 0039 amendment 2).
 The planned vision-only circuit includes mapped photoreceptors, lamina L1–L5,
 selected medulla relays, optic-lobe columns and visual projection neurons (VPNs).
 The revised graph includes the R7 multicolumn pathway.
@@ -618,20 +626,19 @@ used for the final runs, including retained regions and trainable parameter coun
 -->
 
 ---
-title: Visibility and Bearing Outputs
+title: Visibility and 3D Direction
 ---
 
 <LocalizationOutputs />
 
 <!--
-All three vision systems are evaluated on the same visibility and horizontal
-bearing labels. The CNN predicts a direction pair and uses atan2 to recover yaw.
-The connectome readout projects its direction to the horizontal plane for comparison.
-The score, cutoff and predicted bearing on the real frame are a worked example.
-Select a cutoff per trained model on its
-validation split by balanced accuracy and freeze it for test and live evaluation.
-For reference, balanced accuracy is the mean of sensitivity and specificity.
-Keep the recorded detector cutoffs in the run metadata.
+The revised perception CNN defaults to a 3D direction head. Older CNN checkpoints
+predict forward and right only. MaleCNS decodes the 3D direction from visual projection
+neuron activity. Azimuth is atan2(right, forward). Elevation is
+atan2(up, sqrt(forward² + right²)). The rule navigator steers by azimuth.
+The score and predicted direction are illustrative. The current standard scorer
+defaults to a cutoff of 0.50. Earlier localization runs selected a cutoff on validation
+by balanced accuracy, the average of the detection and correct rejection rates.
 -->
 
 ---
@@ -643,7 +650,7 @@ title: Ground Truth and Vision Scoring
     <span class="section-kicker">04 · Process / ground truth</span>
     <h2>Where was the <em>honey?</em></h2>
   </header>
-  <section class="vision-example" aria-label="Compare the worked prediction with the real visible mask and bearing">
+  <section class="vision-example" aria-label="Compare the worked prediction with the real visible mask and 3D direction">
     <LocalizationExampleFrame truth />
     <dl class="vision-example-readout">
       <div>
@@ -652,31 +659,30 @@ title: Ground Truth and Vision Scoring
         <small>3,735 visible pixels · target spans at least 2.5°</small>
       </div>
       <div>
-        <dt>Ground-truth bearing</dt>
-        <dd><strong>15.3° right</strong></dd>
-        <small>Horizontal angle to the visible-mask centroid</small>
-        <div class="vision-bearing-gap"><span>24.0°</span> − <b>15.3°</b> = <strong>8.7° error</strong></div>
+        <dt>Ground-truth 3D direction</dt>
+        <dd><strong>15.1° right · 7.4° down</strong></dd>
+        <small>From the fly’s eye to the honey block’s centre</small>
+        <div class="vision-bearing-gap"><b>9.5°</b> angle between the two direction vectors</div>
       </div>
     </dl>
   </section>
   <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
     <section><h3>Detection by distance</h3><div>Correct visible calls ÷ positive frames in each band.</div></section>
     <section><h3>False alarms</h3><div>Incorrect visible calls ÷ negative frames.</div></section>
-    <section><h3>Median bearing error</h3><div>Median absolute yaw error on the same ground-truth-positive frames.</div></section>
+    <section><h3>3D angular error</h3><div>acos(û<sub>pred</sub> · û<sub>true</sub>) on all in-view frames.</div></section>
   </aside>
 </main>
 
 <!--
-The frame and its visibility mask are an actual Level 4 capture. Orange highlights
-the visible pixels; the gold arrow is the horizontal bearing to the visible
-centroid. Cyan is the same worked prediction as on the previous slide. It clears
-the example visibility cutoff, and its bearing differs from the mask by 8.7 degrees. The target is positive when it is visible and spans at least 2.5 degrees,
-the project sighting rule. Use the same precomputed labels for all three readers.
-Compute detection by distance, false alarm rate, and median absolute wrapped yaw
-error on the same ground-truth-positive frames for every model. Report error on
-each model's correct detections separately for the E5 gate, with denominators.
-The input panorama spans 310° horizontal and 160° vertical;
-this benchmark compares horizontal bearing because that is what the live navigator uses.
+The frame and mask come from Level 4 clip s000015-c00, frame 0. The mask supplies
+visibility, while the clip's recorded bearing points to the centre of the honey block
+(azimuth 15.1432°, elevation −7.4238°). Cyan marks the illustrative prediction from the
+previous slide. The 3D angular difference is 9.4532° before rounding. The target counts
+as in view when visible and at least 2.5° across by the project's sighting rule.
+Score directions on the same in-view frames for every model, including missed detections.
+The standard scorer reports 3D angular error, azimuth error and elevation error.
+E5's correct-detections-only gate is a separate diagnostic. The panorama spans
+310° horizontally and 160° vertically.
 -->
 
 ---
@@ -721,6 +727,25 @@ distance handling, matched where possible and record differences. The CNN + GRU
 policy uses its own learned actions. The RGB CNN stays in the offline vision study.
 Run all four policies on matched held-out Level 1–4 scenes. Reach requires visible
 honey and a three-dimensional eye-to-block distance of at most 1.5 blocks.
+The two frames show ticks 109 and 110 from the recorded Level 4 rollout used in
+World. The tick-109 command is forward 1.0 and turn −8.4 degrees.
+-->
+
+---
+title: Live Navigation Benchmark
+---
+
+<NavigationBenchmark />
+
+<!--
+List the oracle first because it measures the shared navigator under privileged
+perception. The cells are for final held-out runs at seeds 1001, 1002 and 1003,
+20 scenes per seed and level. Report reaches out of all episodes with a 95% Wilson
+interval. Keep seed-777 development scores separate. Under the current reach rule
+the target must be visible and the eye within 1.5 blocks of the nearest point on
+the honey block. Use the same starting poses and tick budget across policies.
+The Level 3 thumbnail is the nighttime demo from World. The benchmark uses its own held-out scenes.
+Source: docs/issues/endgame/E7.md and packages/fly-brain/src/fly_brain/live/reach.py.
 -->
 
 ---

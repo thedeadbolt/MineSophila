@@ -44,3 +44,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0037](0037-neuron-dynamics.md) | Neuron dynamics that carry the signal | Accepted |
 | [0038](0038-modular-navigation.md) | Modular navigation: swappable perception and controller | Accepted |
 | [0039](0039-eye-on-the-full-column-grid.md) | The eye on the connectome's full column grid | Accepted |
+| [0040](0040-standard-perception-metrics.md) | One standard set of perception metrics | Accepted |

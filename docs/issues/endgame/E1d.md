@@ -1,6 +1,6 @@
 # E1d: One standard set of perception metrics
 
-- **Status:** proposed (definitions to be confirmed by the user)
+- **Status:** done (definitions confirmed by the user, 2026-11-28; ADR 0040)
 - **Parent:** [index](README.md)
 
 ## Problem
@@ -59,3 +59,19 @@ bare "bearing error".
 - **Old reports keep their numbers,** labelled with their old definitions. New numbers use
   the standard only.
 - **E5's gate is restated** in these terms.
+
+## Resolution (2026-11-28)
+
+Built as proposed (commit 2b4f0c6, 476 tests), with these pieces:
+- **`tasks.perception_score`** is the standard. A test fails if errors are scored on
+  detected frames only.
+- **`train-perception`** writes `test.standard`, and the old metrics as `test.legacy`.
+- **The connectome clip reports** write `test_standard`, at 0.5 and at the selected
+  threshold.
+- **`diagnose-perception`** uses the standard per group.
+- **The CNN has a 3D direction head.** Old runs load as bearing-only.
+- **The live trace records elevation,** with the truth ported from the mod's
+  `ClipLabels.bearing`.
+
+E5's gate is restated in these terms.
+

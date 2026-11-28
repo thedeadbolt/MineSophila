@@ -1862,7 +1862,8 @@ html, body, #app { background: var(--canvas); }
   color: #e3e0d6;
 }
 
-.world-generator-config pre code { font: .78rem/1.45 ui-monospace, monospace; }
+.world-generator-config pre { font: .78rem/1.38 ui-monospace, monospace; }
+.world-generator-config pre code { font: inherit; }
 .world-generator-command { display: grid; gap: .2rem; margin-top: .55rem; }
 .world-generator-command span { color: #c0c2ba; font-size: .72rem; }
 .world-generator-command > code { color: #f1cf80; font: .76rem/1.4 ui-monospace, monospace; }
@@ -1891,6 +1892,14 @@ html, body, #app { background: var(--canvas); }
 
 .world-level-grid button > span { display: block; margin-top: .3rem; color: #c0c2ba; font-size: .79rem; }
 .world-level-grid button > span b { margin-right: .26rem; color: #f1cf80; }
+.world-level-grid button small {
+  float: right;
+  padding: .05rem .3rem;
+  border: 1px solid #423c2a;
+  border-radius: .15rem;
+  color: #f1cf80;
+  font-size: .66rem;
+}
 .world-seed-note {
   display: grid;
   grid-template-columns: .95fr 1.2fr 1fr;
@@ -1903,17 +1912,6 @@ html, body, #app { background: var(--canvas); }
 }
 
 .world-seed-note strong { color: #f1cf80; }
-
-.world-weather-example {
-  display: grid;
-  grid-template-columns: 5.15rem 1fr;
-  align-items: center;
-  gap: .5rem;
-  margin: 0;
-}
-
-.world-weather-example img { display: block; width: 100%; border: 1px solid #423c2a; border-radius: .18rem; }
-.world-weather-example > span > span { display: block; }
 
 .world-data-flow {
   display: grid;

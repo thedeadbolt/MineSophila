@@ -31,7 +31,7 @@ const models = [
     <div class="benchmark-questions">
       <div><strong>Detection by distance</strong><small>0–6 / 6–10 / 10–16 blocks</small></div>
       <div><strong>False alarms</strong><small>Calls of “visible” on negative frames</small></div>
-      <div><strong>Median bearing error</strong><small>Same ground-truth-positive frames for all models</small></div>
+      <div><strong>Median direction errors</strong><small>3D angle, azimuth and elevation on all in-view frames</small></div>
     </div>
   </main>
 </template>

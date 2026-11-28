@@ -803,3 +803,20 @@ The user asked Claude to decide these.
 - **Consequences:** all receptor and eye-image caches are rebuilt with the new lattice, with
   E2's data. Earlier results used fly-vision's random map.
 
+## 2026-11-28: One standard set of perception metrics (endgame E1d, ADR 0040)
+
+- **Decision:** every model and report scores perception with `tasks.perception_score`:
+  - honey in view at 2.5° or more;
+  - detection rate, false-alarm rate and balanced accuracy at 0.5;
+  - azimuth, elevation and 3D errors on every in-view frame, detected or not;
+  - mean, median and p90, by distance, with scene-bootstrapped intervals.
+  
+  The perception CNN predicts a 3D direction.
+- **Evidence:** four benchmarks used four definitions (mean or median; horizontal or 3D;
+  visible, present or detected frames), unlabelled. Scoring on detected frames only favoured
+  models that miss hard targets.
+- **Consequences:**
+  - Old numbers keep their definitions, labelled where quoted.
+  - E5's gate is restated.
+  - CNN runs before this load as bearing-only.
+
