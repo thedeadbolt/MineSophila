@@ -26,7 +26,18 @@ from fly_brain.models.perception_cnn import (
 PERCEPTION_FORMAT = "fly-brain-perception-cnn-v1"
 
 
-def perception_batch(dataset: CachedClipDataset, frames: Any, split: str) -> PerceptionBatch:
+def seen_labels(
+    visible: NDArray[np.bool_], degrees: NDArray[np.floating], *, min_degrees: float
+) -> NDArray[np.bool_]:
+    """Honey counts as seen when visible and spanning ``min_degrees`` or more: the teacher's
+    sighting rule (2.5 degrees). With 0, any visible pixel counts, including honey far below
+    what the eye resolves."""
+    return np.asarray(visible, np.bool_) & (np.asarray(degrees) >= min_degrees)
+
+
+def perception_batch(
+    dataset: CachedClipDataset, frames: Any, split: str, *, min_degrees: float = 0.0
+) -> PerceptionBatch:
     """Every frame of the split's clips, with its true labels."""
     offsets: NDArray[np.int64] = np.asarray(dataset.offsets, dtype=np.int64)
     clips = [i for i, name in enumerate(dataset.splits) if name == split]
@@ -38,7 +49,11 @@ def perception_batch(dataset: CachedClipDataset, frames: Any, split: str) -> Per
     rows = np.concatenate(pieces)
     return PerceptionBatch(
         frames,
-        np.asarray(dataset.visible, np.bool_)[rows],
+        seen_labels(
+            np.asarray(dataset.visible, np.bool_),
+            np.asarray(dataset.visible_degrees),
+            min_degrees=min_degrees,
+        )[rows],
         np.asarray(dataset.direction, np.float32)[rows],
         np.asarray(dataset.distance, np.float32)[rows],
         np.asarray(dataset.clearance, np.float32)[rows],
@@ -66,7 +81,8 @@ def train_perception_command(args: argparse.Namespace) -> int:
                 tuple(int(w) for w in model_config["widths"]), int(model_config["feature_width"])
             ),
         )
-        train = perception_batch(dataset, frames, "train")
+        min_degrees = float(training.get("seen_min_degrees", 0.0))
+        train = perception_batch(dataset, frames, "train", min_degrees=min_degrees)
         parameters, losses = train_perception_cnn(
             model,
             train,
@@ -77,7 +93,7 @@ def train_perception_command(args: argparse.Namespace) -> int:
         )
         scores: dict[str, dict[str, float]] = {}
         for split in ("validation", "test"):
-            batch = perception_batch(dataset, frames, split)
+            batch = perception_batch(dataset, frames, split, min_degrees=min_degrees)
             scores[split] = perception_metrics(
                 model.predict(parameters, batch.image_array()), batch
             )

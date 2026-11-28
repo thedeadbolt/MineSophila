@@ -472,3 +472,13 @@ def test_train_perception_writes_a_run_with_test_scores(tmp_path: Path) -> None:
     assert report["test"]["frames"] > 0
     assert set(report["test"]) >= {"seen_balanced_accuracy", "bearing_error_deg"}
     assert (run / "checkpoint.npz").is_file()
+
+
+def test_perception_counts_honey_as_seen_by_the_teachers_sighting_angle() -> None:
+    from fly_brain.cli.perception import seen_labels
+
+    visible = np.array([True, True, True, False])
+    degrees = np.array([0.4, 2.5, 6.0, 0.0], np.float32)
+
+    assert seen_labels(visible, degrees, min_degrees=0.0).tolist() == [True, True, True, False]
+    assert seen_labels(visible, degrees, min_degrees=2.5).tolist() == [False, True, True, False]
