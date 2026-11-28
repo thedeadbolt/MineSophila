@@ -37,6 +37,9 @@ TURN_GAIN = 0.5
 FACE_WITHIN_DEG = 25.0
 #: A ray shorter than this toward the goal counts as blocked (or the goal distance, if nearer).
 BLOCKED_BLOCKS = 3.0
+#: An obstacle within this of the goal's distance is the goal's own support (the column under
+#: raised honey, whose face is half a block in front of the honey's centre), not a wall between.
+SUPPORT_MARGIN_BLOCKS = 1.0
 
 
 def _turn_toward(bearing_deg: float) -> float:
@@ -61,7 +64,9 @@ def _open_side(free: NDArray[np.float64], toward_deg: float = 0.0) -> int:
 
 
 def _blocked(free: NDArray[np.float64], bearing_deg: float, distance: float) -> bool:
-    return bool(free[_ray_toward(bearing_deg)] < min(BLOCKED_BLOCKS, distance))
+    """Whether something clearly in front of the goal blocks the way to it."""
+    limit = min(BLOCKED_BLOCKS, distance - SUPPORT_MARGIN_BLOCKS)
+    return bool(free[_ray_toward(bearing_deg)] < limit)
 
 
 @dataclass(frozen=True)
@@ -102,8 +107,12 @@ class AvoidCollision:
             self._side = 0
             return None
         goal = situation.goal
-        if situation.honey_in_view and goal is not None and goal[1] <= free[AHEAD_RAY]:
-            return None  # the honey is nearer than the obstacle
+        if (
+            situation.honey_in_view
+            and goal is not None
+            and goal[1] <= free[AHEAD_RAY] + SUPPORT_MARGIN_BLOCKS
+        ):
+            return None  # the obstacle is the honey or its support
         if self._side == 0:
             self._side = _open_side(free, goal[0] if goal else 0.0)
         return Command(0.0, self._side * MAX_TURN_RATE)

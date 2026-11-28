@@ -184,3 +184,26 @@ def test_the_navigator_takes_any_ordered_list_of_behaviours() -> None:
     only_explore = RuleNavigator(behaviours=[Explore(scan_ticks=2, walk_ticks=2)])
     only_explore.act(percept(seen=1.0, bearing=0.0, distance=5.0), still())
     assert only_explore.last_behaviour == "explore"
+
+
+def test_the_column_under_a_raised_honey_is_its_support_not_an_obstacle() -> None:
+    # Raised honey 2 blocks away; the ray toward it hits its column 1.5 blocks away (the face
+    # is half a block in front of the honey's centre). It must keep approaching, not circle.
+    column = blocked([4], 1.5)
+    navigator = RuleNavigator()
+
+    command = navigator.act(percept(seen=1.0, bearing=0.0, distance=2.0, clearance=column), still())
+    assert navigator.last_behaviour == "approach"
+    assert command.forward > 0
+
+    # Right at the column: still approaching, not avoiding.
+    close = blocked([4], 0.6)
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=1.1, clearance=close), still())
+    assert navigator.last_behaviour == "approach"
+
+
+def test_a_wall_well_in_front_of_the_honey_is_still_an_obstacle() -> None:
+    wall = blocked(range(3, 6), 2.0)  # 2 blocks ahead, honey 6 away behind it
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=6.0, clearance=wall), still())
+    assert navigator.last_behaviour == "follow_wall"
