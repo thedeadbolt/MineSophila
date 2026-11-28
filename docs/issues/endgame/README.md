@@ -1,8 +1,10 @@
 # Endgame: the fly's connectome as its eyes (issue tree)
 
-Opened on 2026-11-28, with two days left before the presentation. This is the last plan: every step below
-is done in order, each ends with a logged decision (evidence, consequence) in the decision log,
-and nothing outside it is started.
+Opened on 2026-11-28, with two days left before the presentation. This is the last plan:
+- every step below is done in order;
+- **each step starts only on the user's explicit go;**
+- each step ends with a logged decision (evidence, consequence) in the decision log;
+- nothing outside the plan is started.
 
 ## The question
 
@@ -46,6 +48,11 @@ so the connectome's misses are not the eye's acuity.
 4. **The wrong threshold.** Live used 0.5; the model's own selected threshold was 0.33.
 5. **Collapses on some scenes.** Through the live code path on its own test clips, the
    readout says "no honey" with the honey filling the view (scene s000060: 0% after tick 20).
+6. **Only 72% of the eye reaches it.** The eye-to-connectome map drives the connectome from
+   1,236 of the 1,726 ommatidia, and lopsidedly between the eyes (E1). The CNN sees all
+   1,726.
+7. **Dataset sizes no one derived:** level 1 has 297 scenes (an interrupted generation),
+   level 3 has 600 (picked to finish that evening), and levels 2 and 4 have none (E2).
 
 ## Design choices and why
 
@@ -56,23 +63,26 @@ so the connectome's misses are not the eye's acuity.
 | **Visual circuit only:** photoreceptors → lamina → medulla → optic-lobe columns → visual projection neurons (VPNs); readout from the VPNs | Perception is the question. VPNs are the optic lobe's output to the central brain, so a readout there is what the brain receives. Dropping the central circuits leaves the visual computation unchanged and makes each step cheaper. |
 | **Label "honey in view":** visible, at least 2.5° (the teacher's sighting rule); bearing and distance on those frames | The same labels the CNN is trained on, so the two compete like for like. |
 | **Walls and drops** from the CNN's clearance output, for both eyes | Not the research question; it holds the navigator's inputs equal. Stated as a limitation. |
-| **Data:** levels 1 and 3 together (297 + 600 scenes), the same splits for both models | The level-1 CNN reached 0.99 seen on these 297 scenes, so the data is adequate for level 1. More level-1 data is generated only if E3 shows overfitting. |
+| **Data:** levels 1–4, as many scenes per level as a learning curve says the task needs (E2); the same splits for both models | A measured size, not an arbitrary one. The scene, not the frame, is the unit. |
+| **Input:** every ommatidium the reconstruction can map drives the connectome (E1); the CNN control is also run with the connectome's mask | Like for like at the input. What is left over is the reconstruction's limit, measured and stated. |
 | **The threshold** is selected on the validation split | It is never tuned on live runs. |
 | **Final numbers come from held-out live seeds** (1001–1003), never used in development | Development uses seed 777. Reporting on scenes the method was tuned on would overstate it. |
 
 ## Issues, in order
 
 Each issue has a gate. A failed gate triggers the fallback named in the issue, logged as a
-decision, and does not skip ahead.
+decision; no issue is skipped.
 
 | # | Issue | Gate | Status |
 |---|---|---|---|
-| [E1](E1.md) | Train a connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Unit tests; parity between the training path and the live path on cached clips | open |
-| [E2](E2.md) | Train it: a pilot for the step cost and stability, then the full budget | Loss falls; no saturation in the ADR 0037 monitor | open |
-| [E3](E3.md) | Offline gate, against the CNN on the same test split, plus the hold test | Detection ≥ 0.95 at every distance band 0–16 blocks, false alarms ≤ 5%, median bearing ≤ 10°; no collapse in the hold test | open |
-| [E4](E4.md) | Live development runs (seed 777): level 1, then level 3; diagnose-perception on each | Level 1 ≥ 19/20, aiming for 20/20 | open |
-| [E5](E5.md) | Final evaluation on held-out seeds, then the write-up | Every condition, intervals; ADR 0039, decision log, results, presentation | open |
-| [E6](E6.md) | Could, only if E5 is done: level-3 search for a nearsighted eye, the corner limitation, #52 viewer labels | — | open |
+| [E1](E1.md) | **The eye-to-connectome input mapping:** 490 of 1,726 ommatidia unused, 202 photoreceptors without a column, lopsided eyes. Break down the cause, measure the cost with a masked CNN, fix the assignment | Coverage at the reconstruction's limit; the remaining cost measured | open |
+| [E2](E2.md) | **How many scenes per level (1–4):** a learning curve on the CNN, then generation in batches | N per level, from the curve's stopping rule set in advance | open |
+| [E3](E3.md) | Build the connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Tests; parity between the training path and the live path | open |
+| [E4](E4.md) | Train it: a pilot for the step cost, then the full budget | Loss falls; no saturation | open |
+| [E5](E5.md) | Offline gate against the CNN, plus the hold test | Detection ≥ 0.95 per distance band 0–16, false alarms ≤ 5%, bearing ≤ 10°, no collapse | open |
+| [E6](E6.md) | Live development runs (seed 777): level 1, then levels 2–4 | Level 1 ≥ 19/20, aiming for 20/20 | open |
+| [E7](E7.md) | Final evaluation on held-out seeds, then the write-up | Every condition with intervals; ADR 0039, results, presentation | open |
+| [E8](E8.md) | Could, only after E7 | — | open |
 
 ## Already done and kept
 
