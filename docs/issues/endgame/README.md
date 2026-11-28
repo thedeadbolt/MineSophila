@@ -64,7 +64,7 @@ so the connectome's misses are not the eye's acuity.
 | **Label "honey in view":** visible, at least 2.5° (the teacher's sighting rule); bearing and distance on those frames | The same labels the CNN is trained on, so the two compete like for like. |
 | **Walls and drops** from the CNN's clearance output, for both eyes | Not the research question; it holds the navigator's inputs equal. Stated as a limitation. |
 | **Data:** levels 1–4, as many scenes per level as a learning curve says the task needs (E2); the same splits for both models | A measured size, not an arbitrary one. The scene, not the frame, is the unit. |
-| **Input:** every ommatidium the reconstruction can map drives the connectome (E1); the CNN control is also run with the connectome's mask | Like for like at the input. What is left over is the reconstruction's limit, measured and stated. |
+| **Input:** every ommatidium drives its own connectome column, one to one (E1) | The reconstruction has one column per ommatidium (879 and 892 against 863). Where its photoreceptors are missing, the column's own cells are driven with measured-average weights (Lappalainen et al. 2024). The input is then like for like with the CNN's. |
 | **The threshold** is selected on the validation split | It is never tuned on live runs. |
 | **Final numbers come from held-out live seeds** (1001–1003), never used in development | Development uses seed 777. Reporting on scenes the method was tuned on would overstate it. |
 
@@ -75,7 +75,7 @@ decision; no issue is skipped.
 
 | # | Issue | Gate | Status |
 |---|---|---|---|
-| [E1](E1.md) | **The eye-to-connectome input mapping:** 490 of 1,726 ommatidia unused, 202 photoreceptors without a column, lopsided eyes. Break down the cause, measure the cost with a masked CNN, fix the assignment | Coverage at the reconstruction's limit; the remaining cost measured | open |
+| [E1](E1.md) | **Map the eye onto the connectome's full column grid:** 879 and 892 columns against 863 ommatidia per side; one-to-one matching; every column driven, with measured-average weights where the photoreceptors are not reconstructed | 1,726 of 1,726 ommatidia drive the connectome; tests | open |
 | [E2](E2.md) | **How many scenes per level (1–4):** a learning curve on the CNN, then generation in batches | N per level, from the curve's stopping rule set in advance | open |
 | [E3](E3.md) | Build the connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Tests; parity between the training path and the live path | open |
 | [E4](E4.md) | Train it: a pilot for the step cost, then the full budget | Loss falls; no saturation | open |
