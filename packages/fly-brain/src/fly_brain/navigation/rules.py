@@ -4,6 +4,8 @@ Each ``Behaviour`` looks at the ``Situation`` and proposes a command or passes; 
 tries them in order and the first that answers wins (a chain of responsibility). The default
 order:
 
+0. ``Unstick``: pressed against something without moving (a corner the rays miss): turn
+   away and step off, then resume.
 1. ``AvoidCollision``: a wall or drop just ahead stops the fly and turns it to the open side.
 2. ``ApproachHoney``: the honey is in view and the way to it is open: turn first, then walk.
 3. ``FollowWall``: the goal (seen or remembered) is behind a wall: follow the wall's edge until
@@ -86,6 +88,7 @@ class Situation:
     percept: Percept
     free: NDArray[np.float64]
     goal: tuple[float, float] | None
+    senses: Mapping[str, Any] = field(default_factory=dict[str, Any])
 
     @property
     def honey_in_view(self) -> bool:
@@ -98,6 +101,46 @@ class Behaviour(Protocol):
     def reset(self) -> None: ...
 
     def propose(self, situation: Situation) -> Command | None: ...
+
+
+@dataclass
+class Unstick:
+    """The bumper reflex: when the fly has been pressed against something without moving for
+    ``stuck_ticks`` ticks (a corner the body catches on that the thin clearance rays miss), it
+    turns toward the open side for ``turn_ticks`` and steps away for ``step_ticks``, then lets
+    the other behaviours resume."""
+
+    name: str = "unstick"
+    stuck_ticks: int = 4
+    turn_ticks: int = 6
+    step_ticks: int = 5
+    still_speed: float = 0.02
+    _stuck: int = field(default=0, init=False)
+    _escape: int = field(default=0, init=False)
+    _side: int = field(default=0, init=False)
+
+    def reset(self) -> None:
+        self._stuck, self._escape, self._side = 0, 0, 0
+
+    def propose(self, situation: Situation) -> Command | None:
+        if self._escape > 0:
+            self._escape -= 1
+            if self._escape >= self.step_ticks:
+                return Command(0.0, self._side * MAX_TURN_RATE)
+            return Command(1.0, 0.0)
+        bumped = _sense(situation.senses, "bumped") > 0
+        moving = abs(_sense(situation.senses, "forward_speed")) > self.still_speed
+        self._stuck = self._stuck + 1 if bumped and not moving else 0
+        if self._stuck < self.stuck_ticks:
+            return None
+        self._stuck = 0
+        goal = situation.goal
+        # Away from the goal's side: the corner holding it back is on that side.
+        self._side = -1 if goal is not None and goal[0] > 0 else 1
+        if goal is None:
+            self._side = _open_side(situation.free)
+        self._escape = self.turn_ticks + self.step_ticks - 1
+        return Command(0.0, self._side * MAX_TURN_RATE)
 
 
 @dataclass
@@ -258,6 +301,7 @@ class GoalMemory:
 
 def default_behaviours(scan_ticks: int = 40, walk_ticks: int = 40) -> list[Behaviour]:
     return [
+        Unstick(),
         AvoidCollision(),
         ApproachHoney(),
         FollowWall(),
@@ -302,7 +346,7 @@ class RuleNavigator:
 
     def act(self, percept: Percept, senses: Mapping[str, Any]) -> Command:
         self.memory.update(percept, senses, seen_above=self.seen_above)
-        situation = Situation(percept, percept.free_blocks(), self._goal(percept))
+        situation = Situation(percept, percept.free_blocks(), self._goal(percept), senses)
         for behaviour in self._stack():
             command = behaviour.propose(situation)
             if command is not None:

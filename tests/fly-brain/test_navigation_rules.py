@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from fly_brain.navigation.rules import GoalMemory, RuleNavigator, Situation
-from fly_brain.navigation.types import RAY_OFFSETS_DEG, Percept
+from fly_brain.navigation.types import RAY_OFFSETS_DEG, Command, Percept
 
 OPEN = np.full(18, 6.0, dtype=np.float32)
 
@@ -263,3 +263,33 @@ def test_a_goal_behind_the_fly_is_turned_toward_before_any_wall_following() -> N
 
     assert navigator.last_behaviour == "go_to_goal"
     assert command.turn_rate < 0
+
+
+def test_a_fly_stuck_against_something_backs_off_and_then_resumes() -> None:
+    # Pressed against a corner: bumped every tick, not moving, honey just past it.
+    navigator = RuleNavigator()
+    honey = percept(seen=1.0, bearing=-15.0, distance=1.9)
+    stuck = {"yaw_rate": 0.0, "forward_speed": 0.0, "bumped": 1.0}
+    behaviours: list[str] = []
+    commands: list[Command] = []
+    for _ in range(12):
+        commands.append(navigator.act(honey, stuck))
+        behaviours.append(navigator.last_behaviour)
+
+    assert "unstick" in behaviours  # noticed within a few ticks
+    first = behaviours.index("unstick")
+    assert first <= 5
+    assert any(abs(c.turn_rate) > 0 for c in commands[first:])  # turns away
+
+    free = {"yaw_rate": 0.0, "forward_speed": 0.2, "bumped": 0.0}
+    for _ in range(12):
+        navigator.act(honey, free)
+    assert navigator.last_behaviour == "approach"  # back to the honey
+
+
+def test_a_moving_fly_is_never_unstuck() -> None:
+    navigator = RuleNavigator()
+    moving = {"yaw_rate": 0.0, "forward_speed": 0.2, "bumped": 1.0}  # brushing a wall
+    for _ in range(10):
+        navigator.act(percept(seen=1.0, bearing=0.0, distance=5.0), moving)
+    assert navigator.last_behaviour == "approach"
