@@ -1,0 +1,6 @@
+{
+  "policy": "modular",
+  "purpose": "Navigation A: oracle perception behind the smoothing decorator, rule navigator.",
+  "perception": {"kind": "oracle", "smooth": {"hold_ticks": 2, "bearing_keep": 0.5}},
+  "controller": {"kind": "rules"}
+}

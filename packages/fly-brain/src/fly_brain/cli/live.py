@@ -63,9 +63,7 @@ from fly_brain.models import (
 from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
 from fly_brain.models.connectome_clips import without_egocentric
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
-from fly_brain.navigation.perception import OraclePerception
-from fly_brain.navigation.policies import ModularPolicy
-from fly_brain.navigation.rules import RuleNavigator
+from fly_brain.navigation.factory import default_factory
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -540,19 +538,26 @@ def _turn_sign(seed: int, scene_index: int) -> float:
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
     policy: StepPolicy | None = None
-    if getattr(args, "navigator", "none") == "oracle-rules":
-        # ADR 0038: perfect sight and the rule navigator: no trained model drives.
-        policy = ModularPolicy(OraclePerception(), RuleNavigator())
+    policy_config = (
+        cast(dict[str, Any], json.loads(args.policy.read_text()))
+        if getattr(args, "policy", None) is not None
+        else {"policy": "end_to_end"}
+    )
+    if policy_config.get("policy") == "end_to_end" and "run_dir" in policy_config:
+        args.run_dir = Path(policy_config["run_dir"])
+    if policy_config.get("policy") != "end_to_end":
+        # ADR 0038: a modular policy, built from its config; no trained end-to-end model.
+        policy = default_factory().build(policy_config, context=vars(args))
         controller = _LiveController(
-            "oracle_rules",
+            f"modular:{args.policy.stem}",
             PanoramaEncoder(1, ()),
             lambda: ConstantAgent(np.zeros(3, np.float32)),
             COMPARED_ACTION_COLUMNS,
         )
-        trained: dict[str, Any] = {}
+        trained: dict[str, Any] = {"policy_config": policy_config}
     else:
         if args.run_dir is None:
-            raise ValueError("run-live needs --run-dir, or --navigator oracle-rules")
+            raise ValueError("run-live needs --run-dir or --policy")
         controller = _live_controller(args)
         trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
     check_live_seed(args.seed, trained)

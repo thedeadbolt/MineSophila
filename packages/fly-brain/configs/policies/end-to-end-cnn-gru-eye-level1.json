@@ -1,0 +1,5 @@
+{
+  "policy": "end_to_end",
+  "purpose": "End-to-end CNN + GRU on the fly-eye image, level 1, seed 0 (19/20 live).",
+  "run_dir": "/mnt/fastvault/minesophila/runs/level1-steer/cnn-gru-eye-image-level1-v1-s0"
+}

@@ -1,0 +1,5 @@
+{
+  "policy": "end_to_end",
+  "purpose": "End-to-end fly connectome, staged vision stage 2 (descending-neuron steering), level 1.",
+  "run_dir": "/mnt/fastvault/minesophila/runs/staged-vision/stage2-r2"
+}

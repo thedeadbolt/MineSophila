@@ -1,0 +1,6 @@
+{
+  "policy": "modular",
+  "purpose": "Navigation A: the controller's ceiling. Privileged truth as perception, the rule navigator as controller.",
+  "perception": {"kind": "oracle"},
+  "controller": {"kind": "rules"}
+}

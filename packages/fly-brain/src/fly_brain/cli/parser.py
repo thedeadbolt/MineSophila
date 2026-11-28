@@ -354,11 +354,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--game-run-dir", type=Path, default=Path("packages/honey-factory/build/run/liveControl")
     )
     live.add_argument(
-        "--navigator",
-        choices=("none", "oracle-rules"),
-        default="none",
-        help="ADR 0038: oracle-rules drives with the privileged truth as perception and the rule"
-        " navigator as controller (the controller's ceiling); none: the trained run drives",
+        "--policy",
+        type=Path,
+        help="ADR 0038: a policy config (configs/policies/*.json); end_to_end configs name a"
+        " trained run, modular ones a perception and a controller. Default: --run-dir end to end",
     )
     live.add_argument("--scene", default='{"preset": "level1"}', help="scene recipe as JSON")
     live.add_argument("--seed", type=int, required=True)
