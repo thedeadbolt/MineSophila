@@ -99,6 +99,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="learning curve (endgame E2): train on this many whole train scenes, nested",
     )
     perception.add_argument("--subset-seed", type=int, default=0)
+    gate = commands.add_parser(
+        "perception-gate", help="endgame E5: the offline gate, connectome against CNN"
+    )
+    gate.add_argument("--connectome", required=True, type=Path, help="a connectome run")
+    gate.add_argument("--cnn", required=True, type=Path, help="a train-perception run")
+    gate.add_argument("--out", required=True, type=Path, help="markdown report (.json beside)")
+    hold = commands.add_parser(
+        "hold-test", help="endgame E5: hold test clips' last frame live; detection must hold"
+    )
+    _add_live_arguments(hold)
+    hold.add_argument("datasets", type=Path, nargs="+", help="dataset slices with clips.jsonl")
+    hold.add_argument("--clips", type=int, default=20)
+    hold.add_argument("--hold", type=int, default=140)
+    hold.add_argument("--out", required=True, type=Path)
     curve = commands.add_parser(
         "learning-curve", help="endgame E2: scenes needed per level from train-perception runs"
     )
