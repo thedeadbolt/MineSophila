@@ -3,7 +3,7 @@
 fly-vision's default lattice, with this fly's pale/yellow map: the subtypes of the ommatidia
 whose connectome column holds a reconstructed R7 or R8 of known subtype
 (``connectome.eye_subtypes``, written by ``fly-brain derive-eye-subtypes`` to
-``data/male-cns-v1-subtypes.json``). Directions, the dorsal rim and every other ommatidium are
+``eye_maps/male-cns-v1-subtypes.json``). Directions, the dorsal rim and every other ommatidium are
 fly-vision's.
 
 Every eye, layout and cache in fly-brain is built from ``fly_lattice()``. The layout ID includes
@@ -25,7 +25,7 @@ SUBTYPE_MAP = "male-cns-v1-subtypes.json"
 
 
 def subtype_map_path() -> Path:
-    return Path(str(files("fly_brain") / "data" / SUBTYPE_MAP))
+    return Path(str(files("fly_brain") / "eye_maps" / SUBTYPE_MAP))
 
 
 def lattice_with_subtypes(path: Path) -> Lattice:

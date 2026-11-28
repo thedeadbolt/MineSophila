@@ -3,7 +3,7 @@
 The column map of ADR 0039 is built against fly-vision's default lattice. For each ommatidium
 matched to a column holding a reconstructed R7 or R8 of known subtype, that subtype is applied
 (``connectome.eye_subtypes``). The map is written with its counts and provenance; the package
-copy (``fly_brain/data/male-cns-v1-subtypes.json``) is what ``fly_brain.eye.fly_lattice`` uses.
+copy (``fly_brain/eye_maps/male-cns-v1-subtypes.json``) is what ``fly_brain.eye.fly_lattice`` uses.
 """
 
 import argparse
