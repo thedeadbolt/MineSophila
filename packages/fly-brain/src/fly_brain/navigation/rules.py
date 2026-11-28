@@ -64,8 +64,15 @@ def _open_side(free: NDArray[np.float64], toward_deg: float = 0.0) -> int:
     return 1 if right > left else -1
 
 
+#: The rays reach 80 degrees either side; beyond that, the way to a goal cannot be judged.
+RAY_REACH_DEG = 80.0
+
+
 def _blocked(free: NDArray[np.float64], bearing_deg: float, distance: float) -> bool:
-    """Whether something clearly in front of the goal blocks the way to it."""
+    """Whether something clearly in front of the goal blocks the way to it. A goal outside
+    the rays (behind the fly) is never judged blocked: the fly turns toward it first."""
+    if abs(bearing_deg) > RAY_REACH_DEG + 10.0:
+        return False
     limit = min(BLOCKED_BLOCKS, distance - SUPPORT_MARGIN_BLOCKS)
     return bool(free[_ray_toward(bearing_deg)] < limit)
 

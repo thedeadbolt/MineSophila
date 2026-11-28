@@ -250,3 +250,16 @@ def test_collision_is_checked_on_the_way_to_a_visible_honey_not_straight_ahead()
 
     assert navigator.last_behaviour == "approach"
     assert command.turn_rate > 0
+
+
+def test_a_goal_behind_the_fly_is_turned_toward_before_any_wall_following() -> None:
+    # The remembered honey is 130 degrees to the left, outside the rays (-80 to 80). A wall
+    # runs along the left side. Turn toward the goal; do not wall-follow away from it.
+    wall_left = blocked(range(0, 3), 1.5)
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=-130.0, distance=5.0), still())
+
+    command = navigator.act(percept(clearance=wall_left), still())
+
+    assert navigator.last_behaviour == "go_to_goal"
+    assert command.turn_rate < 0
