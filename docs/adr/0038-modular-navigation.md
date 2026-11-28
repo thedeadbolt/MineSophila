@@ -37,8 +37,8 @@ Implementations:
     last-seen bearing (a `GoalMemory` updated by the fly's own yaw), explore.
   - A learned controller can come later, behind the same interface.
 
-`run_episode` takes an optional `policy`. Without one it drives the encoder and agent pair
-as before, so end-to-end models, the connectome included, run unchanged.
+`run_episode` always drives a `Policy`. A trained end-to-end model (the CNN + GRU, the
+connectome) runs as an `EndToEndPolicy` around its encoder and agent, unchanged in behaviour.
 
 Conventions, checked on level-1 data:
 - a positive turn command turns toward a honey on the right (correlation 0.94);
