@@ -8,11 +8,17 @@ import numpy as np
 from fly_brain.navigation.interfaces import Perception
 from fly_brain.navigation.types import CLEARANCE_MAX_BLOCKS, RAYS, Observation, Percept
 
+#: The capture's longitude at the left image edge and its span (equirectangular-310x160-v1).
+PANORAMA_LEFT_DEG = -155.0
+PANORAMA_SPAN_DEG = 310.0
+
 
 @dataclass
 class OraclePerception:
     """The privileged truth as a percept: what perfect sight would report. It measures a
-    controller apart from any learned perception; it is never a model of the fly.
+    controller apart from any learned perception; it is never a model of the fly. A visible
+    honey's bearing is that of its visible part (pixel centroid), where the teacher aims; a
+    hidden one's is its block centre.
 
     ``visible_pixels`` is the teacher's visibility measure (pixels of unoccluded honey);
     ``min_pixels`` approximates its sighting rule."""
@@ -35,6 +41,13 @@ class OraclePerception:
         target = cast(dict[str, Any], values.get("target") or {})
         pixels = target.get("visible_pixels")
         seen = 1.0 if isinstance(pixels, int | float) and pixels >= self.min_pixels else 0.0
+        centroid = target.get("visible_centroid_xy")
+        width = observation.frame.shape[1] if observation.frame.ndim == 3 else 0
+        if seen and isinstance(centroid, list) and width > 0:
+            # Aim at the visible part, as the teacher does (TrackBehaviour.aimPoint): its
+            # centroid's longitude in the panorama, positive right (equirectangular-310x160-v1).
+            x = float(cast(list[float], centroid)[0])
+            bearing = PANORAMA_LEFT_DEG + PANORAMA_SPAN_DEG * x / width
         clearance = np.full(2 * RAYS, CLEARANCE_MAX_BLOCKS, dtype=np.float32)
         rays = cast(dict[str, Any], values.get("clearance") or {})
         walls, drops = rays.get("wall_blocks"), rays.get("drop_blocks")

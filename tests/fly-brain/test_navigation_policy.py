@@ -90,3 +90,20 @@ def test_smoothing_wraps_any_perception_and_bridges_a_one_frame_dropout() -> Non
     assert out[4].honey_seen == 0.0  # three misses: gone
     smoothed.reset()
     assert inner.resets == 1
+
+
+def test_the_oracle_aims_at_the_visible_part_of_the_honey_not_its_block_centre() -> None:
+    # The block centre lies straight ahead, but only its right edge shows past a wall corner:
+    # the visible centroid is at pixel x = 0.6 W, longitude -155 + 310 * 0.6 = 31 degrees right.
+    observed = truth(dx=0.0, dz=5.0)
+    target: dict[str, object] = {"visible_pixels": 50.0, "visible_centroid_xy": [0.6 * 400, 50.0]}
+    observed["target"] = target
+    frame = np.zeros((200, 400, 3), np.uint8)
+
+    seen = OraclePerception().perceive(Observation(frame, {}, observed))
+
+    assert seen.honey_bearing_deg == pytest.approx(31.0)
+
+    observed["target"] = {"visible_pixels": 0.0}  # hidden: the block centre, for memory
+    hidden = OraclePerception().perceive(Observation(frame, {}, observed))
+    assert hidden.honey_bearing_deg == pytest.approx(0.0)
