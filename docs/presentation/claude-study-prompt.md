@@ -17,7 +17,8 @@ Use the common visibility target from E3 and E5: visible honey with an apparent 
 - Counts of validation/test scenes, clips, frames, positive frames and negative frames.
 - Balanced accuracy, detection rate (recall), false-alarm rate, and the confusion counts behind them.
 - Detection rate and denominators in the **0–6, 6–10 and 10–16 block** bands. Keep any farther frames in a separate band.
-- Median absolute wrapped **horizontal bearing error** in degrees on correctly detected positives, with the number of frames included.
+- For the main bearing comparison, use the median absolute circular yaw error on the **same ground-truth-positive frames for all three models**, regardless of their visibility calls. Use the direction output before visibility thresholding. Report missing or undefined directions and their counts. For every valid prediction, compute `abs((pred_deg - true_deg + 180) % 360 - 180)`.
+- Also report median yaw error on **each model’s correctly detected positives** and the number included. This is the E5 gate metric. Report it alongside recall because it describes a different subset for each model.
 - For the Level 1 E5 gate, the fixed-frame hold result through the live code path: 20 held-out approach clips, followed by a 140-tick hold of their last frame. Record detection during the hold and save a failure example if it collapses.
 
 ## Act · Closed-loop navigation
@@ -29,7 +30,7 @@ Run four policies on each of Levels 1, 2, 3 and 4:
 3. Oracle perception + rule navigator.
 4. End-to-end CNN + GRU on fly-eye receptor images and the configured motion/touch context.
 
-For the two learned modular policies, use the same rule controller and wall/drop clearance CNN. Keep distance handling and smoothing matched where the interface permits. Report any difference, especially if the MaleCNS route falls back to a fixed distance while the CNN uses its predicted distance. Record exactly what the oracle gets from the simulator and how its visibility signal is defined. Use the same episode starts, target positions, turn offsets, height range and tick budget for all four policies. Record sensing configurations and any differences.
+For the two learned modular policies, use the same rule controller and wall/drop clearance CNN. Match distance handling and smoothing so changing the honey visibility and bearing source is the main intervention. If the compared policies differ in distance or smoothing, report that difference and describe the result as a policy comparison. Record exactly what the oracle gets from the simulator and how its visibility signal is defined. Use the same episode starts, target positions, turn offsets, height range and tick budget for all four policies. Record sensing configurations and any differences.
 
 Use seed 777 for development. For the final test, follow E7: seeds **1001, 1002 and 1003**, 20 scenes per seed and per level, for **60 episodes per policy per level**. Freeze configs before those runs. Score reaches using the current rule: visible honey and the eye within 1.5 blocks in 3D of the honey block’s nearest point. Return, per policy and level, **reached / total**, a **95% Wilson interval**, arena exits, and median steps among successful episodes. Preserve per-episode traces and the scene IDs so the comparisons can be paired. Keep old reach-rule runs and any trace rescoring identified as development evidence.
 
@@ -37,7 +38,7 @@ Use seed 777 for development. For the final test, follow E7: seeds **1001, 1002 
 
 Put a concise Markdown summary and two machine-readable tables in a stable, shared location. Return the absolute paths and the exact run/config IDs.
 
-- **Offline table:** one row per model × level, with cutoff, confusion counts, distance-band detection and denominators, false alarms, and median bearing error. Include signed yaw convention, source report and split identifiers.
+- **Offline table:** one row per model × level, with cutoff, confusion counts, distance-band detection and denominators, false alarms, and both median yaw errors and their denominators. Include signed yaw convention, source report and split identifiers.
 - **Live table:** one row per policy × level, with seed set, reached/total, interval, arena exits, median steps, reach-rule version and source summaries.
 - **Technical metadata:** input shapes and channels, architecture and parameter counts, dataset counts and splits, model and map versions, training targets, and controller inputs per policy. Export the revised column assignments or a figure that identifies actual site-to-column routing in both eyes.
 - **Visual examples:** one labeled frame shared by the three perception models, with RGB/receptor view, ground truth and each predicted score/bearing. For Act, provide paths to one success and one informative failure with matching traces, using the same scene where possible.

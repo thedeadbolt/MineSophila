@@ -1,6 +1,6 @@
 # E1b: Photoreceptor identity: subtypes, column assignment, no inert cells
 
-- **Status:** open (approved 2026-11-28)
+- **Status:** done, except fix 5 (2026-11-28; ADR 0039 amendment)
 - **Parent:** [index](README.md), after [E1](E1.md)
 
 E1 mapped every ommatidium to its own column (ADR 0039). Reviewing it with the user surfaced
@@ -29,7 +29,8 @@ Each is test-first.
 2. **No inert cells.** Columns are matched to ommatidia before templates are added. The 45
    columns with no ommatidium (16 left, 29 right, at the rim) get no template photoreceptors.
 3. **Template subtypes from the eye.** A template R7 or R8 takes the subtype of the ommatidium
-   its column is matched to: pale → R7p/R8p, yellow → R7y/R8y, dorsal rim → R7d/R8d.
+   its column is matched to: pale → R7p/R8p, yellow and dorsal yellow → R7y/R8y, dorsal
+   rim → R7d/R8d.
    - **Wiring per subtype:** measured on real cells of that subtype (R7p, R7y, R7d, R8p, R8y,
      R8d), not averaged across subtypes.
    - **Fallback:** a subtype with fewer than 20 real cells with a column uses its channel's
@@ -69,3 +70,19 @@ Each is test-first.
 - The coverage table and the subtype-agreement table are reported.
 - The drive-parity check passes.
 - ADR 0039 is amended with the fixes and the approximations above, and logged.
+
+## Resolution (2026-11-28)
+
+Fixes 1–4 and 6 are done (commit 8b6396b, 461 tests). The numbers are in the ADR 0039
+amendment:
+- **Coverage:** 863/863 ommatidia per eye; R7 and R8 driven 863/863; R1–6 5,160 / 5,178.
+- **Over capacity:** 95 reconstructed photoreceptors.
+- **Channel fallbacks:** none.
+- **Drive parity passes:** templates lie within the spread of reconstructed columns, about
+  10–15% below their median.
+- **Subtype agreement:** 53%, which is chance.
+
+**Fix 5 (one pale/yellow map for eye and brain) is open:** it needs fly-vision changed and the
+receptor caches regenerated. It is the user's call; until then, the mismatch is a stated
+approximation.
+

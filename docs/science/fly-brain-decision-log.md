@@ -769,3 +769,23 @@ The user asked Claude to decide these.
   - The new network needs ADR 0037's calibration again and rebuilt port caches before any
     training (E3).
 
+## 2026-11-28: Photoreceptor identity in the column map (endgame E1b, ADR 0039 amendment)
+
+- **Decision:**
+  - real photoreceptors are assigned by all their partners' columns, capped at 6/1/1;
+  - no template cells in columns without an ommatidium;
+  - template R7/R8 take their ommatidium's subtype, with per-subtype wiring;
+  - the pale/yellow subtype agreement is reported;
+  - photon noise is not modelled (the user's call).
+- **Evidence:**
+  - 95 reconstructed photoreceptors were over capacity;
+  - R7 and R8 are now driven 863/863 per eye;
+  - the per-subtype wiring reproduces yellow R7 → Dm8a, pale R7 → Dm8b and rim R7 → MeTu2a;
+  - template drive into L1, L2, Mi1 and Mi4 lies within the spread of fully reconstructed
+    columns (10–15% below the median);
+  - real R7/R8 agree with their ommatidium's subtype 53% of the time, which is chance.
+- **Consequences:**
+  - The pale/yellow map from the connectome is open: it needs fly-vision changed and caches
+    regenerated, and it is the user's call.
+  - Calibration and port caches are rebuilt for E3 with this map.
+

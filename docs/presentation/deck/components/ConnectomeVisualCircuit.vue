@@ -22,6 +22,7 @@
           <li>Lamina <strong>L1–L5</strong></li>
           <li>Medulla <strong>Selected relays</strong></li>
           <li>Lobula and lobula plate <strong>Selected column types</strong></li>
+          <li>R7 pathway <strong>Selected multicolumn cells</strong></li>
         </ul>
         <p>Keep measured edges with at least five synapses. Fit a shared gain per pair of cell types.</p>
       </article>
@@ -34,8 +35,11 @@
     </section>
 
     <aside class="circuit-selection">
-      <strong>Which extra optic-lobe cells did we include?</strong>
-      <p>We added cell types that each supply at least <b>0.5%</b> of the pooled synaptic input to the visual projection neurons. This restores major inputs while limiting the size of the simulation.</p>
+      <ConnectomeInputMap />
+      <div>
+        <strong>Which extra cells did we include?</strong>
+        <p>Add cell types that supply at least <b>0.5%</b> of pooled VPN input to restore major inputs and bound simulation size.</p>
+      </div>
     </aside>
   </main>
 </template>
@@ -77,7 +81,8 @@
 .circuit-path .circuit-readout { border-color: #5b4826; background: #19160e; }
 .circuit-readout > strong { margin-top: .8rem; color: #ffc44c; font-size: 1.35rem; line-height: 1.2; }
 
-.circuit-selection { padding: .85rem 1rem; border: 1px solid #483b22; border-radius: .3rem; background: #19160e; }
-.circuit-selection > strong { color: #efc56a; font-size: .95rem; }
-.circuit-selection p { margin-top: .3rem; }
+.circuit-selection { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 1rem; padding: .7rem .9rem; border: 1px solid #483b22; border-radius: .3rem; background: #19160e; }
+.circuit-selection > div { padding-left: .9rem; border-left: 1px solid #483b22; }
+.circuit-selection > div strong { color: #efc56a; font-size: .86rem; }
+.circuit-selection > div p { margin-top: .2rem; font-size: .72rem; }
 </style>

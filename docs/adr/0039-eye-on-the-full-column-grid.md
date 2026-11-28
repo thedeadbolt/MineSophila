@@ -48,8 +48,9 @@ A new map, `receptor_map: column_template`
    drives exactly one column. The 16 left and 29 right columns at the rim are left without
    one.
 4. **Template photoreceptors** bring each column to the fly's set: 6 R1–R6, 1 R7 and 1 R8.
-   - **Types:** the real ones. `R1-R6`; `R7_unclear` and `R8_unclear`, since a missing one's
-     subtype is unknown.
+   - **Types:** the real ones. `R1-R6`; for R7 and R8, the subtype of the ommatidium their
+     column is matched to (E1b): pale → R7p/R8p, yellow and dorsal yellow → R7y/R8y, dorsal
+     rim → R7d/R8d. (First version: `R7_unclear` / `R8_unclear`.)
    - **Wiring:** the mean synapse counts measured on the reconstructed photoreceptors of the
      same channel:
      - onto their own column's cells: R1–6 → L1 31, L2 32; R8 → L1 10, Mi1 9, Mi4 14,
@@ -85,3 +86,90 @@ inputs with connectome-derived weights.
 - **The network changed** (13,896 photoreceptor neurons and 3,273 R7-pathway cells). ADR
   0037's calibration has to be rerun, and the port caches rebuilt, before any training
   (endgame E3).
+
+## Amendment: photoreceptor identity (2026-11-28, endgame E1b)
+
+Reviewing the first version with the user surfaced simplifications that had not been stated.
+The fixes (commit 8b6396b):
+
+1. **Column assignment by all partners.**
+   - A real photoreceptor takes the column that receives most of its synapses, summed over
+     all partners with a column. The first version used its single strongest partner.
+   - Each column keeps at most the fly's 6 R1–R6, 1 R7 and 1 R8, those with most synapses
+     into it. **95** reconstructed photoreceptors were over capacity; they are counted and
+     not driven.
+2. **No inert cells.** The grid is matched to the eye before templates are added, so the 45
+   columns with no ommatidium get no template photoreceptors.
+3. **Template subtypes from the eye, with per-subtype wiring.** Each subtype has at least 20
+   reconstructed cells, so no channel fallback was needed. The measured wiring reproduces the
+   known pathways:
+
+   | Template | Own column | Multi-column (covering) |
+   |---|---|---|
+   | R1–R6 | L1 31, L2 32 | — |
+   | R7y | — | Dm8a 46, Tm5a 13, Dm9 12, MeTu3c 9 |
+   | R7p | — | Dm8b 36, Dm9 17, MeTu3c 16, Tm5b 8, Dm8a 6 |
+   | R7d (rim) | — | MeTu2a 23, Dm9 23, Dm2 6, MeTu2b 5, Mi15 5 |
+   | R8y | L1 9, Mi1 8, Mi4 13, Tm20 11 | Dm9 34, Mi15 21, Tm5c 12 |
+   | R8p | L1 11, Mi1 11, Mi4 17, Tm20 12 | Dm9 36, Mi15 11, Dm2 8 |
+   | R8d (rim) | L1 6 | Dm9 41, L3 5 |
+
+**Result on MaleCNS v1.0** (staged-vision components plus `r7_pathway`):
+
+| | Left | Right |
+|---|---|---|
+| Ommatidia driving the connectome | 863 / 863 | 863 / 863 |
+| R1–6 / R7 / R8 driven | 5,160 / 863 / 863 | 5,178 / 863 / 863 |
+| Real / template R1–6 | 1,079 / 4,081 | 2,149 / 3,029 |
+| Real / template R7 | 530 / 333 | 673 / 190 |
+| Real / template R8 | 617 / 246 | 689 / 174 |
+
+R1–6 is one short of 6 × 863 in a few columns: those missing L1 or L2 in the reconstruction
+have no partner for a template.
+
+**Drive parity:** photoreceptor synapses into each cell, cells fed only by real
+photoreceptors against cells fed only by templates.
+
+| Pathway | Real only: median (IQR), cells | Template only: median, cells |
+|---|---|---|
+| R1–6 → L1 | 208 (168–242), 297 | 186, 941 |
+| R1–6 → L2 | 219 (174–260), 295 | 192, 930 |
+| R8 → Mi1 | 11 (8–13), 1,098 | 8, 399 |
+| R8 → Mi4 | 16 (11–21), 1,163 | 13, 388 |
+
+- Every template value lies within the real columns' spread.
+- Templates drive about 10–15% below the real median, because the measured mean includes
+  photoreceptors whose partners are truncated in the reconstruction. A small, stated
+  under-drive.
+- The input-share part of the check could not be measured: this config normalises by loaded
+  synapses, so there are no full-release totals. Template synapses are counted in that
+  normalisation automatically.
+
+**Subtype agreement:**
+- **Only 53% of the real R7/R8** (left 435 of 827, right 465 of 886) sit on an ommatidium of
+  their own subtype. That is chance against fly-vision's random pale/yellow draw (30/70
+  gives 58%).
+- **Consequence:** until the eye's pale/yellow map is taken from the connectome, about half
+  of the real R7/R8 receive the signal of the other subtype's opsin. Templates always match.
+- Taking the map from the connectome means changing fly-vision and regenerating the receptor
+  caches. It is open, and the user's call.
+
+## Approximations
+
+These are kept and stated:
+- **Identical R1–R6 values.** The six R1–R6 of a cartridge receive the same value, the Rh1
+  catch along its direction. Under neural superposition they look at the same point
+  (Kirschfeld 1967); in the fly they are six independent noisy samples. Photon noise is not
+  modelled (decision, 2026-11-28).
+- **R1–R6 wiring is averaged over R1…R6.** MaleCNS v1.0 types them only as "R1-R6".
+- **Template cells are inferred,** with measured wiring:
+  - their multi-column partner is the nearest real photoreceptor's;
+  - counts are means, rounded, with partners under the model's 5-synapse threshold dropped.
+- **The pale/yellow map mismatch** above.
+- **Not modelled:**
+  - true UV: the game renders RGB, and fly-vision's default spectral mode warps the opsin
+    curves onto visible light;
+  - polarisation;
+  - photoreceptor temporal filtering (under one 50 ms tick);
+  - eye movements.
+

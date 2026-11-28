@@ -182,6 +182,10 @@ title: The Compound Eye
           <span class="key-r7"><b>R7</b>ultraviolet</span>
           <span class="key-r8"><b>R8</b>blue · green</span>
         </div>
+        <div class="phototransduction">
+          <b>Phototransduction</b>
+          <span>Light activates rhodopsin, opening ion channels and changing the cell’s voltage.</span>
+        </div>
       </div>
     </article>
   </section>
@@ -200,13 +204,16 @@ title: The Compound Eye
 This is the bridge from the camera model taught in computer vision. A conventional camera uses one
 lens to form one image plane. A compound eye distributes the optics across hundreds of lenslets,
 each aimed in a different direction. Zoom into one facet: its corneal lens directs light onto eight
-photoreceptors. R1–6 mainly support broad-band contrast and motion; the central R7/R8 pair carries
-spectral information. The exact neural-superposition wiring is beyond this slide and our pooling
-approximation is introduced next.
+photoreceptors. In the rhabdomere, absorbed light activates rhodopsin and a Gq/PLC cascade.
+TRP and TRPL channels open and depolarize the cell, producing a graded voltage response.
+R1–6 mainly support broad-band contrast and motion; the central R7/R8 pair carries spectral
+information. The See section replaces the phototransduction cascade with a pigment catch and
+explains what neural superposition lets us approximate.
 
 Sources:
 - https://elifesciences.org/articles/10721
 - https://pmc.ncbi.nlm.nih.gov/articles/PMC12488493/
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC5472182/
 - https://pmc.ncbi.nlm.nih.gov/articles/PMC4646663/
 -->
 
@@ -507,12 +514,23 @@ title: The Spectral Approximation
       <h3>Three stored values</h3>
       <p>Yellow ommatidium</p>
       <dl>
-        <div><dt>R1–6 <small>six Rh1 receptors pooled</small></dt><dd>0.090</dd></div>
+        <div><dt>R1–6 <small>one Rh1 catch</small></dt><dd>0.090</dd></div>
         <div><dt>R7 <small>Rh4</small></dt><dd>0.021</dd></div>
         <div><dt>R8 <small>Rh6</small></dt><dd>0.108</dd></div>
       </dl>
     </article>
   </section>
+  <aside class="eye-superposition" aria-label="Biological neural superposition and the model's single Rh1 catch">
+    <div>
+      <strong>Neural superposition</strong>
+      <span>Six Rh1 cells in different facets view the same direction and feed one lamina cartridge.</span>
+    </div>
+    <span class="superposition-arrow" aria-hidden="true">→</span>
+    <div>
+      <strong>One Rh1 catch per direction</strong>
+      <span>We treat those six catches as equal and store one value.</span>
+    </div>
+  </aside>
   <aside class="eye-uv-remap">
     <div>
       <strong>Minecraft RGB contains no UV band</strong>
@@ -534,6 +552,12 @@ rhodopsin rows and three RGB columns. The coefficients share one normalization t
 catch of white equal to one. The yellow subtype selects Rh1, Rh4 and Rh6. Pale uses Rh1, Rh3 and Rh5.
 The default pigment remap is affine, and the modeled RGB primaries stay fixed. This gives R7 a
 visible-light proxy at the cost of departing from the biological sensitivity curves.
+In the fly, the six converging cells come from six different ommatidia. Each is a
+separate noisy measurement of the same direction. The eye encoder computes one Rh1
+catch in that direction; it does not average six separately rendered samples or simulate
+the ion-channel cascade. In the MaleCNS input map, the same catch can drive each of the
+column's R1–R6 cells. The encoder handles R7 and R8 as separate pigment channels.
+Source for neural superposition: https://elifesciences.org/articles/17421
 -->
 
 ---
@@ -564,23 +588,11 @@ the resampling at the boundaries. The fly-eye raster shown is generated from the
 Level 4 capture using the repository eye encoder. CNN design: four stride-2 3x3
 convolutions with ReLU; 128 features; 325,622 parameters with all current heads.
 The MaleCNS model uses the receptor samples as inputs to the biological graph.
-The older static RGB CNN and angular-neighbour spatial model belong to an earlier study.
--->
-
----
-title: From the Eye to MaleCNS
----
-
-<ConnectomeInputMap />
-
-<!--
-Follow the highlighted right-eye facet. The three values are real for the shown frame.
-The column drawing is schematic. The revised mapping aligns the complete MaleCNS
-column grid with each simulated eye, using the outline, dorsal rim and mirror symmetry.
-One-to-one assignment uses all eye samples. In the current implementation under
-development, missing photoreceptors are represented by templates whose within-column
-synapse counts are estimated from the reconstructed cells. Verify the actual cache
-manifest and provenance when filling in results.
+The fly-eye grid is an equirectangular 2.5-degree raster. Give a cell the nearest
+ommatidium within 3°, or leave it black. The marked facet supplies four cells in
+this raster. The preview uses the raster's stored orientation. This is an image
+representation for the fly-eye CNN. The separate MaleCNS model takes the original
+three values per facet.
 -->
 
 ---
@@ -590,8 +602,13 @@ title: The MaleCNS Visual Circuit
 <ConnectomeVisualCircuit />
 
 <!--
+The new MaleCNS input map matches all 863 samples per eye to distinct optic-lobe
+columns by minimizing distance after alignment (ADR 0039). There are 879 left and
+892 right columns in the reconstruction. The 16 and 29 excess columns are at the
+rim. Templates cover missing photoreceptors with average measured synapse counts.
 The planned vision-only circuit includes mapped photoreceptors, lamina L1–L5,
 selected medulla relays, optic-lobe columns and visual projection neurons (VPNs).
+The revised graph includes the R7 multicolumn pathway.
 Fixed directed MaleCNS connections supply the topology. The staged configuration
 uses ≥5 synapses per edge and adds cell types supplying ≥0.5% of pooled VPN input.
 It fits gains per presynaptic/postynaptic cell-type pair. The VPN activity feeds the
@@ -610,7 +627,8 @@ title: Visibility and Bearing Outputs
 All three vision systems are evaluated on the same visibility and horizontal
 bearing labels. The CNN predicts a direction pair and uses atan2 to recover yaw.
 The connectome readout projects its direction to the horizontal plane for comparison.
-The score illustration is schematic. Select a cutoff per trained model on its
+The score, cutoff and predicted bearing on the real frame are a worked example.
+Select a cutoff per trained model on its
 validation split by balanced accuracy and freeze it for test and live evaluation.
 For reference, balanced accuracy is the mean of sensitivity and specificity.
 Keep the recorded detector cutoffs in the run metadata.
@@ -620,58 +638,44 @@ Keep the recorded detector cutoffs in the run metadata.
 title: Ground Truth and Vision Scoring
 ---
 
-<main class="eye-encoding-slide honey-localization-slide">
+<main class="eye-encoding-slide vision-example-slide ground-truth-slide">
   <header class="eye-encoding-heading">
     <span class="section-kicker">04 · Process / ground truth</span>
-    <h2>How do we score <em>what it sees?</em></h2>
-    <p>The simulator supplies the same target labels for all three models.</p>
+    <h2>Where was the <em>honey?</em></h2>
   </header>
-  <section class="honey-localization-example" aria-label="Localization targets from a real Level 4 frame">
-    <figure class="honey-localization-frame">
-      <div class="honey-localization-panorama">
-        <img src="/assets/level4-premise-s000015-c00-f000.png" alt="Level 4 panorama with the honey partly obscured by an obstacle" />
-        <img class="honey-localization-mask" src="/assets/level4-honey-mask-s000015-c00-f000.png" alt="Visible honey pixels highlighted in gold, just right of the camera's forward axis" />
-        <div class="honey-localization-axis" aria-hidden="true"><span>Forward · 0°</span></div>
-        <div class="honey-localization-arrow" aria-hidden="true"></div>
-      </div>
-      <figcaption><span>Level 4 · same frame as the opening</span><span><i aria-hidden="true"></i> Visible honey pixels</span></figcaption>
-    </figure>
-    <dl class="honey-localization-targets">
+  <section class="vision-example" aria-label="Compare the worked prediction with the real visible mask and bearing">
+    <LocalizationExampleFrame truth />
+    <dl class="vision-example-readout">
       <div>
-        <dt>Is any honey visible?</dt>
-        <dd><strong>Yes</strong><small>Visible mask · target spans at least 2.5°</small></dd>
+        <dt>Ground-truth visibility</dt>
+        <dd><strong>Visible</strong> <span>→ correct detection</span></dd>
+        <small>3,735 visible pixels · target spans at least 2.5°</small>
       </div>
       <div>
-        <dt>Which way is it?</dt>
-        <dd><strong>15.3° right</strong><small>Horizontal bearing to the mask centroid</small></dd>
+        <dt>Ground-truth bearing</dt>
+        <dd><strong>15.3° right</strong></dd>
+        <small>Horizontal angle to the visible-mask centroid</small>
+        <div class="vision-bearing-gap"><span>24.0°</span> − <b>15.3°</b> = <strong>8.7° error</strong></div>
       </div>
     </dl>
   </section>
-  <aside class="honey-localization-metrics vision-scoring" aria-label="Offline perception metrics">
-    <header>Measure on held-out scenes</header>
-    <section>
-      <h3>Detection</h3>
-      <div>Fraction of visible targets called visible. Break it down by distance.</div>
-    </section>
-    <section>
-      <h3>False alarms</h3>
-      <div>Fraction of negative frames called visible.</div>
-    </section>
-    <section>
-      <h3>Bearing error</h3>
-      <div>Median absolute horizontal angle error on detected positives.</div>
-    </section>
+  <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
+    <section><h3>Detection by distance</h3><div>Correct visible calls ÷ positive frames in each band.</div></section>
+    <section><h3>False alarms</h3><div>Incorrect visible calls ÷ negative frames.</div></section>
+    <section><h3>Median bearing error</h3><div>Median absolute yaw error on the same ground-truth-positive frames.</div></section>
   </aside>
 </main>
 
 <!--
 The frame and its visibility mask are an actual Level 4 capture. Orange highlights
-the visible pixels; the arrow illustrates the horizontal bearing to the visible
-centroid. The target is positive when it is visible and spans at least 2.5 degrees,
+the visible pixels; the gold arrow is the horizontal bearing to the visible
+centroid. Cyan is the same worked prediction as on the previous slide. It clears
+the example visibility cutoff, and its bearing differs from the mask by 8.7 degrees. The target is positive when it is visible and spans at least 2.5 degrees,
 the project sighting rule. Use the same precomputed labels for all three readers.
 Compute detection by distance, false alarm rate, and median absolute wrapped yaw
-error on detected positives. Report denominators including positive frames and
-correctly detected frames. The input panorama spans 310° horizontal and 160° vertical;
+error on the same ground-truth-positive frames for every model. Report error on
+each model's correct detections separately for the E5 gate, with denominators.
+The input panorama spans 310° horizontal and 160° vertical;
 this benchmark compares horizontal bearing because that is what the live navigator uses.
 -->
 
