@@ -13,7 +13,9 @@ rule), for every model.
 - ``false_alarm_rate`` = seen given not in view;
 - ``balanced_accuracy`` = their mean (detection rate and 1 minus false-alarm rate).
 
-Each rate has a 95% Wilson interval.
+Each rate has a 95% Wilson interval (over frames); with ``scene_ids`` the detection rate also
+gets a 95% interval bootstrapped over scenes (``detection_rate_scene_interval``), since frames
+within a scene are correlated.
 
 **Direction,** on **every in-view frame, detected or not**, so every model is scored on the
 same frames (scoring only detected frames favours a model that misses hard targets).
@@ -127,6 +129,25 @@ def _error_summary(
     }
 
 
+def _scene_rate_interval(
+    seen: NDArray[np.bool_],
+    view: NDArray[np.bool_],
+    scene_ids: NDArray[Any] | None,
+    rng: np.random.Generator,
+) -> tuple[float, float] | None:
+    """The detection rate's 95% interval bootstrapped over scenes (endgame E2's precision)."""
+    if scene_ids is None or not view.any():
+        return None
+    names = np.unique(scene_ids[view])
+    if names.size < 2:
+        return None
+    hits = np.asarray([int((seen & view & (scene_ids == s)).sum()) for s in names], np.float64)
+    totals = np.asarray([int((view & (scene_ids == s)).sum()) for s in names], np.float64)
+    picks = rng.integers(0, names.size, (BOOTSTRAP_RESAMPLES, names.size))
+    rates = hits[picks].sum(axis=1) / np.maximum(totals[picks].sum(axis=1), 1.0)
+    return float(np.percentile(rates, 2.5)), float(np.percentile(rates, 97.5))
+
+
 def _summary(
     seen: NDArray[np.bool_],
     view: NDArray[np.bool_],
@@ -144,6 +165,7 @@ def _summary(
         "not_in_view_frames": absent,
         "detection_rate": detection,
         "detection_rate_interval": _wilson(detected, shown),
+        "detection_rate_scene_interval": _scene_rate_interval(seen, view, scene_ids, rng),
         "false_alarm_rate": false_alarm,
         "false_alarm_rate_interval": _wilson(alarms, absent),
         "balanced_accuracy": None

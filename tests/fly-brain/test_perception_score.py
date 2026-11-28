@@ -77,3 +77,20 @@ def test_error_intervals_are_bootstrapped_over_scenes() -> None:
     low, high = score["azimuth_error_deg_median_interval"]
     assert low <= score["azimuth_error_deg_median"] <= high
     assert high > low
+
+
+def test_the_detection_rate_has_an_interval_over_scenes() -> None:
+    n = 40
+    truth = unit_direction(np.zeros(n), np.zeros(n))
+    seen = np.tile([0.9, 0.9, 0.9, 0.1, 0.9], 8)  # 80% detected
+    score = score_perception(
+        seen, truth, truth, np.ones(n, bool), np.full(n, 3.0), scene_ids=np.repeat(np.arange(8), 5)
+    )
+    low, high = score["detection_rate_scene_interval"]
+    assert low <= 0.8 <= high
+    assert (
+        score_perception(seen, truth, truth, np.ones(n, bool), np.full(n, 3.0))[
+            "detection_rate_scene_interval"
+        ]
+        is None
+    )
