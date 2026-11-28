@@ -1,0 +1,19 @@
+{
+  "format": "fly-brain-perception-cnn-v1",
+  "purpose": "Navigation A step 6: per-frame CNN on the fly-eye image -> honey seen, bearing, distance, 18 clearance rays; supervised on true labels (level 1, 15,000 steps).",
+  "model": {
+    "widths": [
+      16,
+      32,
+      64,
+      64
+    ],
+    "feature_width": 128
+  },
+  "training": {
+    "steps": 15000,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "seed": 0
+  }
+}

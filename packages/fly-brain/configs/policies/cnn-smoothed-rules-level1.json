@@ -1,0 +1,15 @@
+{
+  "policy": "modular",
+  "purpose": "Navigation A step 7: the perception CNN trained on level 1 (15,000 steps, seed 0) behind the smoothing decorator, the rule navigator as controller.",
+  "perception": {
+    "kind": "cnn",
+    "run_dir": "/mnt/fastvault/minesophila/runs/perception/cnn-eye-level1-long-s0",
+    "smooth": {
+      "hold_ticks": 2,
+      "bearing_keep": 0.5
+    }
+  },
+  "controller": {
+    "kind": "rules"
+  }
+}
