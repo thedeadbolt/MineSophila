@@ -48,9 +48,10 @@ from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, ru
 from fly_brain.live.agent import CnnGruAgent, ConstantAgent, RecurrentActionAgent
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.encoder import EyeImageEncoder, PanoramaEncoder, ReceptorEncoder
-from fly_brain.live.episode import Agent, StepPolicy
+from fly_brain.live.episode import StepPolicy
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.launch import GameSession, live_control_command
+from fly_brain.live.policy import Agent
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.live.student import answer_student
 from fly_brain.live.video import EpisodeVideo

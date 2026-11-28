@@ -12,7 +12,7 @@ from typing import Any, Protocol, cast
 import numpy as np
 
 from fly_brain.live.actions import ActionMapper
-from fly_brain.live.episode import Agent, Encoder
+from fly_brain.live.policy import Agent, Encoder
 from honey_factory_tools.control import Command
 from honey_factory_tools.student import StudentMessage
 

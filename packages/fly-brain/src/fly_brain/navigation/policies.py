@@ -5,8 +5,11 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from fly_brain.live.agent import AgentStep
+from fly_brain.live.policy import EndToEndPolicy
 from fly_brain.navigation.interfaces import Controller, Perception
 from fly_brain.navigation.types import CLEARANCE_MAX_BLOCKS, Observation
+
+__all__ = ["EndToEndPolicy", "ModularPolicy"]
 
 
 @dataclass

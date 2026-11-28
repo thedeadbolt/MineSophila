@@ -20,12 +20,14 @@ MAX_FORWARD = 1.0
 
 @dataclass(frozen=True)
 class Observation:
-    """One tick as the game sends it: the panorama frame, the body senses, and the privileged
-    truth when the connection has it (used only by the oracle and for scoring)."""
+    """One tick as the game sends it: the panorama frame, the body senses and, on a privileged
+    connection, the truth and the teacher's label (used only by the oracle, DAgger recording
+    and scoring, never by a model)."""
 
     frame: NDArray[np.uint8]
     senses: Mapping[str, Any]
     truth: Mapping[str, Any] | None = None
+    teacher_label: Any = None
 
 
 @dataclass(frozen=True)

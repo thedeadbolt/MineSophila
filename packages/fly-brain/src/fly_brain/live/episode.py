@@ -17,6 +17,7 @@ from fly_brain.live.actions import ActionMapper
 from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.inputs import EpisodeInputs
+from fly_brain.live.policy import Agent, Encoder, EndToEndPolicy
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.navigation.types import Observation as NavigationObservation
 from honey_factory_tools.control import Command, ControlError, Observation
@@ -42,27 +43,8 @@ class Connection(Protocol):
     ) -> Observation: ...
 
 
-class Encoder(Protocol):
-    def encode(self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]) -> NDArray[np.float32]: ...
-
-
-class PartsEncoder(Encoder, Protocol):
-    def encode_parts(
-        self, rgb: NDArray[np.uint8], senses: Mapping[str, Any]
-    ) -> tuple[NDArray[np.float32], list[float]]: ...
-
-    def compose(self, ports: NDArray[np.float32], motion: list[float]) -> NDArray[np.float32]: ...
-
-
-class Agent(Protocol):
-    def reset(self) -> None: ...
-
-    def step(self, port_values: NDArray[np.float32]) -> AgentStep: ...
-
-
 class StepPolicy(Protocol):
-    """A policy that reads the whole observation (ADR 0038's ``Policy``, declared here so the
-    live package does not import navigation)."""
+    """A policy that reads the whole observation (ADR 0038's ``Policy``)."""
 
     def reset(self) -> None: ...
 
@@ -342,6 +324,9 @@ def run_episode(
     """
     if policy is not None and (recorder is not None or inputs is not None or reflex is not None):
         raise ValueError("a policy drives without DAgger recording, inputs or the reflex")
+    if policy is None:
+        # One path (ADR 0038): a trained model's encoder and agent become a policy.
+        policy = EndToEndPolicy(encoder, agent, reflex=reflex, inputs=inputs, recorder=recorder)
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
     if max_steps < 1 or reach_distance <= 0:
@@ -365,12 +350,7 @@ def run_episode(
     turned = 0.0
     if turn_before_deg != 0.0:
         observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
-    if policy is not None:
-        policy.reset()
-    else:
-        agent.reset()
-    if reflex is not None:
-        reflex.reset()
+    policy.reset()
     if recorder is not None:
         recorder.start(cast(str, episode_id), cast(str, episode_id).rsplit("-", 1)[0])
     distances: list[float] = []
@@ -388,34 +368,17 @@ def run_episode(
         if steps >= max_steps:
             break
         started = time.perf_counter()
-        if policy is not None:
-            values = np.zeros(0, dtype=np.float32)
-        elif recorder is None:
-            values = encoder.encode(_rgb(observation), observation.senses)
-        else:
-            parts = cast(PartsEncoder, encoder)
-            ports, motion = parts.encode_parts(_rgb(observation), observation.senses)
-            values = parts.compose(ports, motion)
-            recorder.add(ports, motion, observation.truth or {}, observation.teacher_label)
-        encoded = time.perf_counter()
-        if policy is not None:
-            truth = observation.truth
-            output = policy.step(
-                NavigationObservation(
-                    _rgb(observation),
-                    observation.senses,
-                    truth if isinstance(truth, dict) else None,
-                )
+        truth = observation.truth
+        output = policy.step(
+            NavigationObservation(
+                _rgb(observation),
+                observation.senses,
+                truth if isinstance(truth, dict) else None,
+                observation.teacher_label,
             )
-        else:
-            output = agent.step(values)
+        )
         actions = output.actions
-        if reflex is not None:
-            if output.clearance is None:
-                raise ValueError("the avoidance reflex needs a model with a clearance readout")
-            actions = reflex.apply(actions, output.clearance)
-        if inputs is not None:
-            inputs.add(values, output, actions)
+        encode_ms = float(getattr(policy, "last_encode_ms", 0.0))
         pitch = observation.senses.get("pitch")
         command = mapper.command(
             actions, pitch=float(pitch) if isinstance(pitch, int | float) else None
@@ -434,12 +397,12 @@ def run_episode(
                 "turn_rate": command.turn_rate,
                 "pitch_rate": command.pitch_rate,
                 **(
-                    {"behaviour": str(getattr(policy, "last_behaviour", ""))}
-                    if policy is not None
+                    {"behaviour": str(behaviour)}
+                    if (behaviour := getattr(policy, "last_behaviour", None)) is not None
                     else {}
                 ),
-                "encode_ms": 1000 * (encoded - started),
-                "agent_ms": 1000 * (stepped - encoded),
+                "encode_ms": encode_ms,
+                "agent_ms": 1000 * (stepped - started) - encode_ms,
             }
         )
         if video is not None:
