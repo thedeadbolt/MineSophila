@@ -1,10 +1,11 @@
 """Perceptions for modular navigation (ADR 0038)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import numpy as np
 
+from fly_brain.navigation.interfaces import Perception
 from fly_brain.navigation.types import CLEARANCE_MAX_BLOCKS, RAYS, Observation, Percept
 
 
@@ -41,3 +42,46 @@ class OraclePerception:
             rays_list = [*cast(list[float], walls), *cast(list[float], drops)]
             clearance = np.asarray(rays_list, dtype=np.float32)
         return Percept(seen, bearing, float(np.hypot(dx, dz)), clearance)
+
+
+@dataclass
+class SmoothedPerception:
+    """A decorator around any perception, for the stutter seen live:
+    - **hold:** a sighting is kept for ``hold_ticks`` missed frames, so one dropped frame
+      does not drop the honey;
+    - **bearing averaging:** while seen, the bearing is an exponential moving average
+      (``bearing_keep`` of the last value, on unit vectors, so it wraps at 180 degrees),
+      which removes frame-to-frame jitter.
+    The clearance passes through unchanged."""
+
+    inner: Perception
+    hold_ticks: int = 2
+    bearing_keep: float = 0.5
+    seen_above: float = 0.5
+    _last: Percept | None = field(default=None, init=False)
+    _misses: int = field(default=0, init=False)
+
+    def reset(self) -> None:
+        self.inner.reset()
+        self._last, self._misses = None, 0
+
+    def perceive(self, observation: Observation) -> Percept:
+        raw = self.inner.perceive(observation)
+        if raw.honey_seen >= self.seen_above:
+            bearing = raw.honey_bearing_deg
+            if self._last is not None and self._misses <= self.hold_ticks:
+                old, new = np.radians(self._last.honey_bearing_deg), np.radians(bearing)
+                k = self.bearing_keep
+                x = k * np.cos(old) + (1 - k) * np.cos(new)
+                y = k * np.sin(old) + (1 - k) * np.sin(new)
+                bearing = float(np.degrees(np.arctan2(y, x)))
+            self._last = Percept(raw.honey_seen, bearing, raw.honey_distance, raw.clearance_blocks)
+            self._misses = 0
+            return self._last
+        self._misses += 1
+        if self._last is not None and self._misses <= self.hold_ticks:
+            held = self._last
+            return Percept(
+                held.honey_seen, held.honey_bearing_deg, held.honey_distance, raw.clearance_blocks
+            )
+        return raw

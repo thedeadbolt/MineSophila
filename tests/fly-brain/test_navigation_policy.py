@@ -58,3 +58,35 @@ def test_a_modular_policy_wires_perception_to_the_controller_for_the_live_loop()
     assert step.clearance is not None
     assert step.clearance.shape == (18,)
     assert policy.last_behaviour == "approach"
+
+
+def test_smoothing_wraps_any_perception_and_bridges_a_one_frame_dropout() -> None:
+    from fly_brain.navigation.perception import SmoothedPerception
+    from fly_brain.navigation.types import Percept
+
+    class Scripted:
+        def __init__(self, percepts: list[Percept]) -> None:
+            self.percepts, self.resets = list(percepts), 0
+
+        def reset(self) -> None:
+            self.resets += 1
+
+        def perceive(self, observation: Observation) -> Percept:
+            return self.percepts.pop(0)
+
+    clear = np.full(18, 6.0, np.float32)
+    seen = Percept(1.0, 20.0, 5.0, clear)
+    jitter = Percept(1.0, 40.0, 5.0, clear)
+    lost = Percept(0.0, -90.0, None, clear)
+    inner = Scripted([seen, jitter, lost, lost, lost])
+    smoothed = SmoothedPerception(inner, hold_ticks=2, bearing_keep=0.5)
+
+    out = [smoothed.perceive(observe(dx=0.0, dz=1.0)) for _ in range(5)]
+
+    assert out[1].honey_bearing_deg == pytest.approx(30.0, abs=0.5)  # jitter averaged
+    assert out[2].honey_seen == 1.0  # one missed frame does not drop the honey
+    assert out[3].honey_seen == 1.0  # nor two
+    assert out[2].honey_bearing_deg == out[1].honey_bearing_deg  # held while unseen
+    assert out[4].honey_seen == 0.0  # three misses: gone
+    smoothed.reset()
+    assert inner.resets == 1
