@@ -35,6 +35,7 @@ from fly_brain.cli.fits import (
 from fly_brain.cli.inputs import load_spatial_config
 from fly_brain.cli.live import drive_student_command, replay_clip_command, run_live_command
 from fly_brain.cli.parser import build_parser
+from fly_brain.cli.perception import train_perception_command
 from fly_brain.cli.recurrent import train_recurrent_command
 from fly_brain.cli.stills import (
     audit_stills_command,
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "train-perception":
+            return train_perception_command(args)
         if args.command == "derive-eye-image":
             return derive_eye_image_command(args)
         if args.command == "derive-port-clips":

@@ -86,6 +86,13 @@ def build_parser() -> argparse.ArgumentParser:
     port_clips.add_argument(
         "--partial", action="store_true", help="accept a stopped run's finished clips"
     )
+    perception = commands.add_parser(
+        "train-perception", help="navigation A: the perception CNN on a fly-eye image cache"
+    )
+    perception.add_argument("cache", type=Path, help="a derive-eye-image cache")
+    perception.add_argument("--config", required=True, type=Path)
+    perception.add_argument("--run-dir", required=True, type=Path)
+    perception.add_argument("--seed", type=int)
     eye_image = commands.add_parser(
         "derive-eye-image", help="a raw-receptor cache whose panorama is the fly-eye image"
     )

@@ -444,3 +444,31 @@ def test_a_cnn_reports_whether_it_read_the_panorama_or_the_fly_eye_image() -> No
     assert panorama_input_kind({"factor": 20, "shape": [5, 64, 124, 3]}) == "panorama_rgb"
     eye = {"shape": [5, 64, 128, 3], "channels": ["R1_6", "R7", "R8"]}
     assert panorama_input_kind(eye) == "fly_eye_image"
+
+
+def test_train_perception_writes_a_run_with_test_scores(tmp_path: Path) -> None:
+    import json
+
+    from fly_brain.cli import main
+
+    cache = control_cache(tmp_path)
+    config = tmp_path / "perception.json"
+    config.write_text(
+        json.dumps(
+            {
+                "format": "fly-brain-perception-cnn-v1",
+                "model": {"widths": [4], "feature_width": 4},
+                "training": {"steps": 3, "batch_size": 4, "learning_rate": 0.001, "seed": 0},
+            }
+        )
+    )
+    run = tmp_path / "run"
+
+    assert (
+        main(["train-perception", str(cache), "--config", str(config), "--run-dir", str(run)]) == 0
+    )
+
+    report = json.loads((run / "report.json").read_text())
+    assert report["test"]["frames"] > 0
+    assert set(report["test"]) >= {"seen_balanced_accuracy", "bearing_error_deg"}
+    assert (run / "checkpoint.npz").is_file()
