@@ -51,8 +51,8 @@ A new map, `receptor_map: column_template`
    - **Types:** the real ones. `R1-R6`; for R7 and R8, the subtype of the ommatidium their
      column is matched to (E1b): pale → R7p/R8p, yellow and dorsal yellow → R7y/R8y, dorsal
      rim → R7d/R8d. (First version: `R7_unclear` / `R8_unclear`.)
-   - **Wiring:** the mean synapse counts measured on the reconstructed photoreceptors of the
-     same channel:
+   - **Wiring (first version; per subtype since the amendment below):** the mean synapse
+     counts measured on the reconstructed photoreceptors of the same channel:
      - onto their own column's cells: R1–6 → L1 31, L2 32; R8 → L1 10, Mi1 9, Mi4 14,
        Tm20 11;
      - onto the multi-column cell covering the nearest column with a real photoreceptor of
