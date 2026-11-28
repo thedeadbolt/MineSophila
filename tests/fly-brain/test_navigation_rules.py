@@ -66,7 +66,7 @@ def test_a_wall_beyond_the_honey_does_not_stop_the_approach() -> None:
 
 def test_a_drop_counts_as_blocked_like_a_wall() -> None:
     clearance = OPEN.copy()
-    clearance[9 + 4] = 0.7  # a drop straight ahead
+    clearance[9 + 4] = 0.3  # right at a drop straight ahead
     navigator = RuleNavigator()
     navigator.act(percept(clearance=clearance), still())
     assert navigator.last_behaviour == "avoid"
@@ -207,3 +207,46 @@ def test_a_wall_well_in_front_of_the_honey_is_still_an_obstacle() -> None:
     navigator = RuleNavigator()
     navigator.act(percept(seen=1.0, bearing=0.0, distance=6.0, clearance=wall), still())
     assert navigator.last_behaviour == "follow_wall"
+
+
+def test_a_honey_at_the_arena_edge_is_approached_past_the_edge_beside_it() -> None:
+    # The honey is 1.8 blocks away, 20 degrees right; its block reads as a wall 1.3 away on
+    # that ray. Straight ahead, the arena edge (a drop) is 0.9 away. Head for the honey.
+    clearance = OPEN.copy()
+    clearance[5] = 1.3  # the honey block, 20 degrees right
+    clearance[9 + 4] = 0.9  # the arena edge straight ahead
+    navigator = RuleNavigator()
+
+    command = navigator.act(
+        percept(seen=1.0, bearing=20.0, distance=1.8, clearance=clearance), still()
+    )
+
+    assert navigator.last_behaviour == "approach"
+    assert command.turn_rate > 0
+
+
+def test_a_drop_only_stops_the_fly_at_the_very_edge() -> None:
+    near_drop = OPEN.copy()
+    near_drop[9 + 4] = 0.9
+    navigator = RuleNavigator()
+    navigator.act(percept(clearance=near_drop), still())
+    assert navigator.last_behaviour != "avoid"
+
+    at_edge = OPEN.copy()
+    at_edge[9 + 4] = 0.3
+    navigator.act(percept(clearance=at_edge), still())
+    assert navigator.last_behaviour == "avoid"
+
+
+def test_collision_is_checked_on_the_way_to_a_visible_honey_not_straight_ahead() -> None:
+    # A wall corner straight ahead (1.0), the honey 2.5 away 20 degrees right, its way clear.
+    clearance = OPEN.copy()
+    clearance[4] = 1.0
+    navigator = RuleNavigator()
+
+    command = navigator.act(
+        percept(seen=1.0, bearing=20.0, distance=2.5, clearance=clearance), still()
+    )
+
+    assert navigator.last_behaviour == "approach"
+    assert command.turn_rate > 0

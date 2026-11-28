@@ -25,6 +25,7 @@ from fly_brain.navigation.types import (
     AHEAD_RAY,
     MAX_TURN_RATE,
     RAY_OFFSETS_DEG,
+    RAYS,
     Command,
     Percept,
 )
@@ -94,27 +95,36 @@ class Behaviour(Protocol):
 
 @dataclass
 class AvoidCollision:
+    """Stops the fly and turns it to the open side when it is about to hit a wall or fall off
+    a drop (the arena's edge is a drop). It checks the way the fly is going: toward a visible
+    honey within ``heading_check_blocks``, otherwise straight ahead. Walls stop it at
+    ``wall_blocks``; drops only at ``drop_blocks``, so it can reach honey beside the edge."""
+
     name: str = "avoid"
-    collision_blocks: float = 1.2
+    wall_blocks: float = 1.2
+    drop_blocks: float = 0.5
+    heading_check_blocks: float = 3.0
     _side: int = field(default=0, init=False)
 
     def reset(self) -> None:
         self._side = 0
 
     def propose(self, situation: Situation) -> Command | None:
-        free = situation.free
-        if free[AHEAD_RAY] >= self.collision_blocks:
+        rays = np.asarray(situation.percept.clearance_blocks, dtype=np.float64)
+        walls, drops = rays[:RAYS], rays[RAYS:]
+        goal = situation.goal
+        heading_to_goal = (
+            situation.honey_in_view and goal is not None and goal[1] <= self.heading_check_blocks
+        )
+        ray = _ray_toward(goal[0]) if heading_to_goal and goal is not None else AHEAD_RAY
+        wall_hit = walls[ray] < self.wall_blocks
+        if wall_hit and goal is not None and situation.honey_in_view:
+            wall_hit = goal[1] > walls[ray] + SUPPORT_MARGIN_BLOCKS  # not the honey or its support
+        if not wall_hit and drops[ray] >= self.drop_blocks:
             self._side = 0
             return None
-        goal = situation.goal
-        if (
-            situation.honey_in_view
-            and goal is not None
-            and goal[1] <= free[AHEAD_RAY] + SUPPORT_MARGIN_BLOCKS
-        ):
-            return None  # the obstacle is the honey or its support
         if self._side == 0:
-            self._side = _open_side(free, goal[0] if goal else 0.0)
+            self._side = _open_side(situation.free, goal[0] if goal else 0.0)
         return Command(0.0, self._side * MAX_TURN_RATE)
 
 
