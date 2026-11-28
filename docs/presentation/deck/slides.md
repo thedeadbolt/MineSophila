@@ -550,6 +550,37 @@ title: Section · Process
 <SectionDivider section="process" />
 
 ---
+title: The Two Localization Models
+---
+
+<LocalizationModels />
+
+<!--
+Minecraft provides the frame at a fixed camera pose. Each model runs once on its input.
+The RGB CNN applies three convolution layers, then uses global mean and max pooling and
+a linear output layer. The fly-eye model links up to six neighbours within 7.5° on the
+same eye, using only the viewing angles. It combines nearby signals to predict honey
+coverage at each site, and weights the sites' viewing directions by that coverage to
+estimate a direction. It pools the site logits for the visibility score. The separate
+connectome experiment uses MaleCNS synapses to carry receptor signals through the optic lobe.
+Next show how to read both models’ outputs.
+-->
+
+---
+title: What Each Model Returns
+---
+
+<LocalizationOutputs />
+
+<!--
+Both models return a sigmoid score and a normalized 3D direction. A higher score means
+the model puts more weight on honey being visible. The score was not calibrated as an
+empirical probability. The values 0.78 and 0.60 illustrate thresholding. The benchmark selects
+a threshold on validation data for each model. The vector's components are forward, right and
+up in camera coordinates. Next compare these outputs with the simulator's labels.
+-->
+
+---
 title: Where Is the Honey?
 ---
 
@@ -557,7 +588,7 @@ title: Where Is the Honey?
   <header class="eye-encoding-heading">
     <span class="section-kicker">04 · Process / localization</span>
     <h2>Where is the <em>honey?</em></h2>
-    <p>From a single frame, predict whether the honey is visible and which way it is.</p>
+    <p>Compare the predicted visibility and direction with labels from the simulator.</p>
   </header>
   <section class="honey-localization-example" aria-label="Localization targets from a real Level 4 frame">
     <figure class="honey-localization-frame">
@@ -626,27 +657,6 @@ sigmoid score for each test frame. Compare the resulting yes/no call with the vi
 derived from the mask. Average the fraction of visible frames correctly detected and the
 fraction of non-visible frames correctly rejected, 80% and 60% in the example.
 For bearing error, the 30-degree gap is an example for one visible frame.
--->
-
----
-title: From Frame to Prediction
----
-
-<LocalizationModels />
-
-<!--
-Minecraft provides the frame at a fixed camera pose. Each model runs once on its input.
-The RGB CNN applies three convolution layers, then uses global mean and max pooling and
-a linear output layer. The fly-eye model links up to six neighbours within 7.5° on the
-same eye, using only the viewing angles. It combines nearby signals to predict honey
-coverage at each site, and weights the sites' viewing directions by that coverage to
-estimate a direction. It pools the site logits for the visibility score. The separate
-connectome experiment uses MaleCNS synapses to carry receptor signals through the optic lobe.
-Both models return a sigmoid score and a normalized 3D direction. A higher score means
-the model puts more weight on honey being visible. The score was not calibrated as an
-empirical probability. A threshold chosen on validation data turns the score into
-yes or no. No action is sent to Minecraft.
-Next compare the two predictions with the labels on held-out frames.
 -->
 
 ---

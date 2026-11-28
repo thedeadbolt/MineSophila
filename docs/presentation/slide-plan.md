@@ -1,6 +1,6 @@
 # MineSophila slide plan
 
-This is the current running order for the 15-minute Slidev deck. It has 32 planned slots
+This is the current running order for the 15-minute Slidev deck. It has 33 planned slots
 including placeholders for the World, See, Process, Inspect, Learned and combined diagrams.
 Draw the diagrams after the rest of the deck is finished. The timing estimates cover the content slides. Presentation slots and timing will need review
 against the 25-slide target once the diagrams are ready. The [story draft](story.md) and
@@ -32,19 +32,20 @@ For slide 9, use the real Level 4 example on the slide. It has **3,735 visible p
 4,254 potential honey pixels**, so **88%** of the projected target is visible. If honey would
 occupy pixels in an unobscured view but none survive the depth test, the label is **fully
 occluded**. The dataset also distinguishes targets that are absent, out of view or subpixel. The
-World slide introduces the labels. Slide 15 uses the aligned mask and known geometry to explain
+World slide introduces the labels. The scoring slide uses the aligned mask and known geometry to explain
 the prediction targets. [Honey Factory labeling spec](../../packages/honey-factory/docs/spec.md)
 
 ## Process · 3 minutes
 
 | # | Slide | What the audience learns |
 |---|---|---|
-| 15 | **Process · Where is the honey?** | Show one labeled frame and a bearing arrow. Define the task as predicting whether honey is visible and estimating its bearing. Introduce balanced accuracy and bearing error before the benchmark. |
-| 16 | **From one frame to two predictions** | Trace RGB through convolution and pooling, and receptor values through a graph built from angular neighbours within each eye. Both estimate visibility and a 3D direction from one frame. |
-| 17 | **How much can we recover from the fly's view?** | Compare RGB and fly-eye inputs on the same test scenes. Show where the fly eye preserves useful signal and where both inputs struggle. |
-| 18 | **Can the fly's wiring carry that information?** | Introduce the separate MaleCNS circuit. Follow raw receptor signals into mapped photoreceptor inputs, through selected lamina and medulla relays and other optic-lobe cells, to a readout on visual projection neurons (VPNs). Name the circuit variant used for the probe on the next slide. |
-| 19 | **Where does direction become harder to recover?** | Show a verified raw-receptor stage probe. Alongside it, show that 76.5% of synaptic input to the visual projection neurons came from cells omitted in the earlier circuit. The percentage describes the wiring. The probe measures recoverable direction. |
-| 20 | **Process diagram** | Diagram pending. Show where the localization models and the connectome probes read the signal. |
+| 15 | **Two models for finding honey** | Compare the RGB CNN’s convolutions and pooling with the fly-eye spatial model’s eye-geometry graph and site-level honey coverage. Both process one captured frame at a time. |
+| 16 | **What does each model return?** | Show a continuous sigmoid score, how the threshold turns it into a yes/no decision, and a normalized 3D direction in camera coordinates. |
+| 17 | **Where is the honey?** | Use the labeled frame to explain how balanced accuracy compares predictions with the visible mask and how bearing error compares 3D rays across the panorama. |
+| 18 | **How much can we recover from the fly's view?** | Compare RGB and fly-eye inputs on the same test scenes. Show where the fly eye preserves useful signal and where both inputs struggle. |
+| 19 | **Can the fly's wiring carry that information?** | Introduce the separate MaleCNS circuit. Follow raw receptor signals into mapped photoreceptor inputs, through selected lamina and medulla relays and other optic-lobe cells, to a readout on visual projection neurons (VPNs). Name the circuit variant used for the probe on the next slide. |
+| 20 | **Where does direction become harder to recover?** | Show a verified raw-receptor stage probe. Alongside it, show that 76.5% of synaptic input to the visual projection neurons came from cells omitted in the earlier circuit. The percentage describes the wiring. The probe measures recoverable direction. |
+| 21 | **Process diagram** | Diagram pending. Show where the localization models and the connectome probes read the signal. |
 
 Sources for the results slides are the [static input comparison](../science/per-level-static-input-comparison.md)
 and the [optic-lobe circuit analysis](../adr/0036-optic-lobe-columns.md). Verify the probe
@@ -54,11 +55,11 @@ against its run and input representation before plotting.
 
 | # | Slide | What the audience learns |
 |---|---|---|
-| 21 | **Act** | Introduce the closed-loop navigation test. |
-| 22 | **A wall makes the fly choose a route** | Show why a bearing alone cannot tell the agent which way to go around an obstacle. The teacher gives one action per tick even when several routes could work. |
-| 23 | **What happened when the fly drove itself?** | Show what end-to-end imitation achieved on easier scenes and one concrete failure on a harder scene. Use matched runs and a named baseline. |
-| 24 | **Which part of navigation is failing?** | Define the comparison before showing results. Keep the controller and start poses fixed. Swap the detector estimate for simulator ground truth to measure what changes when perception is accurate. |
-| 25 | **Can the new controller reach the honey?** | Compare success counts by difficulty for end-to-end imitation, the detector with the standard controller and, if available, the same controller with simulator ground truth. Mark unfinished runs as **pending**. |
+| 22 | **Act** | Introduce the closed-loop navigation test. |
+| 23 | **A wall makes the fly choose a route** | Show why a bearing alone cannot tell the agent which way to go around an obstacle. The teacher gives one action per tick even when several routes could work. |
+| 24 | **What happened when the fly drove itself?** | Show what end-to-end imitation achieved on easier scenes and one concrete failure on a harder scene. Use matched runs and a named baseline. |
+| 25 | **Which part of navigation is failing?** | Define the comparison before showing results. Keep the controller and start poses fixed. Swap the detector estimate for simulator ground truth to measure what changes when perception is accurate. |
+| 26 | **Can the new controller reach the honey?** | Compare success counts by difficulty for end-to-end imitation, the detector with the standard controller and, if available, the same controller with simulator ground truth. Mark unfinished runs as **pending**. |
 
 Use the same scenes, starting poses and success criterion for direct comparisons.
 [Modular navigation design](../adr/0038-modular-navigation.md)
@@ -67,8 +68,8 @@ Use the same scenes, starting poses and success criterion for direct comparisons
 
 | # | Slide | What the audience learns |
 |---|---|---|
-| 26 | **Inspect · Four views of the experiment** | Four silent looping tiles show the Minecraft panorama and ground-truth mask, the fly-eye view and predicted bearing, visual-pathway activity, and a closed-loop run with the controller's action. |
-| 27 | **Inspect diagram** | Diagram pending. Show where the four visualizer views tap into the experiment. |
+| 27 | **Inspect · Four views of the experiment** | Four silent looping tiles show the Minecraft panorama and ground-truth mask, the fly-eye view and predicted bearing, visual-pathway activity, and a closed-loop run with the controller's action. |
+| 28 | **Inspect diagram** | Diagram pending. Show where the four visualizer views tap into the experiment. |
 
 Click any tile to enlarge it. Click outside it or press **Escape** to return to the grid. Name all
 four views and enlarge one clip to explain a finding from Act.
@@ -77,10 +78,10 @@ four views and enlarge one clip to explain a finding from Act.
 
 | # | Slide | What the audience learns |
 |---|---|---|
-| 28 | **Learned · What worked?** | The fly-eye encoding carried enough signal to locate honey in simpler scenes. The simulator let us compare representations and controllers under matched conditions. |
-| 29 | **What limited the harder runs?** | Distinguish the measured loss in recoverable visual direction from observed navigation failures. Penalizing disagreement with one teacher's route is a hypothesis we can test. |
-| 30 | **What would we try next?** | Train and test perception, memory and steering on targeted tasks before combining them. Restore selected visual inputs and remeasure bearing. Add smell to test search under occlusion. Use reward-based training to test route choice when the rollout budget allows. |
-| 31 | **Learned diagram** | Diagram pending. Show where the measured limits and proposed follow-up experiments sit. |
+| 29 | **Learned · What worked?** | The fly-eye encoding carried enough signal to locate honey in simpler scenes. The simulator let us compare representations and controllers under matched conditions. |
+| 30 | **What limited the harder runs?** | Distinguish the measured loss in recoverable visual direction from observed navigation failures. Penalizing disagreement with one teacher's route is a hypothesis we can test. |
+| 31 | **What would we try next?** | Train and test perception, memory and steering on targeted tasks before combining them. Restore selected visual inputs and remeasure bearing. Add smell to test search under occlusion. Use reward-based training to test route choice when the rollout budget allows. |
+| 32 | **Learned diagram** | Diagram pending. Show where the measured limits and proposed follow-up experiments sit. |
 
 Spoken bridge into Act: **“We could estimate where the honey was. Then we put a wall in the way.”**
 
@@ -88,4 +89,4 @@ Spoken bridge into Act: **“We could estimate where the honey was. Then we put 
 
 | # | Slide | What the audience learns |
 |---|---|---|
-| 32 | **Complete system diagram** | Diagram pending. Wire the chapter diagrams together so the audience can trace observations, labels, model inputs, actions and replay through the system. |
+| 33 | **Complete system diagram** | Diagram pending. Wire the chapter diagrams together so the audience can trace observations, labels, model inputs, actions and replay through the system. |

@@ -45,6 +45,26 @@ Conventions, checked on level-1 data:
 - the `yaw_rate` sense has the same sign as the command;
 - turn is limited to ±9° per tick, and forward runs from 0 to 1.
 
+## As built (2026-11-28)
+
+- `navigation/types.py`: `Observation` (frame, senses, truth, teacher label), `Percept`,
+  `Command`.
+- `navigation/interfaces.py`: the `Perception`, `Controller` and `Policy` protocols.
+- `navigation/perception.py`: `OraclePerception`, which aims at the visible part of the honey
+  (its pixel centroid); `SmoothedPerception` (decorator: holds a sighting for 2 missed frames
+  and averages the bearing); `CnnPerception`.
+- `navigation/rules.py`: `Situation`; the behaviours `Unstick`, `AvoidCollision`,
+  `ApproachHoney`, `FollowWall` (Bug2 leave rule) and `GoToGoal`, then `Explore`;
+  `GoalMemory` (path integration); `RuleNavigator` (an ordered list of behaviours).
+- `navigation/policies.py`: `ModularPolicy`; `EndToEndPolicy`, in `live/policy.py`, so the
+  live loop has one path.
+- `navigation/factory.py`: `PolicyFactory` and `default_factory`. `run-live --policy` takes a
+  `configs/policies/*.json`, and `run-live` registers the `cnn` perception, which needs the eye.
+- `models/perception_cnn.py` and `train-perception`.
+
+Results: issue [navigation A](../issues/navigation/A.md). Level 1 20/20, level 3 7/20, with an
+18/20 ceiling given perfect perception.
+
 ## Consequences
 
 - **Each part is testable alone.** The controller is unit-tested on scripted percepts, and

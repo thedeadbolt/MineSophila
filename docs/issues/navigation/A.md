@@ -1,6 +1,6 @@
 # Navigation A: Split perception and planning
 
-- **Status:** in progress
+- **Status:** done (2026-11-28)
 - **GitHub:** not yet
 - **Parent:** [index](README.md)
 
@@ -84,7 +84,17 @@ and partial hiding at fly-eye resolution. Walls are learned well.
 
 The controller is the same as with the oracle, so the gap to 18/20 is perception. Misses either
 end close (1.7–2.5 blocks) while wall-following, from bearing and distance errors near walls, or
-never find the honey. Level 1 (with the level-3 perception model) is running.
+never find the honey.
+
+**Step 7, level 1:**
+
+| Policy | Reached |
+|---|---|
+| End-to-end CNN + GRU | 19/20 |
+| CNN perception trained on level 3 + rules | 10/20: in 9 of 10 misses it never saw the honey (domain shift) |
+| **CNN perception trained on level 1 + rules** | **20/20**, none out of the arena, median 50 steps |
+
+Level-1 perception scores (test): seen 0.99, bearing 1.6°, distance 0.4 blocks, clearance 0.12 blocks.
 
 **Why.** It is how NeuroMechFly v2 builds its trained visual task (a CNN extracts object
 direction and distance, a separate controller acts; Fig. 5) and how most robots navigate.
@@ -95,3 +105,16 @@ Every part can be tested on its own, and it does not need a copyable teacher (is
 - The controller is unit-tested on scripted senses.
 - Live level 3 (20 scenes, turned 90°, filmed) beats the imitation CNN's 4/20. Level 1 is
   checked too, so it does not get worse than 19/20.
+
+**Resolution (2026-11-28).** Built as planned (ADR 0038): `fly_brain.navigation` (Perception,
+Controller and Policy protocols; ModularPolicy; EndToEndPolicy for the trained models; the
+SmoothedPerception decorator; OraclePerception and CnnPerception; the RuleNavigator's behaviour
+classes; PolicyFactory with `run-live --policy`) and `train-perception`. Results above:
+- level 1: 20/20, against 19/20 end to end;
+- level 3: 7/20, against 4/20 end to end, never out of the arena, with an 18/20 ceiling.
+
+The remaining gap on level 3 is perception (honey seen 0.73 per frame). Open follow-ups:
+- better level-3 perception (temporal context, more data);
+- the corner limitation above;
+- the ConnectomePerception adapter;
+- the reach rule (#52).

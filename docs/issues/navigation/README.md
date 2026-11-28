@@ -17,7 +17,7 @@ Each issue ends with a **Resolution** section when it is done.
 
 | # | Approach | Status | GitHub |
 |---|---|---|---|
-| [A](A.md) | Split perception and planning: a learned visual system, a rule-based navigator (8-step plan inside) | in progress, step 6 | not yet |
+| [A](A.md) | Split perception and planning: a learned visual system, a rule-based navigator (8-step plan inside) | done: level 1 20/20, level 3 7/20 (ceiling 18/20) | not yet |
 | [B](B.md) | A copyable teacher: relabel level 3 with only what the fly could know | open | #42 |
 | [C](C.md) | DAgger: the teacher labels the states the student reaches | open | not yet |
 | [D](D.md) | Reinforcement learning: reward for reaching the honey | open | not yet |
