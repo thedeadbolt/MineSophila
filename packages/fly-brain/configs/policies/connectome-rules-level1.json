@@ -1,0 +1,10 @@
+{
+  "policy": "modular",
+  "purpose": "The fly's connectome visual system as the eyes: the honey from the staged-vision connectome's VPN readout (eye, optic lobe and VPNs frozen from stage 1; test presence 0.82, bearing 32 degrees), walls and drops from the level-1 fly-eye CNN, the rule navigator as controller.",
+  "perception": {
+    "kind": "composite",
+    "honey": {"kind": "connectome", "run_dir": "/mnt/fastvault/minesophila/runs/staged-vision/stage2-r2", "smooth": {"hold_ticks": 2, "bearing_keep": 0.5}},
+    "space": {"kind": "cnn", "run_dir": "/mnt/fastvault/minesophila/runs/perception/cnn-eye-level1-long-s0"}
+  },
+  "controller": {"kind": "rules"}
+}

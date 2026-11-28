@@ -107,3 +107,82 @@ def test_the_oracle_aims_at_the_visible_part_of_the_honey_not_its_block_centre()
     observed["target"] = {"visible_pixels": 0.0}  # hidden: the block centre, for memory
     hidden = OraclePerception().perceive(Observation(frame, {}, observed))
     assert hidden.honey_bearing_deg == pytest.approx(0.0)
+
+
+def test_a_brain_readout_serves_as_a_perception() -> None:
+    from fly_brain.live.agent import AgentStep
+    from fly_brain.navigation.perception import ReadoutPerception
+
+    class Encoder:
+        def encode(self, rgb: np.ndarray, senses: object) -> np.ndarray:
+            return np.ones(3, np.float32)
+
+    class Brain:
+        resets = 0
+
+        def reset(self) -> None:
+            Brain.resets += 1
+
+        def step(self, port_values: np.ndarray) -> AgentStep:
+            right30 = np.array([np.cos(np.radians(30)), np.sin(np.radians(30)), 0.0], np.float32)
+            return AgentStep(0.9, right30, np.zeros(3, np.float32))
+
+    perception = ReadoutPerception(Encoder(), Brain())
+    perception.reset()
+    percept = perception.perceive(observe(dx=0.0, dz=1.0))
+
+    assert Brain.resets == 1
+    assert percept.honey_seen == pytest.approx(0.9)
+    assert percept.honey_bearing_deg == pytest.approx(30.0, abs=1e-4)
+    assert percept.honey_distance is None  # the readout has no distance
+    assert np.all(percept.clearance_blocks == 6.0)  # nor walls: open, unless composed
+
+
+def test_a_composite_takes_the_honey_from_one_perception_and_the_walls_from_another() -> None:
+    from fly_brain.navigation.perception import CompositePerception
+    from fly_brain.navigation.types import Percept
+
+    class Fixed:
+        def __init__(self, percept: Percept) -> None:
+            self.percept, self.resets = percept, 0
+
+        def reset(self) -> None:
+            self.resets += 1
+
+        def perceive(self, observation: Observation) -> Percept:
+            return self.percept
+
+    walls = np.arange(18, dtype=np.float32)
+    honey = Fixed(Percept(0.8, -20.0, None, np.full(18, 6.0, np.float32)))
+    space = Fixed(Percept(0.1, 50.0, 3.0, walls))
+    composite = CompositePerception(honey, space)
+    composite.reset()
+
+    percept = composite.perceive(observe(dx=0.0, dz=1.0))
+
+    assert (percept.honey_seen, percept.honey_bearing_deg, percept.honey_distance) == (
+        0.8,
+        -20.0,
+        None,
+    )
+    np.testing.assert_array_equal(percept.clearance_blocks, walls)
+    assert honey.resets == space.resets == 1
+
+
+def test_the_factory_builds_a_composite_from_its_parts() -> None:
+    from fly_brain.navigation.factory import default_factory
+    from fly_brain.navigation.perception import CompositePerception
+
+    policy = default_factory().build(
+        {
+            "policy": "modular",
+            "perception": {
+                "kind": "composite",
+                "honey": {"kind": "oracle", "smooth": True},
+                "space": {"kind": "oracle"},
+            },
+            "controller": {"kind": "rules"},
+        }
+    )
+    assert isinstance(policy, ModularPolicy)
+    assert isinstance(policy.perception, CompositePerception)

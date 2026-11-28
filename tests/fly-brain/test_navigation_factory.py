@@ -90,7 +90,17 @@ def test_every_shipped_policy_config_builds_or_names_a_run() -> None:
         assert config.get("purpose"), path.name
         if config["policy"] == "end_to_end":
             assert config["run_dir"].startswith("/"), path.name
-        elif config["perception"]["kind"] == "cnn":  # built by run-live, which has the eye
-            assert config["perception"]["run_dir"].startswith("/"), path.name
+        elif _needs_run_live(config["perception"]):  # built by run-live, which has the eye
+            assert "run_dir" in json.dumps(config["perception"]), path.name
         else:
             default_factory().build(config)
+
+
+def _needs_run_live(perception: dict[str, object]) -> bool:
+    """The cnn and connectome perceptions need the live eye, so only run-live builds them."""
+    if perception.get("kind") in {"cnn", "connectome"}:
+        return True
+    return any(
+        isinstance(part, dict) and _needs_run_live(part)  # pyright: ignore[reportUnknownArgumentType]
+        for part in perception.values()
+    )

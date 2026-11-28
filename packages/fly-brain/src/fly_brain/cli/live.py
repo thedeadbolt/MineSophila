@@ -69,7 +69,7 @@ from fly_brain.models.perception_cnn import (
 )
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
 from fly_brain.navigation.factory import default_factory
-from fly_brain.navigation.perception import CnnPerception
+from fly_brain.navigation.perception import CnnPerception, ReadoutPerception
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -566,6 +566,19 @@ def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnP
     return CnnPerception(model, perception_parameters_from_numpy(values), to_image)
 
 
+def _connectome_perception(
+    args: argparse.Namespace, config: Mapping[str, Any]
+) -> ReadoutPerception:
+    """The fly's connectome visual system as perception (ADR 0038): a trained connectome run's
+    encoder and brain, through ReadoutPerception, which reads its honey readout (presence and
+    direction from the visual projection neurons) and ignores its actions."""
+    run_args = argparse.Namespace(**{**vars(args), "run_dir": Path(str(config["run_dir"]))})
+    controller = _live_controller(run_args)
+    if controller.kind != "connectome":
+        raise ValueError(f"{config['run_dir']} is not a connectome run")
+    return ReadoutPerception(controller.encoder, controller.agent())
+
+
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
     policy: StepPolicy | None = None
@@ -580,6 +593,9 @@ def run_live_command(args: argparse.Namespace) -> int:
         # ADR 0038: a modular policy, built from its config; no trained end-to-end model.
         factory = default_factory()
         factory.register_perception("cnn", lambda config, context: _cnn_perception(args, config))
+        factory.register_perception(
+            "connectome", lambda config, context: _connectome_perception(args, config)
+        )
         policy = factory.build(policy_config, context=vars(args))
         controller = _LiveController(
             f"modular:{args.policy.stem}",

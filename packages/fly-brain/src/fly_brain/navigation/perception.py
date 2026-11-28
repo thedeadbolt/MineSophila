@@ -7,6 +7,7 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from fly_brain.live.policy import Agent, Encoder
 from fly_brain.models.perception_cnn import PerceptionCnn, PerceptionParameters
 from fly_brain.navigation.interfaces import Perception
 from fly_brain.navigation.types import CLEARANCE_MAX_BLOCKS, RAYS, Observation, Percept
@@ -124,4 +125,56 @@ class CnnPerception:
             float(out.bearing_deg[0]),
             float(out.distance_blocks[0]),
             np.asarray(out.clearance_blocks[0], dtype=np.float32),
+        )
+
+
+@dataclass
+class ReadoutPerception:
+    """An adapter: any end-to-end brain's honey readout as a perception. The brain (an
+    ``Agent``: the connectome's ``BrainAgent``, for one) steps on its encoded frame; its
+    presence probability and honey direction (forward, right, up) become the percept, and its
+    actions are ignored. The readout has no distance, and no walls unless the brain has a
+    clearance readout; compose it with another perception for those."""
+
+    encoder: Encoder
+    agent: Agent
+
+    def reset(self) -> None:
+        self.agent.reset()
+
+    def perceive(self, observation: Observation) -> Percept:
+        step = self.agent.step(self.encoder.encode(observation.frame, observation.senses))
+        direction = np.asarray(step.direction, dtype=np.float64)
+        bearing = float(np.degrees(np.arctan2(direction[1], direction[0])))
+        clearance = (
+            np.full(2 * RAYS, CLEARANCE_MAX_BLOCKS, dtype=np.float32)
+            if step.clearance is None
+            else ((1.0 - np.clip(step.clearance, 0.0, 1.0)) * CLEARANCE_MAX_BLOCKS).astype(
+                np.float32
+            )
+        )
+        return Percept(float(step.presence_probability), bearing, None, clearance)
+
+
+@dataclass
+class CompositePerception:
+    """A composite: the honey (seen, bearing, distance) from ``honey``, the free space
+    (clearance) from ``space``. For example the connectome's visual system for the honey, and
+    the fly-eye CNN for walls and drops."""
+
+    honey: Perception
+    space: Perception
+
+    def reset(self) -> None:
+        self.honey.reset()
+        self.space.reset()
+
+    def perceive(self, observation: Observation) -> Percept:
+        target = self.honey.perceive(observation)
+        room = self.space.perceive(observation)
+        return Percept(
+            target.honey_seen,
+            target.honey_bearing_deg,
+            target.honey_distance,
+            room.clearance_blocks,
         )
