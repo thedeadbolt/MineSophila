@@ -482,3 +482,22 @@ def test_perception_counts_honey_as_seen_by_the_teachers_sighting_angle() -> Non
 
     assert seen_labels(visible, degrees, min_degrees=0.0).tolist() == [True, True, True, False]
     assert seen_labels(visible, degrees, min_degrees=2.5).tolist() == [False, True, True, False]
+
+
+def test_an_encoder_with_no_sense_columns_needs_no_senses() -> None:
+    from fly_brain.datasets.eye_image import EyeGrid
+    from fly_brain.live.encoder import EyeImageEncoder
+
+    az = np.radians([-10.0, 0.0, 10.0, 20.0])
+    directions = np.stack([np.cos(az), np.sin(az), np.zeros(4)], axis=1)
+    grid = EyeGrid.build(
+        directions,
+        rows=2,
+        columns=4,
+        azimuth_range=(-20.0, 20.0),
+        elevation_range=(-10.0, 10.0),
+        reach_deg=15.0,
+    )
+    encoder = EyeImageEncoder(FlatEye(), np.ones(4, np.bool_), grid, ())
+
+    assert encoder.encode(np.zeros((4, 6, 3), np.uint8), {}).shape == (2 * 4 * 3,)

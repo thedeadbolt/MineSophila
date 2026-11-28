@@ -99,6 +99,8 @@ class FrameEncoder:
 
 
 def _context(senses: Mapping[str, Any], columns: tuple[int, ...]) -> NDArray[np.float32]:
+    if not columns:
+        return np.zeros(0, dtype=np.float32)  # no sense columns: no senses needed
     return np.asarray(motion_context(senses), dtype=np.float32)[list(columns)]
 
 
