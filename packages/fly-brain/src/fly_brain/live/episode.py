@@ -18,6 +18,7 @@ from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.policy import Agent, Encoder, EndToEndPolicy
+from fly_brain.live.reach import eye_distance, reached
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.navigation.types import Observation as NavigationObservation
 from honey_factory_tools.control import Command, ControlError, Observation
@@ -130,6 +131,25 @@ class EpisodeResult:
             "encode_ms_median": float(np.median(encode)) if encode else None,
             "agent_ms_median": float(np.median(agent)) if agent else None,
         }
+
+
+def _reach(observation: Observation, reach_distance: float) -> tuple[bool, float | None]:
+    """#52: whether the fly has reached the honey (its eye within reach of the honey block,
+    the honey in view; ``live.reach``) and the eye distance; (False, None) without truth."""
+    truth = observation.truth
+    if not isinstance(truth, dict):
+        return False, None
+    position, centre = truth.get("position"), truth.get("target_center")
+    if not isinstance(position, list) or not isinstance(centre, list):
+        return False, None
+    feet, honey = cast(list[float], position), cast(list[float], centre)
+    target = cast(dict[str, Any], truth.get("target") or {})
+    pixels = target.get("visible_pixels")
+    visible = float(pixels) if isinstance(pixels, int | float) else 0.0
+    return (
+        reached(feet, honey, visible_pixels=visible, reach_blocks=reach_distance),
+        eye_distance(feet, honey),
+    )
 
 
 def _distance(observation: Observation) -> float | None:
@@ -300,8 +320,9 @@ def run_episode(
     follow_teacher: bool = False,
     policy: StepPolicy | None = None,
 ) -> EpisodeResult:
-    """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
-    (the teacher's ``reach_distance_blocks``).
+    """Drive one episode; success is the fly's eye within ``reach_distance`` blocks of the
+    honey block with the honey in view (#52, ``live.reach``; the teacher's old rule was the
+    feet within that distance of its centre horizontally).
 
     ``turn_before_deg`` first turns the body by that many degrees (positive right) at the
     server's turn-rate limit, so the brain starts facing away from the scene's viewpoint;
@@ -362,9 +383,20 @@ def run_episode(
     while True:
         if distance is not None:
             distances.append(distance)
-            if distance <= reach_distance:
-                reach_step = steps
-                break
+        arrived, eye = _reach(observation, reach_distance)
+        if arrived:
+            reach_step = steps
+            # Keep the tick that reaches, for scoring and the viewer.
+            trace.append(
+                {
+                    "step": float(steps),
+                    "distance": distance,
+                    "eye_distance": eye,
+                    "reached": 1.0,
+                    **_scoring_fields(observation),
+                }
+            )
+            break
         if steps >= max_steps:
             break
         started = time.perf_counter()
@@ -390,6 +422,7 @@ def run_episode(
             {
                 "step": float(steps),
                 "distance": distance,
+                "eye_distance": _reach(observation, reach_distance)[1],
                 "yaw_error_deg": _yaw_error(observation),
                 **_scoring_fields(observation),
                 "presence": output.presence_probability,

@@ -24,15 +24,20 @@ class FakeConnection:
         self.commands: list[Command | None] = []
         self.yaw = 0.0
         self.resets: list[dict[str, Any]] = []
+        self.visible_pixels = 100
 
     def _observation(self, index: int) -> Observation:
-        # Feet at the origin; the honey's centre lies `distance` blocks ahead and a block lower,
-        # so only the horizontal distance (the teacher's reach rule) matches `distance`.
+        # Feet at the origin; the honey's centre lies `distance` blocks ahead on the same floor.
         truth = {
             "position": [0.0, 65.0, 0.0],
             "yaw": self.yaw,
-            "target": {"target_present": True, "distance_blocks": self.distance + 5.0},
-            "target_center": [self.distance, 64.5, 0.0],
+            "target": {
+                "target_present": True,
+                "distance_blocks": self.distance + 5.0,
+                "visible_pixels": self.visible_pixels,
+            },
+            # A floor honey: its block stands on the floor the fly walks on (#52's rule).
+            "target_center": [self.distance, 65.5, 0.0],
         }
         return Observation(index, 2, 1, dict(SENSES), bytes(6), truth=truth)
 
@@ -284,7 +289,7 @@ def test_traces_keep_truth_and_senses_for_analysis() -> None:
     # Head pitch, feet height and the honey's centre, for viewers and the looking-down check.
     assert row["pitch"] == 44.0
     assert row["y"] == 65.0
-    assert (row["honey_x"], row["honey_y"], row["honey_z"]) == (10.0, 64.5, 0.0)
+    assert (row["honey_x"], row["honey_y"], row["honey_z"]) == (10.0, 65.5, 0.0)
 
 
 class RefusingConnection(FakeConnection):
@@ -478,3 +483,18 @@ def test_a_policy_drives_the_episode_from_the_full_observation_instead_of_the_ag
     assert policy.seen[0].frame.shape == (1, 2, 3)
     assert connection.commands[0] == Command(forward=1.0, turn_rate=0.0)
     assert result.trace[0]["behaviour"] == "approach"
+
+
+def test_reaching_needs_the_eye_near_the_honey_and_the_honey_in_view() -> None:
+    hidden = FakeConnection(4.0)
+    hidden.visible_pixels = 0
+    result = episode(hidden, FakeAgent(1.0), max_steps=6, reach_distance=1.5)
+    assert not result.reached  # walked right up to it, but never saw it: a wall between
+
+    seen = FakeConnection(4.0)
+    result = episode(seen, FakeAgent(1.0), max_steps=6, reach_distance=1.5)
+    assert result.reached
+    final = result.trace[-1]
+    assert final["reached"] == 1.0  # the tick that reaches is kept
+    assert final["eye_distance"] is not None
+    assert float(final["eye_distance"]) <= 1.5
