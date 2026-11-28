@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Sequence
 from typing import Any, cast
 
 import numpy as np
@@ -37,12 +38,35 @@ def seen_labels(
     return np.asarray(visible, np.bool_) & (np.asarray(degrees) >= min_degrees)
 
 
+def train_scene_clips(
+    scene_ids: Sequence[str], splits: Sequence[str], *, scenes: int | None, seed: int
+) -> list[int]:
+    """Endgame E2: the train clips of ``scenes`` whole train scenes, drawn by a seeded
+    permutation of the train scenes, so a smaller subset is always inside a larger one (a
+    learning curve adds data, it never swaps it). None: every train clip."""
+    train = [i for i, split in enumerate(splits) if split == "train"]
+    if scenes is None:
+        return train
+    names = sorted({scene_ids[i] for i in train})
+    if not 0 < scenes <= len(names):
+        raise ValueError(f"asked for {scenes} train scenes; there are {len(names)}")
+    order: list[int] = np.random.default_rng(seed).permutation(len(names)).tolist()
+    chosen = {names[i] for i in order[:scenes]}
+    return [i for i in train if scene_ids[i] in chosen]
+
+
 def perception_batch(
-    dataset: CachedClipDataset, frames: Any, split: str, *, min_degrees: float = 0.0
+    dataset: CachedClipDataset,
+    frames: Any,
+    split: str,
+    *,
+    min_degrees: float = 0.0,
+    clips: Sequence[int] | None = None,
 ) -> PerceptionBatch:
-    """Every frame of the split's clips, with its true labels."""
+    """Every frame of the split's clips (or of ``clips``), with its true labels."""
     offsets: NDArray[np.int64] = np.asarray(dataset.offsets, dtype=np.int64)
-    clips = [i for i, name in enumerate(dataset.splits) if name == split]
+    if clips is None:
+        clips = [i for i, name in enumerate(dataset.splits) if name == split]
     if not clips:
         raise ValueError(f"no {split} clips")
     pieces: list[NDArray[np.int64]] = [
@@ -106,7 +130,15 @@ def train_perception_command(args: argparse.Namespace) -> int:
             ),
         )
         min_degrees = float(training.get("seen_min_degrees", 0.0))
-        train = perception_batch(dataset, frames, "train", min_degrees=min_degrees)
+        train_clips = train_scene_clips(
+            dataset.scene_ids,
+            dataset.splits,
+            scenes=args.train_scenes,
+            seed=int(args.subset_seed),
+        )
+        train = perception_batch(
+            dataset, frames, "train", min_degrees=min_degrees, clips=train_clips
+        )
         parameters, losses = train_perception_cnn(
             model,
             train,
@@ -143,6 +175,10 @@ def train_perception_command(args: argparse.Namespace) -> int:
                 **training,
                 "seed": seed,
                 "train_frames": train.frames,
+                # Endgame E2: the learning curve's subset (None: every train scene).
+                "train_scenes": len({dataset.scene_ids[i] for i in train_clips}),
+                "train_scenes_requested": args.train_scenes,
+                "subset_seed": int(args.subset_seed),
                 "initial_loss": losses[0],
                 "final_loss": float(np.mean(losses[-50:])),
             },

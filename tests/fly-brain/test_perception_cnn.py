@@ -170,3 +170,26 @@ def test_a_bearing_only_model_reports_zero_elevation() -> None:
     np.testing.assert_allclose(
         np.degrees(np.arctan2(out.direction[:, 1], out.direction[:, 0])), out.bearing_deg, atol=1e-4
     )
+
+
+def test_scene_subsets_are_nested_whole_scenes_of_the_train_split() -> None:
+    from fly_brain.cli.perception import train_scene_clips
+
+    scene_ids = ("a", "a", "b", "c", "c", "d", "e", "t")
+    splits = ("train",) * 7 + ("test",)
+    small = train_scene_clips(scene_ids, splits, scenes=2, seed=0)
+    large = train_scene_clips(scene_ids, splits, scenes=4, seed=0)
+    every = train_scene_clips(scene_ids, splits, scenes=None, seed=0)
+
+    def scenes(clips: list[int]) -> set[str]:
+        return {scene_ids[i] for i in clips}
+
+    assert len(scenes(small)) == 2
+    assert len(scenes(large)) == 4
+    assert set(small) <= set(large) <= set(every)
+    assert every == [0, 1, 2, 3, 4, 5, 6]  # all train clips, in order
+    for clip in large:  # whole scenes: every clip of a chosen scene
+        assert all(j in large for j, s in enumerate(scene_ids) if s == scene_ids[clip])
+    assert train_scene_clips(scene_ids, splits, scenes=2, seed=0) == small  # reproducible
+    with pytest.raises(ValueError, match="train scenes"):
+        train_scene_clips(scene_ids, splits, scenes=9, seed=0)
