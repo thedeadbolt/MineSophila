@@ -1,0 +1,16 @@
+{
+  "format": "fly-brain-perception-cnn-v1",
+  "purpose": "Endgame E2 learning curve: the perception CNN (3D direction head, ADR 0040) on nested whole-scene subsets, trained on the standard in-view label (visible, at least 2.5 degrees); the same 15,000 steps at every subset size.",
+  "model": {
+    "widths": [16, 32, 64, 64],
+    "feature_width": 128,
+    "direction": "3d"
+  },
+  "training": {
+    "steps": 15000,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "seed": 0,
+    "seen_min_degrees": 2.5
+  }
+}
