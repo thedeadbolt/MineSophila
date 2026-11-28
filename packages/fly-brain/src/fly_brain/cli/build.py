@@ -56,6 +56,7 @@ from fly_brain.connectome.central_complex import (
 from fly_brain.connectome.column_inputs import (
     TemplatedGraph,
     add_template_photoreceptors,
+    covering_template,
     photoreceptor_template,
 )
 from fly_brain.connectome.compass import (
@@ -80,6 +81,8 @@ from fly_brain.connectome.visual import (
     MEDULLA_RELAY_TYPES,
     OPTIC_LOBE_COMPONENT,
     PHOTORECEPTOR_TYPES,
+    R7_PATHWAY_COMPONENT,
+    R7_PATHWAY_TYPES,
     VISUAL_KENYON_COMPONENT,
     VISUAL_KENYON_INPUT_COMPONENT,
     optic_lobe_component_spec,
@@ -217,6 +220,8 @@ def _connectome_cell_types(
 ) -> tuple[str, ...]:
     """Named cell types to load; central-complex and fan-shaped-body types only when selected."""
     cell_types = PHOTORECEPTOR_TYPES + LAMINA_RELAY_TYPES + MEDULLA_RELAY_TYPES
+    if R7_PATHWAY_COMPONENT in config.components:
+        cell_types += R7_PATHWAY_TYPES
     if set(CENTRAL_COMPLEX_COMPONENTS).intersection(config.components):
         cell_types += central_complex_cell_types()
     if set(FAN_SHAPED_BODY_COMPONENTS).intersection(config.components):
@@ -511,9 +516,17 @@ def build_connectome(
         template = photoreceptor_template(
             graph, real_columns, cell_columns, minimum_count=config.minimum_synapse_count
         )
-        templated = add_template_photoreceptors(graph, grid, real_columns, cell_columns, template)
+        covering = covering_template(
+            graph, real_columns, cell_columns, minimum_count=config.minimum_synapse_count
+        )
+        templated = add_template_photoreceptors(
+            graph, grid, real_columns, cell_columns, template, covering=covering
+        )
         graph = templated.graph
-        templated = replace(templated, summary={**templated.summary, "template": template})
+        templated = replace(
+            templated,
+            summary={**templated.summary, "template": template, "covering": covering[0]},
+        )
         column_grid = grid
     network = build_first_visual_network(
         graph,

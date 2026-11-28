@@ -31,6 +31,10 @@ PHOTORECEPTOR_TYPES = (
 )
 LAMINA_RELAY_TYPES = ("L1", "L2", "L3", "L4", "L5")
 MEDULLA_RELAY_TYPES = ("Mi1", "Mi4", "Mi9", "Tm1", "Tm2", "Tm3", "Tm4", "Tm6", "Tm9", "Tm20")
+#: Endgame E1: R7's (UV) partners, which span several columns (MaleCNS v1.0 mean synapses per
+#: R7: Dm8a 24, Dm8b 22, Dm9 16, Tm5a 6, Tm5b 5). With them R7 reaches the model.
+R7_PATHWAY_COMPONENT = "r7_pathway"
+R7_PATHWAY_TYPES = ("Dm8a", "Dm8b", "Dm9", "Tm5a", "Tm5b", "Tm5c")
 VISUAL_KENYON_COMPONENT = "visual_kenyon"
 #: Approach issue 1: the lobula and medulla columnar types feeding the VPNs.
 OPTIC_LOBE_COMPONENT = "optic_lobe_columns"
@@ -59,6 +63,13 @@ def first_visual_component_specs() -> tuple[ComponentSpec, ...]:
             ComponentRole.PROCESSING,
             "Bounded medulla relay set for the first executable circuit.",
             BiologicalStatus.APPROXIMATION,
+        ),
+        ComponentSpec(
+            R7_PATHWAY_COMPONENT,
+            AnnotationEquals("cell_types", R7_PATHWAY_TYPES),
+            ComponentRole.PROCESSING,
+            "R7's medulla partners (Dm8, Dm9, Tm5): the UV and colour pathway.",
+            BiologicalStatus.ANATOMICAL,
         ),
         ComponentSpec(
             "visual_projection",

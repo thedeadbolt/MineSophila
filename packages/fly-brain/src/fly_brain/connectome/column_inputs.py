@@ -29,7 +29,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.connectome.graph import ConnectomeGraph
-from fly_brain.connectome.retinotopy import receptor_channel
+from fly_brain.connectome.retinotopy import column_positions, receptor_channel
 from fly_brain.connectome.tables import NeuronTable, SynapseTable
 
 #: Template neuron IDs start here, above every MaleCNS v1.0 body ID (the largest is 1.57e9).
@@ -90,6 +90,61 @@ def photoreceptor_template(
     return template
 
 
+CoveringCells = dict[tuple[str, Column, str, str], int]
+
+
+def covering_template(
+    graph: ConnectomeGraph,
+    photoreceptor_columns: Mapping[int, Column],
+    cell_columns: Mapping[int, Column],
+    *,
+    minimum_count: int,
+) -> tuple[dict[str, dict[str, int]], CoveringCells]:
+    """Partners that span several columns (no column of their own: Dm8, Dm9, for R7).
+
+    Returns, per channel and target type, the mean synapse count from one reconstructed
+    photoreceptor to cells of that type (types under ``minimum_count`` dropped), and for each
+    (side, column, channel, type) the cell a real photoreceptor there sends most synapses to:
+    the cell covering that column."""
+    neurons, synapses = graph.neurons, graph.synapses
+    types = dict(zip(neurons.neuron_ids.tolist(), neurons.cell_types.tolist(), strict=True))
+    sides = dict(zip(neurons.neuron_ids.tolist(), neurons.sides.tolist(), strict=True))
+    photoreceptors = {
+        body: channel
+        for body in photoreceptor_columns
+        if body in types and (channel := receptor_channel(str(types[body]))) is not None
+    }
+    totals: dict[str, dict[str, int]] = {channel: {} for channel in CHANNELS}
+    strongest: dict[tuple[str, Column, str, str], tuple[int, int]] = {}
+    for source, target, count in zip(
+        synapses.source_ids.tolist(),
+        synapses.target_ids.tolist(),
+        synapses.counts.tolist(),
+        strict=True,
+    ):
+        channel = photoreceptors.get(source)
+        if channel is None or target in cell_columns or target in photoreceptors:
+            continue
+        if target not in types or sides.get(target) != sides.get(source):
+            continue
+        name = str(types[target])
+        totals[channel][name] = totals[channel].get(name, 0) + int(count)
+        key = (str(sides[source]), photoreceptor_columns[source], channel, name)
+        if key not in strongest or int(count) > strongest[key][1]:
+            strongest[key] = (int(target), int(count))
+    counts = {c: sum(1 for v in photoreceptors.values() if v == c) for c in CHANNELS}
+    means = {
+        channel: {
+            name: mean
+            for name, total in sorted(totals[channel].items())
+            if counts[channel] and (mean := round(total / counts[channel])) >= minimum_count
+        }
+        for channel in CHANNELS
+    }
+    covering = {key: cell for key, (cell, _) in strongest.items() if key[3] in means[key[2]]}
+    return means, covering
+
+
 @dataclass(frozen=True)
 class TemplatedGraph:
     graph: ConnectomeGraph
@@ -105,10 +160,14 @@ def add_template_photoreceptors(
     photoreceptor_columns: Mapping[int, Column],
     cell_columns: Mapping[int, Column],
     template: Mapping[str, Mapping[str, int]],
+    *,
+    covering: tuple[Mapping[str, Mapping[str, int]], CoveringCells] | None = None,
 ) -> TemplatedGraph:
     """Bring every column of ``grid`` (per side, (n, 2) axial hexes) to ``PER_COLUMN``
-    photoreceptors per channel with template ones wired by ``template``. A template
-    photoreceptor whose column has none of its target types is not added."""
+    photoreceptors per channel with template ones wired by ``template``, and, with
+    ``covering`` (``covering_template``), to the multi-column cell that covers the nearest
+    column with a real photoreceptor of that channel. A template photoreceptor with no
+    partner at all is not added."""
     neurons, synapses = graph.neurons, graph.synapses
     if neurons.neuron_ids.size and int(neurons.neuron_ids.max()) >= TEMPLATE_ID_BASE:
         raise ValueError("template IDs would collide with the graph's body IDs")
@@ -131,6 +190,29 @@ def add_template_photoreceptors(
             cells.setdefault((str(sides[body]), column), {}).setdefault(
                 str(types[body]), []
             ).append(body)
+    covering_counts: Mapping[str, Mapping[str, int]] = {}
+    covering_cells: CoveringCells = {}
+    if covering is not None:
+        covering_counts, covering_cells = covering
+    nearby: dict[tuple[str, str, str], tuple[NDArray[np.float64], list[int]]] = {}
+    for (side, column, channel, name), cell in covering_cells.items():
+        positions, found_cells = nearby.setdefault((side, channel, name), (np.zeros((0, 2)), []))
+        nearby[(side, channel, name)] = (
+            np.vstack([positions, column_positions(np.asarray([column]))]),
+            [*found_cells, cell],
+        )
+
+    def covering_partners(side: str, column: Column, channel: str) -> list[tuple[int, int]]:
+        found: list[tuple[int, int]] = []
+        here = column_positions(np.asarray([column]))[0]
+        for name, count in covering_counts.get(channel, {}).items():
+            entry = nearby.get((side, channel, name))
+            if entry is None:
+                continue
+            positions, found_cells = entry
+            found.append((found_cells[int(np.argmin(((positions - here) ** 2).sum(-1)))], count))
+        return found
+
     new_ids: list[int] = []
     new_types: list[str] = []
     new_sides: list[str] = []
@@ -155,7 +237,7 @@ def add_template_photoreceptors(
                     (target, count)
                     for name, count in template.get(channel, {}).items()
                     for target in local.get(name, [])
-                ]
+                ] + covering_partners(side, column, channel)
                 if not partners or channel not in exemplar:
                     continue
                 for _ in range(max(0, PER_COLUMN[channel] - have[channel])):

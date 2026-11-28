@@ -239,3 +239,46 @@ def test_the_column_map_drives_every_ommatidium_through_its_columns_photorecepto
     assert mapping.method == "eye-column-template-v1"
     assert mapping.details["drive"]["L"]["ommatidia_used"] == 2
     assert mapping.details["drive"]["R"]["columns_matched"] == 2
+
+
+def test_template_r7s_reach_the_multi_column_cell_covering_them() -> None:
+    from fly_brain.connectome.column_inputs import covering_template
+
+    # Real R7s in columns (0, 0) and (4, 0) feed two Dm8 cells (20, 21), which span several
+    # columns and so have no column of their own. Columns (1, 0) and (3, 0) have no R7.
+    ids = np.array([1, 2, 10, 11, 12, 13, 20, 21])
+    types = np.array(["R7y", "R7p", "L3", "L3", "L3", "L3", "Dm8a", "Dm8a"])
+    graph = ConnectomeGraph(
+        ConnectomeRelease("fixture", "1", "78" * 32, "fixture://r7", "CC0"),
+        NeuronTable(
+            neuron_ids=ids,
+            cell_types=types,
+            classes=np.array(["visual"] * 2 + ["optic"] * 6),
+            neuropils=np.full(8, ""),
+            neurotransmitters=np.array(["histamine"] * 2 + ["acetylcholine"] * 6),
+            sides=np.full(8, "L"),
+        ),
+        SynapseTable(np.array([1, 2]), np.array([20, 21]), np.array([24, 20])),
+    )
+    photoreceptors = {1: (0.0, 0.0), 2: (4.0, 0.0)}
+    cells = {10: (0.0, 0.0), 11: (1.0, 0.0), 12: (3.0, 0.0), 13: (4.0, 0.0)}
+    counts, covering = covering_template(graph, photoreceptors, cells, minimum_count=5)
+    assert counts == {"R1_6": {}, "R7": {"Dm8a": 22}, "R8": {}}  # mean of 24 and 20
+
+    result = add_template_photoreceptors(
+        graph,
+        {"L": np.array([[0.0, 0.0], [1.0, 0.0], [3.0, 0.0], [4.0, 0.0]])},
+        photoreceptors,
+        cells,
+        {"R1_6": {}, "R7": {}, "R8": {}},
+        covering=(counts, covering),
+    )
+
+    synapses = result.graph.synapses
+    added = {
+        result.columns[int(s)]: int(t)
+        for s, t in zip(synapses.source_ids, synapses.target_ids, strict=True)
+        if s >= TEMPLATE_ID_BASE
+    }
+    assert added == {(1.0, 0.0): 20, (3.0, 0.0): 21}  # each the nearest real R7's Dm8
+    assert set(synapses.counts[synapses.source_ids >= TEMPLATE_ID_BASE].tolist()) == {22}
