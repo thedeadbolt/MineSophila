@@ -57,12 +57,16 @@ def test_wilson_interval_brackets_the_rate() -> None:
     assert wilson(0, 0) == (0.0, 1.0)
 
 
-def test_breakdown_counts_detections_and_false_alarms_per_group() -> None:
+def test_breakdown_uses_the_standard_metrics_per_group() -> None:
+    from fly_brain.tasks.perception_score import unit_direction
+
     groups = np.array(["a", "a", "a", "b", "b", "b"])
     visible = np.array([True, True, False, True, False, False])
-    seen = np.array([True, False, True, True, False, False])
-    error = np.array([10.0, np.nan, np.nan, 30.0, np.nan, np.nan])
-    rows = {row.group: row for row in breakdown(groups, seen, visible, error)}
+    seen = np.array([0.9, 0.2, 0.9, 0.9, 0.1, 0.1])
+    truth = unit_direction(np.zeros(6), np.zeros(6))
+    # Frame 1 is missed with a 50 degree error: the standard scores it anyway.
+    predicted = unit_direction(np.array([10.0, 50.0, 0.0, 30.0, 0.0, 0.0]), np.zeros(6))
+    rows = {row.group: row for row in breakdown(groups, seen, predicted, truth, visible)}
     assert (rows["a"].visible, rows["a"].detected, rows["a"].absent, rows["a"].false_alarms) == (
         2,
         1,
@@ -70,8 +74,10 @@ def test_breakdown_counts_detections_and_false_alarms_per_group() -> None:
         1,
     )
     assert rows["a"].detection_rate == pytest.approx(0.5)
+    assert rows["a"].azimuth_error_median == pytest.approx(30.0)  # median of 10 and 50
     assert rows["b"].false_alarm_rate == pytest.approx(0.0)
-    assert rows["b"].bearing_error_median == pytest.approx(30.0)
+    assert rows["b"].azimuth_error_median == pytest.approx(30.0)
+    assert rows["b"].elevation_error_median == pytest.approx(0.0)
 
 
 def test_worst_moments_pick_large_missed_honey_and_confident_false_alarms() -> None:

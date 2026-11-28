@@ -469,8 +469,18 @@ def test_train_perception_writes_a_run_with_test_scores(tmp_path: Path) -> None:
     )
 
     report = json.loads((run / "report.json").read_text())
-    assert report["test"]["frames"] > 0
-    assert set(report["test"]) >= {"seen_balanced_accuracy", "bearing_error_deg"}
+    # Endgame E1d: the standard metrics, with the pre-E1d ones kept as "legacy".
+    assert report["test"]["legacy"]["frames"] > 0
+    assert set(report["test"]["legacy"]) >= {"seen_balanced_accuracy", "bearing_error_deg"}
+    assert set(report["test"]["standard"]) >= {
+        "detection_rate",
+        "false_alarm_rate",
+        "azimuth_error_deg_median",
+        "elevation_error_deg_median",
+        "angular_error_deg_median",
+        "by_distance",
+    }
+    assert report["model"]["direction"] == "3d"
     assert (run / "checkpoint.npz").is_file()
 
 

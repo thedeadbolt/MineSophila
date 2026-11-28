@@ -447,6 +447,11 @@ class CachedClipDataset:
                 result[row, : stop - start] = True
         return result
 
+    def padded_frame_index(self, split: str) -> NDArray[np.int64]:
+        """Each padded (B, T) position's frame index, as ``batch(split)`` lays clips out; -1
+        for padding. Any per-frame label can be gathered through it (endgame E1d)."""
+        return self._padded(split, np.arange(self.frame_count, dtype=np.int64), -1)
+
     def _padded(self, split: str, values: NDArray[Any], fill: object) -> NDArray[Any]:
         """``values`` (frames,) laid out like ``batch(split)`` (B, T)."""
         selected = [index for index, value in enumerate(self.splits) if value == split]

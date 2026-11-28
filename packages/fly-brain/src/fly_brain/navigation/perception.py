@@ -125,6 +125,7 @@ class CnnPerception:
             float(out.bearing_deg[0]),
             float(out.distance_blocks[0]),
             np.asarray(out.clearance_blocks[0], dtype=np.float32),
+            float(out.elevation_deg[0]),
         )
 
 

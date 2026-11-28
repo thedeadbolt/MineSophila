@@ -18,7 +18,7 @@ from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.policy import Agent, Encoder, EndToEndPolicy
-from fly_brain.live.reach import eye_distance, reached
+from fly_brain.live.reach import eye_distance, honey_bearing, reached
 from fly_brain.live.reflex import AvoidanceReflex
 from fly_brain.navigation.types import Observation as NavigationObservation
 from honey_factory_tools.control import Command, ControlError, Observation
@@ -189,6 +189,30 @@ def _bearing(direction: NDArray[np.float32]) -> float:
     degrees, positive to the right (as ``yaw_error_deg``)."""
     vector = np.asarray(direction, np.float64)
     return float(np.degrees(np.arctan2(vector[1], vector[0])))
+
+
+def _elevation(direction: NDArray[np.float32]) -> float:
+    """The honey elevation a policy reported, degrees above the horizon (endgame E1d)."""
+    vector = np.asarray(direction, np.float64)
+    return float(np.degrees(np.arctan2(vector[2], np.hypot(vector[0], vector[1]))))
+
+
+def _true_bearing(observation: Observation) -> dict[str, float | None]:
+    """The honey's true azimuth and elevation, as the mod labels clip frames
+    (``live.reach.honey_bearing``); None without truth."""
+    truth = observation.truth
+    empty: dict[str, float | None] = {"true_azimuth_deg": None, "true_elevation_deg": None}
+    if not isinstance(truth, dict):
+        return empty
+    position, centre, yaw = truth.get("position"), truth.get("target_center"), truth.get("yaw")
+    if not isinstance(position, list) or not isinstance(centre, list):
+        return empty
+    if not isinstance(yaw, int | float):
+        return empty
+    azimuth, elevation, _ = honey_bearing(
+        cast(list[float], position), float(yaw), cast(list[float], centre)
+    )
+    return {"true_azimuth_deg": azimuth, "true_elevation_deg": elevation}
 
 
 def _yaw(observation: Observation) -> float | None:
@@ -434,6 +458,8 @@ def run_episode(
                 **_scoring_fields(observation),
                 "presence": output.presence_probability,
                 "bearing_deg": _bearing(output.direction),
+                "elevation_deg": _elevation(output.direction),
+                **_true_bearing(observation),
                 "forward": command.forward,
                 "turn_rate": command.turn_rate,
                 "pitch_rate": command.pitch_rate,

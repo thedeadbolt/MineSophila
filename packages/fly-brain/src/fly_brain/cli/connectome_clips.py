@@ -81,6 +81,7 @@ from fly_brain.models import (
     ConnectomeClipModel,
     ConnectomeModelConfig,
     TemporalBatch,
+    TemporalPrediction,
     train_connectome_clips,
 )
 from fly_brain.models.connectome_clips import (
@@ -99,6 +100,7 @@ from fly_brain.models.temporal import RecurrentTrainingConfig
 from fly_brain.tasks.action_eval import summarize_seeds
 from fly_brain.tasks.breakdown import by_distance, scene_intervals
 from fly_brain.tasks.memory import state_memory
+from fly_brain.tasks.perception_score import in_view, score_perception
 from fly_brain.tasks.stage_signal import PrincipalProjection, decodability_interval
 
 
@@ -592,6 +594,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
             training_target_batch(test, trained_targets.presence, trained_targets.mask),
             threshold,
         ),
+        # Endgame E1d: the standard perception metrics, comparable across every model.
+        "test_standard": standard_clip_score(dataset, "test", test_prediction, test, threshold),
         "test": evaluate_temporal(test_prediction, test, threshold),
         "test_visible": evaluate_temporal(test_prediction, test, threshold, visible),
         "test_occluded": evaluate_temporal(test_prediction, test, threshold, occluded),
@@ -1217,6 +1221,38 @@ def probe_state_memory_command(args: argparse.Namespace) -> int:
     starts = cast(dict[str, dict[str, Any]], report["starts"])
     print(json.dumps({start: value["horizon"] for start, value in starts.items()}))
     return 0
+
+
+def standard_clip_score(
+    dataset: CachedClipDataset,
+    split: str,
+    prediction: TemporalPrediction,
+    batch: TemporalBatch,
+    threshold: float,
+) -> dict[str, Any]:
+    """The standard perception metrics (endgame E1d, ``tasks.perception_score``) of a clip
+    model's presence and direction readout on ``split``: at 0.5, and at the model's selected
+    threshold beside it. Frames are lined up through the padding by frame index."""
+    index = np.asarray(dataset.padded_frame_index(split))
+    mask = np.asarray(batch.time_mask, np.bool_) & (index >= 0)
+    frames = index[mask]
+    offsets = np.asarray(dataset.offsets, dtype=np.int64)
+    scenes = np.asarray(dataset.scene_ids)[np.searchsorted(offsets, frames, side="right") - 1]
+    inputs = (
+        np.asarray(prediction.presence_probability)[mask],
+        np.asarray(prediction.direction)[mask],
+        np.asarray(dataset.direction, np.float64)[frames],
+        in_view(
+            np.asarray(dataset.visible, np.bool_)[frames],
+            np.asarray(dataset.visible_degrees, np.float64)[frames],
+        ),
+        np.asarray(dataset.distance, np.float64)[frames],
+    )
+    return {
+        "at_0.5": score_perception(*inputs, threshold=0.5, scene_ids=scenes),
+        "at_selected_threshold": score_perception(*inputs, threshold=threshold, scene_ids=scenes),
+        "selected_threshold": float(threshold),
+    }
 
 
 def knockout_actions_command(args: argparse.Namespace) -> int:

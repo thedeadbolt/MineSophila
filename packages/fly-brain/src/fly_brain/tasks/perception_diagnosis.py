@@ -22,11 +22,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fly_brain.tasks.breakdown import DISTANCE_BANDS
+from fly_brain.tasks.perception_score import IN_VIEW_MIN_DEGREES, score_perception
 
 #: PANORAMA_310: 310 degrees over 2480 pixels; equal-area at the horizon.
 DEG_PER_PIXEL = 310.0 / 2480.0
 #: The teacher's sighting rule: a honey of 2.5 degrees or more counts as in view.
-SEEN_MIN_DEGREES = 2.5
+SEEN_MIN_DEGREES = IN_VIEW_MIN_DEGREES
 #: Fly-eye image rows (of 64) that see the floor near the fly, and the sky.
 FLOOR_ROWS = slice(54, 62)
 SKY_ROWS = slice(2, 10)
@@ -129,6 +130,10 @@ def wilson(successes: int, trials: int, z: float = 1.96) -> tuple[float, float]:
 
 @dataclass(frozen=True)
 class Row:
+    """One group's standard perception metrics (``tasks.perception_score``, endgame E1d):
+    detection and false alarms, and direction errors on every in-view frame, detected or
+    not."""
+
     group: str
     visible: int
     detected: int
@@ -137,38 +142,51 @@ class Row:
     absent: int
     false_alarms: int
     false_alarm_rate: float | None
-    bearing_error_median: float | None
+    azimuth_error_median: float | None
+    elevation_error_median: float | None
+    angular_error_median: float | None
 
 
 def breakdown(
     groups: Sequence[str] | NDArray[np.str_],
-    seen: NDArray[np.bool_],
+    seen_probability: NDArray[np.floating],
+    predicted_direction: NDArray[np.floating] | None,
+    true_direction: NDArray[np.floating],
     visible: NDArray[np.bool_],
-    bearing_error: NDArray[np.floating],
 ) -> list[Row]:
-    """Detection rate (seen | visible), false-alarm rate (seen | not visible) and the median
-    bearing error of detected honey, per group, in order of first appearance."""
+    """The standard metrics per group, in order of first appearance. ``visible`` is the
+    standard in-view rule (``perception_score.in_view``); ``predicted_direction`` None scores
+    detection only."""
     keys = np.asarray(groups).astype(str)
-    seen, visible = np.asarray(seen, np.bool_), np.asarray(visible, np.bool_)
-    error = np.asarray(bearing_error, np.float64)
+    seen = np.asarray(seen_probability, np.float64)
+    view = np.asarray(visible, np.bool_)
+    truth = np.asarray(true_direction, np.float64)
     rows: list[Row] = []
     for key in dict.fromkeys(keys.tolist()):
         mask = keys == key
-        shown, absent = mask & visible, mask & ~visible
-        detected, alarms = int((shown & seen).sum()), int((absent & seen).sum())
-        errors = error[shown & seen]
-        errors = errors[np.isfinite(errors)]
+        score = score_perception(
+            seen[mask],
+            None if predicted_direction is None else np.asarray(predicted_direction)[mask],
+            truth[mask],
+            view[mask],
+            np.full(int(mask.sum()), np.nan),
+        )
+        shown, absent = int(score["in_view_frames"]), int(score["not_in_view_frames"])
+        detected = round((score["detection_rate"] or 0.0) * shown)
+        alarms = round((score["false_alarm_rate"] or 0.0) * absent)
         rows.append(
             Row(
                 key,
-                int(shown.sum()),
+                shown,
                 detected,
-                detected / int(shown.sum()) if shown.any() else None,
-                wilson(detected, int(shown.sum())),
-                int(absent.sum()),
+                score["detection_rate"],
+                wilson(detected, shown),
+                absent,
                 alarms,
-                alarms / int(absent.sum()) if absent.any() else None,
-                float(np.median(errors)) if errors.size else None,
+                score["false_alarm_rate"],
+                score["azimuth_error_deg_median"],
+                score["elevation_error_deg_median"],
+                score["angular_error_deg_median"],
             )
         )
     return rows
@@ -190,20 +208,26 @@ def worst_moments(
 
 
 def markdown_table(rows: Sequence[Row], title: str) -> str:
+    """The standard metrics as a table; direction errors are medians over every in-view
+    tick, detected or not."""
+
     def pct(value: float | None) -> str:
         return "—" if value is None else f"{100 * value:.0f}%"
 
+    def deg(value: float | None) -> str:
+        return "—" if value is None else f"{value:.0f}°"
+
     lines = [
-        f"| {title} | Honey in view (ticks) | Detected | 95% interval | No honey (ticks) "
-        "| False alarms | Bearing error (median) |",
-        "|---|---|---|---|---|---|---|",
+        f"| {title} | In view (ticks) | Detected | 95% interval | Not in view (ticks) "
+        "| False alarms | Azimuth error | Elevation error | 3D error |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
         low, high = row.detection_interval
         interval = f"{100 * low:.0f}-{100 * high:.0f}%" if row.visible else "—"
-        error = "—" if row.bearing_error_median is None else f"{row.bearing_error_median:.0f}°"
         lines.append(
             f"| {row.group} | {row.visible} | {pct(row.detection_rate)} | {interval} "
-            f"| {row.absent} | {pct(row.false_alarm_rate)} | {error} |"
+            f"| {row.absent} | {pct(row.false_alarm_rate)} | {deg(row.azimuth_error_median)} "
+            f"| {deg(row.elevation_error_median)} | {deg(row.angular_error_median)} |"
         )
     return "\n".join(lines)

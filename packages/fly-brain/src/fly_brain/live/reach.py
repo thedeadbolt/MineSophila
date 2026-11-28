@@ -32,3 +32,23 @@ def reached(
     reach_blocks: float = REACH_BLOCKS,
 ) -> bool:
     return visible_pixels > 0 and eye_distance(feet, honey_centre) <= reach_blocks
+
+
+def honey_bearing(
+    feet: Sequence[float], yaw_deg: float, honey_centre: Sequence[float]
+) -> tuple[float, float, float]:
+    """Where the honey's centre lies from the fly, exactly as the mod labels clip frames
+    (``ClipLabels.bearing``): degrees right of its facing, degrees above the horizon from the
+    eye, and blocks from the eye. Minecraft's facing at yaw 0 is +z, and its right is -x."""
+    dx = float(honey_centre[0]) - float(feet[0])
+    dy = float(honey_centre[1]) - (float(feet[1]) + EYE_HEIGHT_BLOCKS)
+    dz = float(honey_centre[2]) - float(feet[2])
+    yaw = np.radians(yaw_deg)
+    forward = -np.sin(yaw) * dx + np.cos(yaw) * dz
+    right = -np.cos(yaw) * dx - np.sin(yaw) * dz
+    horizontal = float(np.hypot(dx, dz))
+    return (
+        float(np.degrees(np.arctan2(right, forward))),
+        float(np.degrees(np.arctan2(dy, horizontal))),
+        float(np.hypot(horizontal, dy)),
+    )

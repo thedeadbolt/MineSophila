@@ -551,7 +551,10 @@ def load_perception_run(run: Path) -> tuple[PerceptionCnn, PerceptionParameters]
     model = PerceptionCnn(
         (height, width),
         PerceptionCnnConfig(
-            tuple(int(w) for w in model_report["widths"]), int(model_report["feature_width"])
+            tuple(int(w) for w in model_report["widths"]),
+            int(model_report["feature_width"]),
+            # Runs from before endgame E1d have no "direction": the bearing-only head.
+            str(model_report.get("direction", "bearing")),
         ),
     )
     return model, perception_parameters_from_numpy(values)

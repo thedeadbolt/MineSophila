@@ -120,3 +120,53 @@ def test_cnn_perception_turns_each_frame_into_a_percept() -> None:
     assert percept.honey_bearing_deg == pytest.approx(float(expected.bearing_deg[0]), abs=1e-4)
     assert percept.honey_distance == pytest.approx(float(expected.distance_blocks[0]), rel=1e-5)
     assert percept.clearance_blocks.shape == (18,)
+
+
+def test_the_3d_head_learns_elevation_as_well_as_azimuth() -> None:
+    # The blob's row gives the elevation: up in the image is up in the world.
+    rng = np.random.default_rng(3)
+    count = 512
+
+    def batch(seed: int) -> PerceptionBatch:
+        rng = np.random.default_rng(seed)
+        images = np.full((count, H, W, 3), 60, np.uint8)
+        azimuth = rng.uniform(-60.0, 60.0, count)
+        elevation = rng.uniform(-30.0, 30.0, count)
+        for i in range(count):
+            column = int((azimuth[i] + 90.0) / 180.0 * W)
+            row = int((30.0 - elevation[i]) / 60.0 * (H - 4)) + 2
+            images[i, row - 2 : row + 2, max(0, column - 2) : column + 2] = 250
+        a, e = np.radians(azimuth), np.radians(elevation)
+        direction = np.stack([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)], axis=1)
+        return PerceptionBatch(
+            images,
+            np.ones(count, np.bool_),
+            direction.astype(np.float32),
+            np.full(count, 4.0, np.float32),
+            np.full((count, 18), 6.0, np.float32),
+            np.ones(count, np.bool_),
+        )
+
+    del rng
+    model = PerceptionCnn((H, W), PerceptionCnnConfig(widths=(8, 16), feature_width=32))
+    assert model.config.direction == "3d"
+    train, test = batch(4), batch(5)
+    parameters, _ = train_perception_cnn(model, train, steps=400, batch_size=32, learning_rate=3e-3)
+    out = model.predict(parameters, test.images)
+
+    assert out.direction.shape == (count, 3)
+    np.testing.assert_allclose(np.linalg.norm(out.direction, axis=1), 1.0, atol=1e-5)
+    true_elevation = np.degrees(np.arcsin(test.direction[:, 2]))
+    assert np.median(np.abs(out.elevation_deg - true_elevation)) < 8.0
+
+
+def test_a_bearing_only_model_reports_zero_elevation() -> None:
+    model = PerceptionCnn(
+        (H, W), PerceptionCnnConfig(widths=(8, 16), feature_width=32, direction="bearing")
+    )
+    out = model.predict(model.initialize(0), synthetic(4, 0).images)
+    np.testing.assert_allclose(out.elevation_deg, 0.0)
+    np.testing.assert_allclose(out.direction[:, 2], 0.0)
+    np.testing.assert_allclose(
+        np.degrees(np.arctan2(out.direction[:, 1], out.direction[:, 0])), out.bearing_deg, atol=1e-4
+    )

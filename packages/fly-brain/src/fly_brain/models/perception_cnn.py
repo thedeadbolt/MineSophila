@@ -6,7 +6,10 @@ The convolutional encoder is the CNN + GRU's (3x3, stride-2 layers, then a dense
 flattened map, so where something is in the image survives), without the GRU: perception is
 per frame, and memory is the navigator's (path integration). Four heads:
 - **seen:** a logit, trained against whether any honey pixel is visible;
-- **bearing:** a unit 2-vector (forward, right), trained on frames with the honey visible;
+- **direction:** a unit 3-vector (forward, right, up), trained on frames with the honey
+  visible (endgame E1d: azimuth and elevation, the standard metrics' input). Runs trained
+  before E1d have the old bearing head, a unit 2-vector (forward, right), and load with
+  ``direction="bearing"``: their elevation is 0;
 - **distance:** log blocks, on the same frames;
 - **clearance:** the 9 wall and 9 drop rays, as a fraction of 6 blocks.
 
@@ -14,6 +17,7 @@ It is trained supervised on the true labels the clip caches hold, not by imitati
 teacher: the controller is rules."""
 
 from dataclasses import dataclass
+from functools import partial
 from typing import NamedTuple
 
 import jax
@@ -23,13 +27,27 @@ from numpy.typing import NDArray
 
 CLEARANCE_RAYS = 18
 CLEARANCE_MAX_BLOCKS = 6.0
-_OUTPUTS = 1 + 2 + 1 + CLEARANCE_RAYS
 
 
 @dataclass(frozen=True)
 class PerceptionCnnConfig:
     widths: tuple[int, ...] = (16, 32, 64, 64)  # one 3x3 stride-2 layer each
     feature_width: int = 128
+    #: "3d": a (forward, right, up) direction head; "bearing": the pre-E1d (forward, right).
+    direction: str = "3d"
+
+    def __post_init__(self) -> None:
+        if self.direction not in {"3d", "bearing"}:
+            raise ValueError("direction must be '3d' or 'bearing'")
+
+    @property
+    def direction_width(self) -> int:
+        return 3 if self.direction == "3d" else 2
+
+    @property
+    def outputs(self) -> int:
+        """seen, direction, log distance, clearance rays."""
+        return 1 + self.direction_width + 1 + CLEARANCE_RAYS
 
 
 class PerceptionParameters(NamedTuple):
@@ -79,9 +97,11 @@ class PerceptionBatch:
 @dataclass(frozen=True)
 class PerceptionOutputs:
     seen_probability: NDArray[np.float32]
-    bearing_deg: NDArray[np.float32]  # positive right
+    bearing_deg: NDArray[np.float32]  # azimuth, positive right
     distance_blocks: NDArray[np.float32]
     clearance_blocks: NDArray[np.float32]  # (N, 18)
+    direction: NDArray[np.float32]  # (N, 3) unit (forward, right, up)
+    elevation_deg: NDArray[np.float32]  # positive up; 0 for a bearing-only model
 
 
 def _forward(parameters: PerceptionParameters, images: jax.Array) -> jax.Array:
@@ -127,8 +147,8 @@ class PerceptionCnn:
             jax.random.normal(keys[-2], (self.flat_width, feature))
             * np.sqrt(2.0 / self.flat_width),
             jnp.zeros(feature),
-            jax.random.normal(keys[-1], (feature, _OUTPUTS)) * np.sqrt(1.0 / feature),
-            jnp.zeros(_OUTPUTS),
+            jax.random.normal(keys[-1], (feature, self.config.outputs)) * np.sqrt(1.0 / feature),
+            jnp.zeros(self.config.outputs),
         )
 
     def predict(
@@ -141,15 +161,23 @@ class PerceptionCnn:
                 for i in range(0, images.shape[0], chunk)
             ]
         ).astype(np.float64)
+        width = self.config.direction_width
         seen = 1.0 / (1.0 + np.exp(-raw[:, 0]))
-        bearing = np.degrees(np.arctan2(raw[:, 2], raw[:, 1]))
-        distance = np.exp(np.clip(raw[:, 3], -3.0, 4.0))
-        clearance = CLEARANCE_MAX_BLOCKS / (1.0 + np.exp(-raw[:, 4:]))
+        vector = raw[:, 1 : 1 + width]
+        if width == 2:
+            vector = np.concatenate([vector, np.zeros((len(vector), 1))], axis=1)
+        vector = vector / np.maximum(np.linalg.norm(vector, axis=1, keepdims=True), 1e-12)
+        bearing = np.degrees(np.arctan2(vector[:, 1], vector[:, 0]))
+        elevation = np.degrees(np.arctan2(vector[:, 2], np.hypot(vector[:, 0], vector[:, 1])))
+        distance = np.exp(np.clip(raw[:, 1 + width], -3.0, 4.0))
+        clearance = CLEARANCE_MAX_BLOCKS / (1.0 + np.exp(-raw[:, 2 + width :]))
         return PerceptionOutputs(
             seen.astype(np.float32),
             bearing.astype(np.float32),
             distance.astype(np.float32),
             clearance.astype(np.float32),
+            vector.astype(np.float32),
+            elevation.astype(np.float32),
         )
 
 
@@ -161,6 +189,7 @@ def _loss(
     distance: jax.Array,
     clearance: jax.Array,
     clearance_mask: jax.Array,
+    width: int = 3,
 ) -> jax.Array:
     raw = _forward(parameters, images)
     seen_loss = jnp.mean(
@@ -168,13 +197,14 @@ def _loss(
     )
     visible = seen.astype(jnp.float32)
     count = jnp.maximum(visible.sum(), 1.0)
-    vector = raw[:, 1:3] / (jnp.linalg.norm(raw[:, 1:3], axis=1, keepdims=True) + 1e-6)
-    target = direction[:, :2] / (jnp.linalg.norm(direction[:, :2], axis=1, keepdims=True) + 1e-6)
+    w = width
+    vector = raw[:, 1 : 1 + w] / (jnp.linalg.norm(raw[:, 1 : 1 + w], axis=1, keepdims=True) + 1e-6)
+    target = direction[:, :w] / (jnp.linalg.norm(direction[:, :w], axis=1, keepdims=True) + 1e-6)
     bearing_loss = jnp.sum(visible * (1.0 - jnp.sum(vector * target, axis=1))) / count
     distance_loss = (
-        jnp.sum(visible * jnp.abs(raw[:, 3] - jnp.log(jnp.maximum(distance, 0.1)))) / count
+        jnp.sum(visible * jnp.abs(raw[:, 1 + w] - jnp.log(jnp.maximum(distance, 0.1)))) / count
     )
-    near = jax.nn.sigmoid(raw[:, 4:])
+    near = jax.nn.sigmoid(raw[:, 2 + w :])
     labelled = clearance_mask.astype(jnp.float32)[:, None]
     clearance_loss = jnp.sum(
         labelled * jnp.abs(near - clearance / CLEARANCE_MAX_BLOCKS)
@@ -195,7 +225,7 @@ def train_perception_cnn(
     parameters = model.initialize(seed)
     first = jax.tree.map(jnp.zeros_like, parameters)
     second = jax.tree.map(jnp.zeros_like, parameters)
-    step_fn = jax.jit(jax.value_and_grad(_loss))
+    step_fn = jax.jit(jax.value_and_grad(partial(_loss, width=model.config.direction_width)))
     rng = np.random.default_rng(seed)
     losses: list[float] = []
     for step in range(1, steps + 1):

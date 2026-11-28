@@ -507,3 +507,14 @@ def test_traces_record_the_bearing_perception_reported() -> None:
     assert "bearing_deg" in row
     assert row["bearing_deg"] is not None
     assert -180.0 <= float(row["bearing_deg"]) <= 180.0
+
+
+def test_traces_record_azimuth_and_elevation_reported_and_true() -> None:
+    """Endgame E1d: the standard metrics score elevation as well as azimuth."""
+    result = episode(FakeConnection(8.0), FakeAgent(0.0), max_steps=2, reach_distance=1.5)
+    row = result.trace[0]
+    assert row["elevation_deg"] == pytest.approx(0.0)  # FakeAgent reports (1, 0, 0)
+    assert row["true_azimuth_deg"] is not None
+    assert row["true_elevation_deg"] is not None
+    # The honey's centre is level with the feet plus 0.5; the eye is 1.62 up: below the eye.
+    assert float(row["true_elevation_deg"]) < 0.0

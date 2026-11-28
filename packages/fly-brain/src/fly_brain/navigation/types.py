@@ -32,13 +32,16 @@ class Observation:
 
 @dataclass(frozen=True)
 class Percept:
-    """What perception reports. ``honey_seen`` is a probability; ``honey_bearing_deg`` is
-    positive to the right; ``clearance_blocks`` holds 9 wall then 9 drop distances."""
+    """What perception reports. ``honey_seen`` is a probability; ``honey_bearing_deg`` is the
+    azimuth, positive to the right, and ``honey_elevation_deg`` the elevation, positive up
+    (None when the perception has no elevation; endgame E1d); ``clearance_blocks`` holds 9 wall
+    then 9 drop distances."""
 
     honey_seen: float
     honey_bearing_deg: float
     honey_distance: float | None
     clearance_blocks: NDArray[np.float32]
+    honey_elevation_deg: float | None = None
 
     def free_blocks(self) -> NDArray[np.float64]:
         """Per ray, the nearer of wall and drop."""

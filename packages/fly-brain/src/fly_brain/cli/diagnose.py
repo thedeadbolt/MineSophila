@@ -18,7 +18,7 @@ import argparse
 import json
 import subprocess
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -30,6 +30,7 @@ from fly_brain.cli.live import eye_image_function, load_perception_run
 from fly_brain.cli.perception import seen_labels
 from fly_brain.datasets import CachedClipDataset
 from fly_brain.datasets.clips import load_panorama
+from fly_brain.live.reach import honey_bearing
 from fly_brain.live.video import STRIP_ROWS
 from fly_brain.models.perception_cnn import PerceptionCnn, PerceptionParameters
 from fly_brain.tasks.perception_diagnosis import (
@@ -44,6 +45,7 @@ from fly_brain.tasks.perception_diagnosis import (
     size_deg_from_pixels,
     worst_moments,
 )
+from fly_brain.tasks.perception_score import angles_deg, unit_direction
 
 #: Training frames sampled for the floor groups and the coverage table (every n-th).
 TRAIN_STRIDE = 4
@@ -64,6 +66,8 @@ class Ticks:
     size_deg: NDArray[np.float64]
     distance: NDArray[np.float64]
     true_bearing: NDArray[np.float64]
+    elevation: NDArray[np.float64]  # reported; NaN when the source has none
+    true_elevation: NDArray[np.float64]
     floor: NDArray[np.int64]
     sky: NDArray[np.float64]
     honey_height: NDArray[np.float64]
@@ -74,8 +78,13 @@ class Ticks:
         return self.size_deg >= SEEN_MIN_DEGREES
 
     @property
-    def bearing_error(self) -> NDArray[np.float64]:
-        return np.abs((self.bearing - self.true_bearing + 180.0) % 360.0 - 180.0)
+    def predicted_direction(self) -> NDArray[np.float64]:
+        """(forward, right, up); a source without elevation counts as level."""
+        return unit_direction(self.bearing, np.nan_to_num(self.elevation, nan=0.0))
+
+    @property
+    def true_direction(self) -> NDArray[np.float64]:
+        return unit_direction(self.true_bearing, np.nan_to_num(self.true_elevation, nan=0.0))
 
 
 def _video_size(path: Path) -> tuple[int, int]:
@@ -108,6 +117,19 @@ def video_frames(path: Path, indexes: list[int] | None = None) -> Iterator[NDArr
 
 def full_resolution(frame: NDArray[np.uint8]) -> NDArray[np.uint8]:
     return np.repeat(np.repeat(frame, VIDEO_SCALE, axis=0), VIDEO_SCALE, axis=1)
+
+
+def _truth_angles(row: Mapping[str, Any]) -> tuple[float, float]:
+    """The honey's true azimuth and elevation at a trace row, as the mod labels clip frames
+    (``live.reach.honey_bearing``), from the recorded pose and honey centre (works for runs
+    recorded before the trace had them)."""
+    keys = ("x", "y", "z", "yaw", "honey_x", "honey_y", "honey_z")
+    values = [row.get(k) for k in keys]
+    if any(not isinstance(v, int | float) for v in values):
+        return float("nan"), float("nan")
+    x, y, z, yaw, hx, hy, hz = (float(cast(float, v)) for v in values)
+    azimuth, elevation, _ = honey_bearing((x, y, z), yaw, (hx, hy, hz))
+    return azimuth, elevation
 
 
 def _float(value: Any) -> float:
@@ -157,9 +179,12 @@ def live_ticks(
             out = model.predict(parameters, images)
             seen = out.seen_probability.astype(np.float64)
             bearing = out.bearing_deg.astype(np.float64)
+            elevation = out.elevation_deg.astype(np.float64)
         else:
             seen = np.array([_float(r.get("presence")) for r in trace])
             bearing = np.array([_float(r.get("bearing_deg")) for r in trace])
+            elevation = np.array([_float(r.get("elevation_deg")) for r in trace])
+        truth = [_truth_angles(r) for r in trace]
         floor_colour, sky_colour = (
             image_context(images) if len(images) else (np.zeros((count, 3)), np.zeros((count, 3)))
         )
@@ -172,7 +197,9 @@ def live_ticks(
             np.array([_float(r.get("visible_pixels")) for r in trace])
         ).tolist()
         columns["distance"] += [_float(r.get("distance")) for r in trace]
-        columns["true_bearing"] += [_float(r.get("yaw_error_deg")) for r in trace]
+        columns["true_bearing"] += [a for a, _ in truth]
+        columns["elevation"] += elevation.tolist()
+        columns["true_elevation"] += [e for _, e in truth]
         columns["sky"] += sky_colour.mean(-1).tolist()
         columns["honey_height"] += [_float(record.get("honey_height_blocks"))] * count
         columns["reported"] += [_float(r.get("presence")) for r in trace]
@@ -214,6 +241,8 @@ def live_ticks(
         floats("size_deg"),
         floats("distance"),
         floats("true_bearing"),
+        floats("elevation"),
+        floats("true_elevation"),
         ints("floor"),
         floats("sky"),
         floats("honey_height"),
@@ -277,7 +306,9 @@ def training_side(
             bearing=out.bearing_deg.astype(np.float64),
             size_deg=np.where(visible[test], np.maximum(degrees, SEEN_MIN_DEGREES), degrees),
             distance=np.asarray(dataset.distance, np.float64)[test],
-            true_bearing=np.degrees(np.arctan2(direction[:, 1], direction[:, 0])),
+            true_bearing=angles_deg(direction)[0],
+            elevation=out.elevation_deg.astype(np.float64),
+            true_elevation=angles_deg(direction)[1],
             floor=groups.assign(test_floor),
             sky=test_sky.mean(-1),
             honey_height=np.full(len(test), np.nan),
@@ -287,13 +318,16 @@ def training_side(
 
 
 def _tables(ticks: Ticks, groups: FloorGroups | None) -> dict[str, list[Row]]:
-    seen, visible, error = ticks.seen >= 0.5, ticks.visible, ticks.bearing_error
+    seen, visible = ticks.seen, ticks.visible
+    error = (ticks.predicted_direction, ticks.true_direction)
     order = np.argsort(ticks.floor, kind="stable")
     floor_names = np.array(
         [groups.label(int(f)) if groups is not None else str(f) for f in ticks.floor]
     )
     tables = {
-        "Floor": breakdown(floor_names[order], seen[order], visible[order], error[order]),
+        "Floor": breakdown(
+            floor_names[order], seen[order], error[0][order], error[1][order], visible[order]
+        ),
         "Distance (blocks)": _ordered(
             [distance_band(d) if np.isfinite(d) else "no honey in scene" for d in ticks.distance],
             seen, visible, error, ["0-6", "6-10", "10-16", "16+", "no honey in scene"],
@@ -313,12 +347,12 @@ def _tables(ticks: Ticks, groups: FloorGroups | None) -> dict[str, list[Row]]:
 
 def _ordered(
     keys: list[str],
-    seen: NDArray[np.bool_],
+    seen: NDArray[np.float64],
     visible: NDArray[np.bool_],
-    error: NDArray[np.float64],
+    error: tuple[NDArray[np.float64], NDArray[np.float64]],
     order: list[str],
 ) -> list[Row]:
-    rows = {row.group: row for row in breakdown(keys, seen, visible, error)}
+    rows = {row.group: row for row in breakdown(keys, seen, error[0], error[1], visible)}
     return [rows[k] for k in order if k in rows]
 
 
@@ -509,9 +543,11 @@ def diagnose_perception_command(args: argparse.Namespace) -> int:
         _fidelity(ticks, perception is not None),
         f"- **Honey in view:** {SEEN_MIN_DEGREES}° or more (the teacher's sighting rule). "
         "Live sizes come from visible pixels at 0.125° a pixel (exact at the horizon).",
-        "- **Detected** = reported seen ≥ 0.5 while in view. **False alarm** = seen ≥ 0.5 "
-        "with no honey in view. **Bearing error** = |reported - true| on detected ticks "
-        "(true: to the honey block's centre).",
+        "- **Metrics:** the standard perception metrics (`tasks.perception_score`, ADR 0040). "
+        "**Detected** = seen ≥ 0.5 while in view; **false alarm** = seen ≥ 0.5 with no honey "
+        "in view. **Azimuth, elevation and 3D errors** are medians over **every in-view tick, "
+        "detected or not**, against the honey block's centre as the mod labels it. A source "
+        "with no elevation (pre-E1d runs, bearing-only models) is scored as level.",
         "- **Floor groups** are colour clusters of the floor in the fly-eye image (receptor "
         "values R1-6, R7, R8), fit on the training frames; F0 is the darkest. See `floors.png`.",
         "",

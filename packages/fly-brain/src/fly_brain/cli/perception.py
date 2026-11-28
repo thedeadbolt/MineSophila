@@ -18,10 +18,12 @@ from fly_brain.models.perception_cnn import (
     PerceptionBatch,
     PerceptionCnn,
     PerceptionCnnConfig,
+    PerceptionOutputs,
     perception_metrics,
     perception_parameters_to_numpy,
     train_perception_cnn,
 )
+from fly_brain.tasks.perception_score import in_view, score_perception
 
 PERCEPTION_FORMAT = "fly-brain-perception-cnn-v1"
 
@@ -62,6 +64,26 @@ def perception_batch(
     )
 
 
+def standard_score(
+    dataset: CachedClipDataset, batch: PerceptionBatch, outputs: PerceptionOutputs
+) -> dict[str, Any]:
+    """The standard perception metrics (endgame E1d) of ``outputs`` on ``batch``'s frames."""
+    rows = np.asarray(batch.rows, dtype=np.int64)
+    visible = np.asarray(dataset.visible, np.bool_)[rows]
+    degrees = np.asarray(dataset.visible_degrees, np.float64)[rows]
+    offsets = np.asarray(dataset.offsets, dtype=np.int64)
+    clip = np.searchsorted(offsets, rows, side="right") - 1
+    scenes = np.asarray(dataset.scene_ids)[clip]
+    return score_perception(
+        outputs.seen_probability,
+        outputs.direction,
+        np.asarray(dataset.direction, np.float64)[rows],
+        in_view(visible, degrees),
+        np.asarray(dataset.distance, np.float64)[rows],
+        scene_ids=scenes,
+    )
+
+
 def train_perception_command(args: argparse.Namespace) -> int:
     config = cast(dict[str, Any], json.loads(args.config.read_text()))
     if config.get("format") != PERCEPTION_FORMAT:
@@ -78,7 +100,9 @@ def train_perception_command(args: argparse.Namespace) -> int:
         model = PerceptionCnn(
             (int(frames.shape[1]), int(frames.shape[2])),
             PerceptionCnnConfig(
-                tuple(int(w) for w in model_config["widths"]), int(model_config["feature_width"])
+                tuple(int(w) for w in model_config["widths"]),
+                int(model_config["feature_width"]),
+                str(model_config.get("direction", "3d")),
             ),
         )
         min_degrees = float(training.get("seen_min_degrees", 0.0))
@@ -91,12 +115,18 @@ def train_perception_command(args: argparse.Namespace) -> int:
             learning_rate=float(training["learning_rate"]),
             seed=seed,
         )
-        scores: dict[str, dict[str, float]] = {}
+        scores: dict[str, dict[str, Any]] = {}
         for split in ("validation", "test"):
             batch = perception_batch(dataset, frames, split, min_degrees=min_degrees)
-            scores[split] = perception_metrics(
-                model.predict(parameters, batch.image_array()), batch
-            )
+            outputs = model.predict(parameters, batch.image_array())
+            scores[split] = {
+                # Endgame E1d: the standard metrics (tasks.perception_score), on the standard
+                # in-view rule, whatever the training label was.
+                "standard": standard_score(dataset, batch, outputs),
+                # The pre-E1d metrics, kept for comparison with earlier runs: mean azimuth
+                # error on frames with the training label, seen balanced accuracy.
+                "legacy": perception_metrics(outputs, batch),
+            }
         report: dict[str, Any] = {
             "format": "fly-brain-perception-report-v1",
             "git_revision": git_revision(),
@@ -105,6 +135,7 @@ def train_perception_command(args: argparse.Namespace) -> int:
                 "kind": "perception_cnn",
                 "image_shape": list(model.image_shape),
                 "widths": list(model.config.widths),
+                "direction": model.config.direction,
                 "feature_width": model.config.feature_width,
                 "panorama": dataset.metadata.get("panorama"),
             },
@@ -122,7 +153,7 @@ def train_perception_command(args: argparse.Namespace) -> int:
             args.run_dir / "checkpoint.npz", perception_parameters_to_numpy(parameters), report
         )
         (args.run_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-        print(json.dumps(scores["test"], indent=2))
+        print(json.dumps(scores["test"]["legacy"], indent=2))
         code = 0
     finally:
         finish_run(args.run_dir, manifest, exit_code=code)
