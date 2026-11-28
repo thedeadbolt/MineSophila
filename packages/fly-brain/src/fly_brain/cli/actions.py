@@ -25,6 +25,7 @@ from fly_brain.adapters.honey_factory import CONTEXT_NAMES
 from fly_brain.cli.common import COMPARED_ACTION_COLUMNS, git_revision
 from fly_brain.datasets import CachedClipDataset
 from fly_brain.datasets.clips import load_panorama
+from fly_brain.datasets.eye_image import EYE_IMAGE_CHANNELS
 from fly_brain.experiments import save_checkpoint
 from fly_brain.experiments.runs import finish_run, start_run
 from fly_brain.models import (
@@ -188,6 +189,14 @@ def _finish(
     if manifest is not None:
         finish_run(args.run_dir, manifest, exit_code=0)
     return 0
+
+
+def panorama_input_kind(panorama: Mapping[str, Any]) -> str:
+    """What a CNN + GRU's image cache holds: the RGB panorama, or the fly-eye image
+    (``derive-eye-image``, its channels the three receptor types)."""
+    if list(panorama.get("channels", [])) == list(EYE_IMAGE_CHANNELS):
+        return "fly_eye_image"
+    return "panorama_rgb"
 
 
 def scored(
@@ -419,7 +428,7 @@ def train_cnn_gru_actions_command(args: argparse.Namespace) -> int:
         "dataset": dataset.metadata,
         "model": {
             "kind": "cnn_gru_teacher_action_imitation",
-            "input_kind": "panorama_rgb",
+            "input_kind": panorama_input_kind(cast(dict[str, Any], dataset.metadata["panorama"])),
             "panorama": dataset.metadata["panorama"],
             **asdict(cnn_config),
             "action_scales": config.action_scales,

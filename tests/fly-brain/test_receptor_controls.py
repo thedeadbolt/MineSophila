@@ -436,3 +436,11 @@ def test_the_live_eye_image_encoder_builds_the_row_derive_eye_image_caches() -> 
     assert row.shape == (2 * 4 * 3 + 1,)
     np.testing.assert_array_equal(row[:-1], expected)
     assert row[-1] == 2.0
+
+
+def test_a_cnn_reports_whether_it_read_the_panorama_or_the_fly_eye_image() -> None:
+    from fly_brain.cli.actions import panorama_input_kind
+
+    assert panorama_input_kind({"factor": 20, "shape": [5, 64, 124, 3]}) == "panorama_rgb"
+    eye = {"shape": [5, 64, 128, 3], "channels": ["R1_6", "R7", "R8"]}
+    assert panorama_input_kind(eye) == "fly_eye_image"
