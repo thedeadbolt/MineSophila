@@ -313,3 +313,16 @@ def test_wall_following_only_lets_go_once_closer_than_where_it_started() -> None
 
     closer = situation(percept(), (30.0, 4.0))  # way clear and closer: let go
     assert follow.propose(closer) is None
+
+
+def test_a_corner_between_the_fly_and_a_remembered_honey_is_followed_not_avoided() -> None:
+    # Scene 1 of the Bug2 run: the honey hidden 1.8 blocks away behind a corner, 64 degrees
+    # left; the corner is 0.25 blocks ahead and on the left; the right is open. Avoid used to
+    # turn the fly away and go_to_goal back, forever. Follow the corner round instead.
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=-64.0, distance=1.8), still())
+    corner = blocked(range(0, 5), 0.25)
+
+    navigator.act(percept(clearance=corner), still())
+
+    assert navigator.last_behaviour == "follow_wall"

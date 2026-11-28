@@ -163,6 +163,15 @@ class AvoidCollision:
         rays = np.asarray(situation.percept.clearance_blocks, dtype=np.float64)
         walls, drops = rays[:RAYS], rays[RAYS:]
         goal = situation.goal
+        if (
+            goal is not None
+            and not situation.honey_in_view
+            and drops[AHEAD_RAY] >= self.drop_blocks
+        ):
+            # A remembered goal: FollowWall takes the fly round the obstacle (it only steers
+            # along open rays); turning away here fought GoToGoal turning back, forever.
+            self._side = 0
+            return None
         heading_to_goal = (
             situation.honey_in_view and goal is not None and goal[1] <= self.heading_check_blocks
         )
