@@ -96,3 +96,27 @@ def test_parameters_round_trip_through_numpy() -> None:
         model.predict(restored, images).clearance_blocks,
         model.predict(parameters, images).clearance_blocks,
     )
+
+
+def test_cnn_perception_turns_each_frame_into_a_percept() -> None:
+    from fly_brain.navigation.perception import CnnPerception
+    from fly_brain.navigation.types import Observation
+
+    model = PerceptionCnn((H, W), PerceptionCnnConfig(widths=(8, 16), feature_width=16))
+    parameters = model.initialize(0)
+    images = synthetic(2, 5).images
+    calls: list[tuple[int, ...]] = []
+
+    def to_image(frame: np.ndarray) -> np.ndarray:
+        calls.append(frame.shape)
+        return images[0]
+
+    perception = CnnPerception(model, parameters, to_image)
+    percept = perception.perceive(Observation(np.zeros((8, 8, 3), np.uint8), {}))
+
+    expected = model.predict(parameters, images[:1])
+    assert calls == [(8, 8, 3)]
+    assert percept.honey_seen == pytest.approx(float(expected.seen_probability[0]))
+    assert percept.honey_bearing_deg == pytest.approx(float(expected.bearing_deg[0]), abs=1e-4)
+    assert percept.honey_distance == pytest.approx(float(expected.distance_blocks[0]), rel=1e-5)
+    assert percept.clearance_blocks.shape == (18,)

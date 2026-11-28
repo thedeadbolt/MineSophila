@@ -1,10 +1,13 @@
 """Perceptions for modular navigation (ADR 0038)."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
 import numpy as np
+from numpy.typing import NDArray
 
+from fly_brain.models.perception_cnn import PerceptionCnn, PerceptionParameters
 from fly_brain.navigation.interfaces import Perception
 from fly_brain.navigation.types import CLEARANCE_MAX_BLOCKS, RAYS, Observation, Percept
 
@@ -98,3 +101,27 @@ class SmoothedPerception:
                 held.honey_seen, held.honey_bearing_deg, held.honey_distance, raw.clearance_blocks
             )
         return raw
+
+
+@dataclass
+class CnnPerception:
+    """The learned perception (navigation A, step 6): ``to_image`` turns a frame into the
+    fly-eye image the network was trained on, and the network reports the percept. Per frame:
+    memory is the navigator's (path integration)."""
+
+    model: PerceptionCnn
+    parameters: PerceptionParameters
+    to_image: Callable[[NDArray[np.uint8]], NDArray[np.uint8]]
+
+    def reset(self) -> None:
+        return None
+
+    def perceive(self, observation: Observation) -> Percept:
+        image = np.asarray(self.to_image(observation.frame), dtype=np.uint8)[None]
+        out = self.model.predict(self.parameters, image)
+        return Percept(
+            float(out.seen_probability[0]),
+            float(out.bearing_deg[0]),
+            float(out.distance_blocks[0]),
+            np.asarray(out.clearance_blocks[0], dtype=np.float32),
+        )

@@ -62,8 +62,14 @@ from fly_brain.models import (
 )
 from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
 from fly_brain.models.connectome_clips import without_egocentric
+from fly_brain.models.perception_cnn import (
+    PerceptionCnn,
+    PerceptionCnnConfig,
+    perception_parameters_from_numpy,
+)
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
 from fly_brain.navigation.factory import default_factory
+from fly_brain.navigation.perception import CnnPerception
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -535,6 +541,31 @@ def _turn_sign(seed: int, scene_index: int) -> float:
     return float(np.random.default_rng([seed, scene_index]).choice([-1.0, 1.0]))
 
 
+def _cnn_perception(args: argparse.Namespace, config: Mapping[str, Any]) -> CnnPerception:
+    """Navigation A step 6: a train-perception run behind the Perception interface, sampling
+    the fly-eye image live as derive-eye-image did for its training cache."""
+    run = Path(str(config["run_dir"]))
+    values, _ = load_checkpoint(run / "checkpoint.npz")
+    report = cast(dict[str, Any], json.loads((run / "report.json").read_text()))
+    model_report = cast(dict[str, Any], report["model"])
+    height, width = (int(v) for v in model_report["image_shape"])
+    model = PerceptionCnn(
+        (height, width),
+        PerceptionCnnConfig(
+            tuple(int(w) for w in model_report["widths"]), int(model_report["feature_width"])
+        ),
+    )
+    eye = _live_eye(args)
+    grid = fly_eye_grid(sensor_layout(args.layout_cache).directions, height, width)
+    encoder = EyeImageEncoder(eye, np.asarray(eye.sm.valid, np.bool_), grid, ())
+
+    def to_image(frame: NDArray[np.uint8]) -> NDArray[np.uint8]:
+        pixels = encoder.encode(frame, {})
+        return np.rint(pixels).clip(0, 255).astype(np.uint8).reshape(height, width, 3)
+
+    return CnnPerception(model, perception_parameters_from_numpy(values), to_image)
+
+
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
     policy: StepPolicy | None = None
@@ -547,7 +578,9 @@ def run_live_command(args: argparse.Namespace) -> int:
         args.run_dir = Path(policy_config["run_dir"])
     if policy_config.get("policy") != "end_to_end":
         # ADR 0038: a modular policy, built from its config; no trained end-to-end model.
-        policy = default_factory().build(policy_config, context=vars(args))
+        factory = default_factory()
+        factory.register_perception("cnn", lambda config, context: _cnn_perception(args, config))
+        policy = factory.build(policy_config, context=vars(args))
         controller = _LiveController(
             f"modular:{args.policy.stem}",
             PanoramaEncoder(1, ()),

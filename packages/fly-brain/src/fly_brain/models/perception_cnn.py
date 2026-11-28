@@ -96,6 +96,9 @@ def _forward(parameters: PerceptionParameters, images: jax.Array) -> jax.Array:
     return feature @ parameters.head_weights + parameters.head_bias
 
 
+_FORWARD = jax.jit(_forward)
+
+
 @dataclass(frozen=True)
 class PerceptionCnn:
     image_shape: tuple[int, int]
@@ -131,7 +134,7 @@ class PerceptionCnn:
     def predict(
         self, parameters: PerceptionParameters, images: NDArray[np.uint8], chunk: int = 256
     ) -> PerceptionOutputs:
-        apply = jax.jit(_forward)
+        apply = _FORWARD
         raw = np.concatenate(
             [
                 np.asarray(apply(parameters, jnp.asarray(images[i : i + chunk])))

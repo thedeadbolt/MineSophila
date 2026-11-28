@@ -90,5 +90,7 @@ def test_every_shipped_policy_config_builds_or_names_a_run() -> None:
         assert config.get("purpose"), path.name
         if config["policy"] == "end_to_end":
             assert config["run_dir"].startswith("/"), path.name
+        elif config["perception"]["kind"] == "cnn":  # built by run-live, which has the eye
+            assert config["perception"]["run_dir"].startswith("/"), path.name
         else:
             default_factory().build(config)

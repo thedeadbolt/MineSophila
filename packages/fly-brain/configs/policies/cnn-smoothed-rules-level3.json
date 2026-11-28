@@ -1,0 +1,6 @@
+{
+  "policy": "modular",
+  "purpose": "Navigation A step 7: the perception CNN on the fly-eye image (level 3, seed 0) behind the smoothing decorator, the rule navigator as controller.",
+  "perception": {"kind": "cnn", "run_dir": "/mnt/fastvault/minesophila/runs/perception/cnn-eye-level3-s0", "smooth": {"hold_ticks": 2, "bearing_keep": 0.5}},
+  "controller": {"kind": "rules"}
+}
