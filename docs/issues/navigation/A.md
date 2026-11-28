@@ -15,6 +15,41 @@
   - otherwise explore: scan, then walk toward open space;
   - always: when a wall or drop is close ahead, turn toward the most open direction.
 
+**Observed in the live viewer (user, 2026-11-28),** for the end-to-end CNN + GRU on level 3:
+- it reaches a honey that is close with no wall in between;
+- it walks toward a visible honey with a stutter;
+- it quickly loses the honey behind walls, then walks in a rough straight line until the
+  episode ends. It has no memory of where the honey is.
+
+**Additions for these:**
+- **Goal memory by path integration:** the honey's position relative to the fly, kept
+  current from the fly's own turning and walking (as insects do), not just its bearing.
+- **Wall following (Bug2):** when a wall blocks the way to the remembered goal, follow the
+  wall until the way toward the goal is clear again.
+- **Smoothing as a decorator:** `SmoothedPerception` wraps any perception and filters the
+  seen probability and bearing over a few ticks. The controller turns first and walks once
+  it faces the honey.
+
+**Plan (agreed 2026-11-28), following the class diagram of ADR 0038.** Each step is
+verified before the next.
+
+| # | Step | OOP piece | Verified by |
+|---|---|---|---|
+| 1 | `Behaviour` protocol (`propose(percept, memory, free) -> Command or None`). `AvoidCollision`, `ApproachHoney`, `FollowWall` (Bug2), `GoToGoal`, `Explore` each a class; `RuleNavigator` holds an ordered list, first answer wins. `GoalMemory` keeps the honey's position by path integration | Strategy; chain of responsibility (subsumption) | unit tests per behaviour and for the stack, including a scripted pillar scene |
+| 2 | `SmoothedPerception` wraps any `Perception` | Decorator | smoothing test |
+| 3 | `EndToEndPolicy` wraps today's encoder and agent, so `run_episode` has one path, `policy.step(observation)`. The CNN + GRU and the connectome run through it unchanged | Adapter | the existing episode and run-live tests pass unchanged |
+| 4 | `PolicyFactory` with a registry: a JSON config names the policy, perception and controller; `run-live --policy config.json` replaces `--navigator` and the if-chain over run formats. Configs for oracle + rules, cnn + rules, end-to-end CNN + GRU and end-to-end connectome | Registry, factory, dependency injection | factory tests; each config builds |
+| 5 | Controller ceiling: oracle + rules, live on level 3 | an experiment is a config | reached count above the end-to-end 4/20; the trace names the behaviour at each tick |
+| 6 | `CnnPerception`: a network on the fly-eye image reporting honey seen, bearing and distance, and 18 clearance rays; trained supervised on the true labels (`train-perception`) | a new Strategy behind `Perception` | offline: seen balanced accuracy, bearing error, clearance error |
+| 7 | Real result: cnn + smoothing + rules, live on level 3 and level 1 | an experiment is a config | level 3 against 4/20; level 1 stays near 19/20 |
+| 8 | ADR 0038 updated to the final structure; the class diagram matched to the code; this issue resolved | — | — |
+
+**Later:** the `ConnectomePerception` adapter, and a learned controller: one more Strategy
+each, nothing else changes.
+
+**Success bar (proposed):** at least 10/20 on level 3 with the CNN perception, and at least
+17/20 on level 1.
+
 **Why.** It is how NeuroMechFly v2 builds its trained visual task (a CNN extracts object
 direction and distance, a separate controller acts; Fig. 5) and how most robots navigate.
 Every part can be tested on its own, and it does not need a copyable teacher (issue B).
