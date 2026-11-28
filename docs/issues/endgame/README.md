@@ -75,13 +75,13 @@ decision; no issue is skipped.
 
 | # | Issue | Gate | Status |
 |---|---|---|---|
-| [E1](E1.md) | **Map the eye onto the connectome's full column grid:** 879 and 892 columns against 863 ommatidia per side; one-to-one matching; every column driven, with measured-average weights where the photoreceptors are not reconstructed | 1,726 of 1,726 ommatidia drive the connectome; tests | open |
+| [E1](E1.md) | **Map the eye onto the connectome's full column grid:** 879 and 892 columns against 863 ommatidia per side; one-to-one matching; every column driven, with measured-average weights where the photoreceptors are not reconstructed | 1,726 of 1,726 ommatidia drive the connectome; tests | **done** (ADR 0039) |
 | [E2](E2.md) | **How many scenes per level (1–4):** a learning curve on the CNN, then generation in batches | N per level, from the curve's stopping rule set in advance | open |
 | [E3](E3.md) | Build the connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Tests; parity between the training path and the live path | open |
 | [E4](E4.md) | Train it: a pilot for the step cost, then the full budget | Loss falls; no saturation | open |
 | [E5](E5.md) | Offline gate against the CNN, plus the hold test | Detection ≥ 0.95 per distance band 0–16, false alarms ≤ 5%, bearing ≤ 10°, no collapse | open |
 | [E6](E6.md) | Live development runs (seed 777): level 1, then levels 2–4 | Level 1 ≥ 19/20, aiming for 20/20 | open |
-| [E7](E7.md) | Final evaluation on held-out seeds, then the write-up | Every condition with intervals; ADR 0039, results, presentation | open |
+| [E7](E7.md) | Final evaluation on held-out seeds, then the write-up | Every condition with intervals; ADR 0040, results, presentation | open |
 | [E8](E8.md) | Could, only after E7 | — | open |
 
 ## Already done and kept

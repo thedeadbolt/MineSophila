@@ -1,130 +1,72 @@
 <template>
-  <main class="eye-encoding-slide localization-outputs">
+  <main class="eye-encoding-slide vision-outputs">
     <header class="eye-encoding-heading">
-      <span class="section-kicker">04 · Process / model outputs</span>
-      <h2>What does <em>each model return?</em></h2>
+      <span class="section-kicker">04 · Process / predictions</span>
+      <h2>Can it see honey? <em>Which way?</em></h2>
     </header>
 
     <div class="prediction-panels">
-      <section class="prediction-panel">
-        <h3>Visibility score</h3>
-        <p>A continuous sigmoid score from <strong>0 to 1</strong>. Higher scores indicate stronger evidence of visible honey.</p>
-        <figure class="score-example">
-          <figcaption>Example</figcaption>
-          <div class="score-scale" role="img" aria-label="A score of 0.78 is above the example threshold of 0.60">
-            <i class="score-marker"><b>0.78</b></i>
-            <i class="score-threshold"><span>0.60 threshold</span></i>
-            <span class="score-zero">0</span><span class="score-one">1</span>
-          </div>
-        </figure>
-        <div class="score-decisions">
-          <div><small>Below threshold</small><strong>Not visible</strong></div>
-          <div><small>At or above threshold</small><strong>Visible</strong></div>
+      <section>
+        <h3>Visibility</h3>
+        <p>Each model returns a continuous score between 0 and 1.</p>
+        <div class="score-scale" role="img" aria-label="A higher example score is above the selected threshold and is classified as visible">
+          <span class="scale-start">0</span><span class="scale-end">1</span>
+          <span class="score-threshold">Cutoff</span>
+          <span class="score-marker">Model score</span>
         </div>
+        <div class="score-decisions"><span>Below cutoff · <b>not visible</b></span><span>At or above · <b>visible</b></span></div>
+        <p>Choose the cutoff by balanced accuracy on validation. Use it unchanged on test scenes.</p>
+        <div class="score-formula">Balanced accuracy = (detection rate + correct rejection rate) / 2</div>
       </section>
 
-      <section class="prediction-panel">
-        <h3>Direction</h3>
-        <p>A normalized <strong>3D vector</strong> in camera coordinates.</p>
-        <figure class="direction-example" role="img" aria-label="A predicted bearing plotted against the camera's forward, right and up axes">
-          <div class="direction-rays" aria-hidden="true">
-            <i class="axis-up"><span>Up</span></i>
-            <i class="axis-right"><span>Right</span></i>
-            <i class="axis-forward"><span>Forward</span></i>
-            <i class="prediction-ray"><span>Predicted direction</span></i>
-          </div>
-        </figure>
-        <div class="direction-coordinates">(forward, right, up)</div>
+      <section>
+        <h3>Horizontal bearing</h3>
+        <p>An angle relative to the fly’s forward direction.</p>
+        <div class="bearing-diagram" role="img" aria-label="A camera with a forward ray at zero degrees and a predicted ray pointing right">
+          <i class="bearing-origin"></i><i class="bearing-forward"></i><i class="bearing-predicted"></i>
+          <span class="bearing-axis-label">Forward · 0°</span>
+          <span class="bearing-ray-label">Predicted direction</span>
+        </div>
+        <div class="bearing-sources">
+          <span><b>CNNs</b> · angle from the predicted direction pair</span>
+          <span><b>MaleCNS</b> · direction decoded from projection neurons</span>
+        </div>
       </section>
     </div>
+
+    <footer class="vision-output-note">The fly-eye CNN also estimates target distance and 18 wall/drop clearances for navigation.</footer>
   </main>
 </template>
 
 <style scoped>
-.localization-outputs { grid-template-rows: auto auto; align-content: center; gap: 1.45rem; }
-.prediction-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; }
-
-.prediction-panel {
-  display: flex;
-  flex-direction: column;
-  padding: 1.2rem 1.35rem;
-  border: 1px solid #3a3a30;
-  border-radius: .35rem;
-  background: #111310;
-}
-
-.prediction-panel h3 { margin: 0; color: var(--ink); font-size: 1.35rem; font-weight: 700; }
-.prediction-panel p { margin: .45rem 0 0; color: #d0d2c8; font-size: .94rem; line-height: 1.35; }
-.prediction-panel p strong { color: var(--ink); }
-.score-example, .direction-example { margin: 0; }
-.score-example { min-height: 10.5rem; padding: 1rem .2rem 0; }
-.score-example figcaption { color: #bfc2b8; font-size: .78rem; }
-
-.score-scale {
-  position: relative;
-  height: .55rem;
-  margin-top: 2.75rem;
-  border-radius: .35rem;
-  background: linear-gradient(90deg, #3b4036 60%, #9d772a 60%);
-}
-
-.score-scale i { position: absolute; top: 50%; font-style: normal; }
-.score-marker { left: 78%; width: .8rem; height: .8rem; border-radius: 50%; background: #ffc44c; transform: translate(-50%, -50%); }
-.score-marker b { position: absolute; bottom: 1rem; left: 50%; color: #ffc44c; font-size: 1.42rem; transform: translateX(-50%); }
-.score-threshold { left: 60%; height: 1.15rem; border-left: 1px dashed var(--ink); transform: translateY(-50%); }
-.score-threshold span,
-.score-zero, .score-one { position: absolute; top: 1.35rem; color: #d0d2c8; font-size: .8rem; white-space: nowrap; }
-.score-threshold span { transform: translateX(-50%); }
-.score-zero { left: 0; }
-.score-one { right: 0; }
-
-.score-decisions {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  padding-top: .7rem;
-  border-top: 1px solid #3a3a30;
-}
-
-.score-decisions small { display: block; color: #c0c2ba; font-size: .8rem; }
-.score-decisions strong { display: block; color: var(--ink); font-size: 1.06rem; }
-.score-decisions > div:last-child strong { color: #ffc44c; }
-.direction-example { display: grid; flex: 1; align-items: center; min-height: 10.5rem; }
-.direction-rays { position: relative; width: 100%; height: 10rem; }
-.direction-rays i {
-  position: absolute;
-  bottom: 2.3rem;
-  left: 26%;
-  height: 1px;
-  width: var(--ray-length);
-  color: #b7bcb2;
-  background: currentColor;
-  transform: rotate(var(--ray-angle));
-  transform-origin: left center;
-}
-
-.direction-rays i span {
-  position: absolute;
-  left: calc(100% + .36rem);
-  top: 0;
-  font-size: .78rem;
-  font-style: normal;
-  white-space: nowrap;
-  transform: rotate(calc(-1 * var(--ray-angle))) translateY(-50%);
-  transform-origin: left top;
-}
-
-.direction-rays .axis-up { --ray-angle: -90deg; --ray-length: 5rem; }
-.direction-rays .axis-right { --ray-angle: 19deg; --ray-length: 7rem; }
-.direction-rays .axis-forward { --ray-angle: -13deg; --ray-length: 8.3rem; }
-.direction-rays .prediction-ray { --ray-angle: -37deg; --ray-length: 8rem; height: 2px; color: #ffc44c; }
-.prediction-ray::after {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  content: '';
-  border-block: .24rem solid transparent;
-  border-left: .42rem solid currentColor;
-  transform: translateY(-50%);
-}
-.direction-coordinates { padding-top: .7rem; border-top: 1px solid #3a3a30; font: .95rem/1.2 ui-monospace, monospace; color: #ffc44c; }
+.vision-outputs { grid-template-rows: auto auto auto; align-content: center; gap: 1.2rem; }
+.prediction-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.prediction-panels section { padding: 1.05rem 1.25rem; border: 1px solid #3b3d33; border-radius: .3rem; background: #111310; }
+.prediction-panels h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
+.prediction-panels p, .vision-output-note { margin: .38rem 0 0; color: #c0c2ba; font-size: .88rem; line-height: 1.4; }
+.score-scale { position: relative; height: .5rem; margin: 4.05rem .2rem 3.05rem; border-radius: .4rem; background: linear-gradient(90deg, #48493d 54%, #b58b37 54%); }
+.score-scale span { position: absolute; color: #c0c2ba; font-size: .77rem; white-space: nowrap; }
+.scale-start, .scale-end { top: .8rem; }
+.scale-start { left: 0; }
+.scale-end { right: 0; }
+.score-scale .score-threshold, .score-scale .score-marker { transform: translateX(-50%); }
+.score-threshold { left: 54%; top: .9rem; }
+.score-threshold::before { position: absolute; bottom: 100%; left: 50%; height: .65rem; border-left: 1px dashed #f4f1e9; content: ''; }
+.score-scale .score-marker { left: 78%; bottom: 1.1rem; color: #ffc44c; font-weight: 700; }
+.score-marker::after { position: absolute; top: calc(100% + .15rem); left: 50%; width: .74rem; aspect-ratio: 1; border-radius: 50%; background: currentColor; content: ''; transform: translateX(-50%); }
+.score-decisions, .bearing-sources { display: grid; gap: .4rem; padding: .65rem 0 .35rem; border-top: 1px solid #3a3a30; color: #c0c2ba; font-size: .8rem; }
+.score-decisions { grid-template-columns: 1fr 1fr; }
+.score-decisions b, .bearing-sources b { color: var(--ink); }
+.score-decisions span:last-child b { color: #ffc44c; }
+.score-formula { margin-top: .48rem; color: #efc56a; font-size: .74rem; }
+.bearing-diagram { position: relative; height: 7.6rem; margin: .45rem 0 0; }
+.bearing-origin, .bearing-forward, .bearing-predicted { position: absolute; left: 27%; bottom: 1.1rem; }
+.bearing-origin { width: .45rem; aspect-ratio: 1; border-radius: 50%; background: #f4f1e9; transform: translate(-50%,50%); }
+.bearing-forward, .bearing-predicted { height: 1px; width: 5rem; transform-origin: left; }
+.bearing-forward { transform: rotate(-90deg); border-top: 1px dashed #d0d2c8; }
+.bearing-predicted { transform: rotate(-38deg); background: #ffc44c; }
+.bearing-predicted::after { position: absolute; right: 0; top: 50%; border-left: .4rem solid #ffc44c; border-block: .2rem solid transparent; transform: translateY(-50%); content: ''; }
+.bearing-diagram span { position: absolute; font-size: .78rem; white-space: nowrap; }
+.bearing-axis-label { left: 27%; bottom: 6.2rem; transform: translateX(-50%); }
+.bearing-ray-label { left: calc(27% + 4.3rem); bottom: 4.15rem; color: #ffc44c; }
 </style>

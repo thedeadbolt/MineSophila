@@ -550,45 +550,81 @@ title: Section · Process
 <SectionDivider section="process" />
 
 ---
-title: The Two Localization Models
+title: Three Vision Models
 ---
 
 <LocalizationModels />
 
 <!--
-Minecraft provides the frame at a fixed camera pose. Each model runs once on its input.
-The RGB CNN applies three convolution layers, then uses global mean and max pooling and
-a linear output layer. The fly-eye model links up to six neighbours within 7.5° on the
-same eye, using only the viewing angles. It combines nearby signals to predict honey
-coverage at each site, and weights the sites' viewing directions by that coverage to
-estimate a direction. It pools the site logits for the visibility score. The separate
-connectome experiment uses MaleCNS synapses to carry receptor signals through the optic lobe.
-Next show how to read both models’ outputs.
+This chapter compares vision before the fly has to act. The RGB CNN is the RGB
+control. The fly-eye CNN uses the same CNN design on a 64 x 128 x 3 raster of
+R1–6, R7 and R8 responses. Same architecture, input dimensions, supervision and
+data are the proposed controlled comparison. Match the view directions and document
+the resampling at the boundaries. The fly-eye raster shown is generated from the same
+Level 4 capture using the repository eye encoder. CNN design: four stride-2 3x3
+convolutions with ReLU; 128 features; 325,622 parameters with all current heads.
+The MaleCNS model uses the receptor samples as inputs to the biological graph.
+The older static RGB CNN and angular-neighbour spatial model belong to an earlier study.
 -->
 
 ---
-title: What Each Model Returns
+title: From the Eye to MaleCNS
+---
+
+<ConnectomeInputMap />
+
+<!--
+Follow the highlighted right-eye facet. The three values are real for the shown frame.
+The column drawing is schematic. The revised mapping aligns the complete MaleCNS
+column grid with each simulated eye, using the outline, dorsal rim and mirror symmetry.
+One-to-one assignment uses all eye samples. In the current implementation under
+development, missing photoreceptors are represented by templates whose within-column
+synapse counts are estimated from the reconstructed cells. Verify the actual cache
+manifest and provenance when filling in results.
+-->
+
+---
+title: The MaleCNS Visual Circuit
+---
+
+<ConnectomeVisualCircuit />
+
+<!--
+The planned vision-only circuit includes mapped photoreceptors, lamina L1–L5,
+selected medulla relays, optic-lobe columns and visual projection neurons (VPNs).
+Fixed directed MaleCNS connections supply the topology. The staged configuration
+uses ≥5 synapses per edge and adds cell types supplying ≥0.5% of pooled VPN input.
+It fits gains per presynaptic/postynaptic cell-type pair. The VPN activity feeds the
+honey readout. This tests the part of the circuit that sends visual information to
+the central brain before we evaluate navigation. Confirm the exact configuration
+used for the final runs, including retained regions and trainable parameter counts.
+-->
+
+---
+title: Visibility and Bearing Outputs
 ---
 
 <LocalizationOutputs />
 
 <!--
-Both models return a sigmoid score and a normalized 3D direction. A higher score means
-the model puts more weight on honey being visible. The score was not calibrated as an
-empirical probability. The values 0.78 and 0.60 illustrate thresholding. The benchmark selects
-a threshold on validation data for each model. The vector's components are forward, right and
-up in camera coordinates. Next compare these outputs with the simulator's labels.
+All three vision systems are evaluated on the same visibility and horizontal
+bearing labels. The CNN predicts a direction pair and uses atan2 to recover yaw.
+The connectome readout projects its direction to the horizontal plane for comparison.
+The score illustration is schematic. Select a cutoff per trained model on its
+validation split by balanced accuracy and freeze it for test and live evaluation.
+For reference, balanced accuracy is the mean of sensitivity and specificity.
+Keep the recorded detector cutoffs in the run metadata.
 -->
 
 ---
-title: Where Is the Honey?
+title: Ground Truth and Vision Scoring
 ---
 
 <main class="eye-encoding-slide honey-localization-slide">
   <header class="eye-encoding-heading">
-    <span class="section-kicker">04 · Process / localization</span>
-    <h2>Where is the <em>honey?</em></h2>
-    <p>Compare the predicted visibility and direction with labels from the simulator.</p>
+    <span class="section-kicker">04 · Process / ground truth</span>
+    <h2>How do we score <em>what it sees?</em></h2>
+    <p>The simulator supplies the same target labels for all three models.</p>
   </header>
   <section class="honey-localization-example" aria-label="Localization targets from a real Level 4 frame">
     <figure class="honey-localization-frame">
@@ -603,7 +639,7 @@ title: Where Is the Honey?
     <dl class="honey-localization-targets">
       <div>
         <dt>Is any honey visible?</dt>
-        <dd><strong>Yes</strong><small>3,735 pixels in the mask</small></dd>
+        <dd><strong>Yes</strong><small>Visible mask · target spans at least 2.5°</small></dd>
       </div>
       <div>
         <dt>Which way is it?</dt>
@@ -611,74 +647,46 @@ title: Where Is the Honey?
       </div>
     </dl>
   </section>
-  <aside class="honey-localization-metrics" aria-label="How we score visibility and direction">
-    <header>Scoring</header>
-    <section class="honey-accuracy-example">
-      <h3>Balanced accuracy</h3>
-      <div class="honey-accuracy-steps">Threshold the sigmoid score → check the yes/no call against the mask.</div>
-      <div class="honey-accuracy-calculation">
-        <div class="honey-accuracy-rates">
-          <div><span>Visible frames correct</span><i style="--correct: 80%" aria-hidden="true"></i><b>80%</b></div>
-          <div><span>Non-visible frames correct</span><i style="--correct: 60%" aria-hidden="true"></i><b>60%</b></div>
-        </div>
-        <div class="honey-accuracy-average"><strong>70%</strong><small>Equal-weight average</small></div>
-      </div>
+  <aside class="honey-localization-metrics vision-scoring" aria-label="Offline perception metrics">
+    <header>Measure on held-out scenes</header>
+    <section>
+      <h3>Detection</h3>
+      <div>Fraction of visible targets called visible. Break it down by distance.</div>
     </section>
-    <section class="honey-error-example">
-      <h3>Mean 3D bearing error</h3>
-      <div class="honey-error-calculation">
-        <div class="honey-error-angle" role="img" aria-label="The angle between the true direction and the predicted direction is 30 degrees">
-          <i class="honey-error-arc"></i>
-          <i class="honey-error-ray is-true"></i>
-          <i class="honey-error-ray is-predicted"></i>
-          <span class="honey-error-true">True</span>
-          <span class="honey-error-predicted">Predicted</span>
-          <strong>30°</strong>
-        </div>
-        <p><strong>310° horizontal × 160° vertical</strong><br>Across the full panorama, average the 3D angle between the true and predicted rays on visible frames.</p>
-      </div>
+    <section>
+      <h3>False alarms</h3>
+      <div>Fraction of negative frames called visible.</div>
+    </section>
+    <section>
+      <h3>Bearing error</h3>
+      <div>Median absolute horizontal angle error on detected positives.</div>
     </section>
   </aside>
 </main>
 
 <!--
-Before asking the fly to move, test what it can recover from one frame. Point out the visible
-pixels and the direction from the forward axis. The gold overlay is the simulator's actual
-visibility mask for the Level 4 opening frame, shown here as a reference label. The arrow shows
-the horizontal component. The angle comes from the mask centroid's x coordinate (about 1362 out
-of 2480) and the panorama's 310-degree horizontal field of view. The static benchmark derives
-its shared direction and visibility targets from the mask projected onto the eye lattice.
-Its bearing error is the angle between unit vectors in camera coordinates. The panorama
-spans azimuth −155° to +155° and elevation −70° to +90°. The sketch shows the angle in
-the plane of the two rays. Evaluation uses both azimuth and elevation across the panorama.
-Next compare RGB and fly-eye inputs on the same held-out scenes.
-The scoring examples are illustrative. Apply the threshold selected on validation data to the
-sigmoid score for each test frame. Compare the resulting yes/no call with the visibility label
-derived from the mask. Average the fraction of visible frames correctly detected and the
-fraction of non-visible frames correctly rejected, 80% and 60% in the example.
-For bearing error, the 30-degree gap is an example for one visible frame.
+The frame and its visibility mask are an actual Level 4 capture. Orange highlights
+the visible pixels; the arrow illustrates the horizontal bearing to the visible
+centroid. The target is positive when it is visible and spans at least 2.5 degrees,
+the project sighting rule. Use the same precomputed labels for all three readers.
+Compute detection by distance, false alarm rate, and median absolute wrapped yaw
+error on detected positives. Report denominators including positive frames and
+correctly detected frames. The input panorama spans 310° horizontal and 160° vertical;
+this benchmark compares horizontal bearing because that is what the live navigator uses.
 -->
 
 ---
-title: RGB vs. Fly-Eye Localization
+title: Offline Vision Benchmark
 ---
 
 <LocalizationBenchmark />
 
 <!--
-Start at Level 1. After encoding the scene with the compound eye, the model can still
-locate the honey: 97.5% balanced accuracy and 3.5 degrees mean bearing error. Then point
-to Level 3, where both inputs yield their lowest accuracy and largest errors in this
-comparison. The same held-out views and target labels are used for both models within
-each level. Each level has its own trained models and test scenes. The RGB CNN takes
-124 × 64 RGB plus pixel ray directions. The fly-eye spatial model takes the three
-receptor values per site and uses a fixed angular-neighbour graph. It is also trained
-with dense honey coverage as an auxiliary target. These tests compare the two trained
-systems. The architecture and supervision also differ.
-
-Source: docs/science/per-level-static-input-comparison.md, selected test results.
-Bridge: The fly’s eye still gives a trained model enough signal to find honey in a
-simple scene. How much of that direction signal survives the modeled visual circuit?
+This is the planned matched held-out study. Populate each level from the final reports
+for RGB CNN, fly-eye CNN and revised MaleCNS vision. Use identical scene splits and
+frame labels within each level. E5 also calls for a Level 1 fixed-frame hold test.
+The earlier static benchmark and seed-777 live development runs are separate experiments.
+Bridge to Act: use the visual predictions to guide movement in Minecraft.
 -->
 
 ---
@@ -693,6 +701,23 @@ title: Section · Act
 ---
 
 <SectionDivider section="act" />
+
+---
+title: Four Live Navigation Policies
+---
+
+<NavigationLineup />
+
+<!--
+The oracle is an Act control: give the same rules simulator target and clearance
+information to see what the controller can do with privileged perception. In the
+learned modular comparison the MaleCNS readout supplies honey estimates and shares
+the fly-eye CNN's wall/drop clearance. Keep other controller inputs, including
+distance handling, matched where possible and record differences. The CNN + GRU
+policy uses its own learned actions. The RGB CNN stays in the offline vision study.
+Run all four policies on matched held-out Level 1–4 scenes. Reach requires visible
+honey and a three-dimensional eye-to-block distance of at most 1.5 blocks.
+-->
 
 ---
 title: Section · Inspect

@@ -43,3 +43,4 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0036](0036-optic-lobe-columns.md) | Simulate the optic-lobe columns that feed the visual projection neurons | Accepted |
 | [0037](0037-neuron-dynamics.md) | Neuron dynamics that carry the signal | Accepted |
 | [0038](0038-modular-navigation.md) | Modular navigation: swappable perception and controller | Accepted |
+| [0039](0039-eye-on-the-full-column-grid.md) | The eye on the connectome's full column grid | Accepted |

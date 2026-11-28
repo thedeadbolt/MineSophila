@@ -748,3 +748,24 @@ The user asked Claude to decide these.
   ADR 0037, "Training stability", has the details and which corrections are standard.
 - **Consequences:** a held-out gradient check (truncation 4 to 128 frames) gates every
   calibrated config before training. The level-1 comparison adds the uncalibrated arm.
+
+## 2026-11-28: The eye drives every connectome column (endgame E1, ADR 0039)
+
+- **Decision:** `receptor_map: column_template`.
+  - Every optic-lobe column is matched one to one to an ommatidium.
+  - Template photoreceptors bring each column to 6 R1–R6, 1 R7 and 1 R8. They are wired with
+    the mean synapse counts measured on the reconstructed photoreceptors, within their
+    column and onto the covering multi-column cells.
+  - A new `r7_pathway` component adds Dm8, Dm9 and Tm5.
+- **Evidence:**
+  - The old map drove the connectome from 1,236 of 1,726 ommatidia, lopsidedly (R1–6:
+    1,107 left, 2,237 right).
+  - The reconstruction has 879 and 892 columns against 863 ommatidia per side, but only part
+    of the photoreceptors (the retina is outside the volume).
+  - With the new map: 863/863 ommatidia per side; R1–6 / R7 / R8 driven 5,183 / 872 / 866
+    left and 5,237 / 869 / 863 right.
+- **Consequences:**
+  - Earlier connectome results rest on the old map. They are kept, labelled `retinotopic`.
+  - The new network needs ADR 0037's calibration again and rebuilt port caches before any
+    training (E3).
+

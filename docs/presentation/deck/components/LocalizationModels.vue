@@ -1,81 +1,64 @@
 <template>
-  <main class="eye-encoding-slide localization-models">
+  <main class="eye-encoding-slide vision-models">
     <header class="eye-encoding-heading">
-      <span class="section-kicker">04 · Process / models</span>
-      <h2>Two models for <em>finding honey.</em></h2>
+      <span class="section-kicker">04 · Process / vision models</span>
+      <h2>Three ways to <em>see the honey.</em></h2>
     </header>
 
-    <section class="model-flow" aria-label="Two models process different representations of the same Minecraft frame">
-      <figure class="model-input">
-        <div class="model-image"><img src="/assets/level4-premise-s000015-c00-f000.png" alt="The RGB panorama" /></div>
-        <figcaption>RGB panorama <small>124 × 64 pixels + viewing rays</small></figcaption>
-      </figure>
-      <span class="model-arrow" aria-hidden="true">→</span>
-      <article class="model-lane rgb-lane">
-        <h3>RGB CNN</h3>
-        <div class="model-stages">
-          <div><strong>Three convolutions</strong><p>Learn filters on the pixel grid.</p></div>
-          <span class="model-arrow" aria-hidden="true">→</span>
-          <div><strong>Mean and max pooling</strong><p>Summarize the feature maps for a linear readout.</p></div>
-        </div>
+    <section class="vision-rows" aria-label="Three perception models on the same Minecraft scene">
+      <article>
+        <img src="/assets/level4-premise-s000015-c00-f000.png" alt="The Minecraft panorama in RGB" />
+        <div><h3>RGB CNN</h3><p>Baseline with the original colour image.</p></div>
+        <div class="vision-operation"><b>RGB panorama → CNN</b><p>Match the fly-eye CNN’s architecture and raster size.</p></div>
       </article>
-
-      <figure class="model-input">
-        <div class="model-image"><img src="/assets/fly-view-s000015-false-colour.png" alt="False-colour receptor responses for the same panorama" /></div>
-        <figcaption>Compound-eye view <small>Three receptor values per ommatidium</small></figcaption>
-      </figure>
-      <span class="model-arrow" aria-hidden="true">→</span>
-      <article class="model-lane fly-lane">
-        <h3>Fly-eye spatial model</h3>
-        <div class="model-stages">
-          <div><strong>Graph from viewing angles</strong><p>Each site uses up to six angular neighbours within the same eye.</p></div>
-          <span class="model-arrow" aria-hidden="true">→</span>
-          <div><strong>Honey coverage per site</strong><p>Pool site scores for visibility. Weight the viewing rays for direction.</p></div>
-        </div>
+      <article>
+        <img src="/assets/level4-receptor-raster.png" alt="The same frame rasterized from the R1–6, R7 and R8 receptor channels" />
+        <div><h3>Fly-eye CNN</h3><p>Learned baseline for fly vision.</p></div>
+        <div class="vision-operation"><b>Receptor raster → same CNN</b><p>Each grid cell takes its nearest sampled facet.</p></div>
+      </article>
+      <article>
+        <img src="/assets/fly-view-s000015-false-colour.png" alt="The same frame on the two ommatidial lattices" />
+        <div><h3>MaleCNS vision</h3><p>Perception through the fly’s measured wiring.</p></div>
+        <div class="vision-operation"><b>Receptors → optic lobe → readout</b><p>Map samples onto biological columns and decode the projection neurons.</p></div>
       </article>
     </section>
-    <footer class="model-caption">Both models process one captured frame at a time. The camera stays fixed.</footer>
+
+    <aside class="vision-architecture">
+      <strong>Shared CNN design</strong>
+      <span>64 × 128 × 3 input</span><i aria-hidden="true">→</i>
+      <span>4 convolutions · 3 × 3, stride 2<br><small>16 / 32 / 64 / 64 channels</small></span><i aria-hidden="true">→</i>
+      <span>128 features<br><small>~326k parameters with all heads</small></span>
+    </aside>
   </main>
 </template>
 
 <style scoped>
-.localization-models { grid-template-rows: auto auto auto; align-content: center; gap: 1.35rem; }
-
-.model-flow {
+.vision-models { grid-template-rows: auto auto auto; align-content: center; gap: 1.25rem; }
+.vision-rows { display: grid; gap: .58rem; }
+.vision-rows article {
+  --series: #a3d9f2;
   display: grid;
-  grid-template-columns: minmax(0, .8fr) 1.5rem minmax(0, 2fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: .85rem .75rem;
-}
-
-.model-input,
-.model-lane {
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid #393b32;
-  border-radius: .3rem;
+  grid-template-columns: 10.8rem minmax(0, .93fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 1.1rem;
+  padding: .62rem .92rem;
+  border: 1px solid #3a3c32;
+  border-left: 3px solid var(--series);
+  border-radius: .25rem;
   background: #111310;
 }
-
-.model-image { background: #090b0a; }
-.model-image img { display: block; width: 100%; height: 7.15rem; object-fit: contain; }
-.model-input figcaption { padding: .45rem .7rem; font-size: .91rem; font-weight: 640; }
-.model-input small { display: block; margin-top: .1rem; color: #c0c2ba; font-size: .75rem; font-weight: 400; }
-.model-arrow { align-self: center; color: #9b9e92; font-size: 1.35rem; text-align: center; }
-
-.model-lane { display: grid; align-content: center; gap: .65rem; padding: .85rem 1.2rem; }
-.model-lane h3 { margin: 0; font-size: 1.15rem; font-weight: 700; }
-.rgb-lane h3 { color: #9ed4ec; }
-.fly-lane h3 { color: #ffc44c; }
-
-.model-stages {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.3rem minmax(0, 1fr);
-  gap: .75rem;
+.vision-rows article:nth-child(2) { --series: #ffc44c; }
+.vision-rows article:nth-child(3) { --series: #d3b7ff; }
+.vision-rows img { display: block; width: 100%; height: 4.45rem; object-fit: contain; background: #090b0a; }
+.vision-rows h3 { margin: 0; color: var(--series); font-size: 1.18rem; font-weight: 700; }
+.vision-rows p { margin: .22rem 0 0; color: #c0c2ba; font-size: .83rem; line-height: 1.35; }
+.vision-operation { padding-left: 1rem; border-left: 1px solid #363930; }
+.vision-operation b { color: var(--ink); font-size: .9rem; }
+.vision-architecture {
+  display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+  padding: .65rem .85rem; border: 1px solid #4b3e26; border-radius: .25rem; background: #18160e;
+  color: #e3e1d8; font-size: .81rem; line-height: 1.25;
 }
-
-.model-stages > div { padding: .6rem .75rem; border-radius: .25rem; background: #1b1e18; }
-.model-stages strong { color: var(--ink); font-size: .94rem; }
-.model-stages p { margin: .2rem 0 0; color: #d0d2c8; font-size: .83rem; line-height: 1.35; }
-.model-caption { color: #c0c2ba; font-size: .89rem; }
+.vision-architecture strong, .vision-architecture i { color: #ffc44c; font-style: normal; }
+.vision-architecture small { color: #c0c2ba; }
 </style>
