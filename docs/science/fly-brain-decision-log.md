@@ -820,3 +820,26 @@ The user asked Claude to decide these.
   - E5's gate is restated.
   - CNN runs before this load as bearing-only.
 
+## 2026-11-28: Endgame E2 rulings, made before the learning curve's results
+
+- **Decision 1:** the CNN learning curve for levels 1 and 3 runs on the existing fly-eye
+  caches, built with fly-vision's random pale/yellow map before E1c.
+  - **Evidence:** the curve measures how many scenes the task needs. The subtype map changes
+    the R7/R8 values of 374 of 1,726 ommatidia, not the scenes' content.
+  - **Consequence:** the caches are being rebuilt with the fly lattice
+    (`derived/*-receptors-fly`, `*-eye-image-fly`). Every final model trains on the rebuilt
+    ones.
+- **Decision 2:** fixed training budget, the same 15,000 steps × 64 frames at every subset
+  size. Subsets of 25, 50, 100 and all train scenes for level 1 (203); 25, 50, 100, 200 and
+  420 for level 3. Seeds 0–2, each the subset and the training seed. Label: in view at 2.5° or
+  more; 3D head.
+- **Decision 3:** the stopping rule applies to detection error **and** balanced error, so false
+  alarms count.
+  - **Evidence:** the first run (level 1, 25 scenes) detected 84% but false-alarmed 42%. A
+    detection-only rule would ignore that, and E5 gates false alarms (≤ 5%).
+  - **Consequence:** stricter than the rule as written; a level stops only when both metrics
+    do.
+- **Decision 4:** levels 2 and 4 start with a first batch of 300 scenes each
+  (`hybrid-level2-b1-v1`, `hybrid-level4-b1-v1`). The same clip mix, splits and teacher as
+  levels 1 and 3.
+
