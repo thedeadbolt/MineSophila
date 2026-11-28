@@ -76,6 +76,7 @@ decision; no issue is skipped.
 | # | Issue | Gate | Status |
 |---|---|---|---|
 | [E1](E1.md) | **Map the eye onto the connectome's full column grid:** 879 and 892 columns against 863 ommatidia per side; one-to-one matching; every column driven, with measured-average weights where the photoreceptors are not reconstructed | 1,726 of 1,726 ommatidia drive the connectome; tests | **done** (ADR 0039) |
+| [E1b](E1b.md) | **Photoreceptor identity:** column assignment by all partners, capped at 6/1/1; no inert edge cells; template subtypes (pale, yellow, rim) from the eye with per-subtype wiring; one pale/yellow map for eye and brain; approximations stated | Tests; subtype agreement reported; drive parity between template and real columns | open |
 | [E2](E2.md) | **How many scenes per level (1–4):** a learning curve on the CNN, then generation in batches | N per level, from the curve's stopping rule set in advance | open |
 | [E3](E3.md) | Build the connectome perception: the visible label, the visual-only model, the merged cache, perception-only live wiring, live-path parity | Tests; parity between the training path and the live path | open |
 | [E4](E4.md) | Train it: a pilot for the step cost, then the full budget | Loss falls; no saturation | open |
