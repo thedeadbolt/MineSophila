@@ -1,12 +1,25 @@
-"""The rule navigator (ADR 0038): a subsumption stack (Brooks 1986). Behaviours are tried in
-order and the first that answers wins: avoid walls and drops, approach the seen honey, go to
-the last-seen bearing, explore. No learning: the learning is in perception."""
+"""The rule navigator (ADR 0038): a subsumption stack (Brooks 1986) of behaviour classes.
 
-from collections.abc import Mapping
+Each ``Behaviour`` looks at the ``Situation`` and proposes a command or passes; the navigator
+tries them in order and the first that answers wins (a chain of responsibility). The default
+order:
+
+1. ``AvoidCollision``: a wall or drop just ahead stops the fly and turns it to the open side.
+2. ``ApproachHoney``: the honey is in view and the way to it is open: turn first, then walk.
+3. ``FollowWall``: the goal (seen or remembered) is behind a wall: follow the wall's edge until
+   the way is clear (Bug2, Lumelsky and Stepanov 1987).
+4. ``GoToGoal``: the goal is remembered and the way is clear: walk to where it should be.
+5. ``Explore``: nothing known: scan in place, then walk into open space.
+
+``GoalMemory`` keeps the honey's position relative to the fly by path integration, as insects
+do. No learning here: the learning is in perception."""
+
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
+from numpy.typing import NDArray
 
 from fly_brain.navigation.types import (
     AHEAD_RAY,
@@ -16,108 +29,258 @@ from fly_brain.navigation.types import (
     Percept,
 )
 
+#: Distance assumed for a honey seen without a distance estimate.
+UNKNOWN_DISTANCE_BLOCKS = 6.0
+#: Turn rate per degree of bearing.
+TURN_GAIN = 0.5
+#: Within this bearing the fly walks; beyond it, it turns first.
+FACE_WITHIN_DEG = 25.0
+#: A ray shorter than this toward the goal counts as blocked (or the goal distance, if nearer).
+BLOCKED_BLOCKS = 3.0
 
-def _turn_toward(bearing_deg: float, gain: float) -> float:
-    return float(np.clip(gain * bearing_deg, -MAX_TURN_RATE, MAX_TURN_RATE))
+
+def _turn_toward(bearing_deg: float) -> float:
+    return float(np.clip(TURN_GAIN * bearing_deg, -MAX_TURN_RATE, MAX_TURN_RATE))
+
+
+def _sense(senses: Mapping[str, Any], name: str) -> float:
+    value = senses.get(name, 0.0)
+    return float(value) if isinstance(value, int | float) else 0.0
+
+
+def _ray_toward(bearing_deg: float) -> int:
+    return int(np.argmin(np.abs(RAY_OFFSETS_DEG - np.clip(bearing_deg, -80.0, 80.0))))
+
+
+def _open_side(free: NDArray[np.float64], toward_deg: float = 0.0) -> int:
+    """+1 (right) or -1 (left): the side with more room, or the goal's side when even."""
+    left, right = float(free[:AHEAD_RAY].max()), float(free[AHEAD_RAY + 1 :].max())
+    if abs(left - right) < 0.5:
+        return 1 if toward_deg >= 0 else -1
+    return 1 if right > left else -1
+
+
+def _blocked(free: NDArray[np.float64], bearing_deg: float, distance: float) -> bool:
+    return bool(free[_ray_toward(bearing_deg)] < min(BLOCKED_BLOCKS, distance))
+
+
+@dataclass(frozen=True)
+class Situation:
+    """What every behaviour sees: the percept, the free distance per ray (nearer of wall and
+    drop) and the goal to head for (bearing in degrees, distance in blocks), seen or
+    remembered, or None."""
+
+    percept: Percept
+    free: NDArray[np.float64]
+    goal: tuple[float, float] | None
+
+    @property
+    def honey_in_view(self) -> bool:
+        return self.goal is not None and self.percept.honey_seen >= 0.5
+
+
+class Behaviour(Protocol):
+    name: str
+
+    def reset(self) -> None: ...
+
+    def propose(self, situation: Situation) -> Command | None: ...
+
+
+@dataclass
+class AvoidCollision:
+    name: str = "avoid"
+    collision_blocks: float = 1.2
+    _side: int = field(default=0, init=False)
+
+    def reset(self) -> None:
+        self._side = 0
+
+    def propose(self, situation: Situation) -> Command | None:
+        free = situation.free
+        if free[AHEAD_RAY] >= self.collision_blocks:
+            self._side = 0
+            return None
+        goal = situation.goal
+        if situation.honey_in_view and goal is not None and goal[1] <= free[AHEAD_RAY]:
+            return None  # the honey is nearer than the obstacle
+        if self._side == 0:
+            self._side = _open_side(free, goal[0] if goal else 0.0)
+        return Command(0.0, self._side * MAX_TURN_RATE)
+
+
+@dataclass
+class ApproachHoney:
+    name: str = "approach"
+
+    def reset(self) -> None:
+        return None
+
+    def propose(self, situation: Situation) -> Command | None:
+        if not situation.honey_in_view or situation.goal is None:
+            return None
+        bearing, distance = situation.goal
+        if _blocked(situation.free, bearing, distance):
+            return None
+        forward = 1.0 if abs(bearing) <= FACE_WITHIN_DEG else 0.2
+        return Command(forward, _turn_toward(bearing))
+
+
+@dataclass
+class FollowWall:
+    """Bug2-style: keep to the chosen side of the obstacle, steering to the open ray nearest
+    straight ahead on that side, until the way to the goal is clear."""
+
+    name: str = "follow_wall"
+    _side: int = field(default=0, init=False)
+
+    def reset(self) -> None:
+        self._side = 0
+
+    def propose(self, situation: Situation) -> Command | None:
+        goal, free = situation.goal, situation.free
+        if goal is None or not _blocked(free, goal[0], goal[1]):
+            self._side = 0
+            return None
+        if self._side == 0:
+            self._side = _open_side(free, goal[0])
+        rays = range(AHEAD_RAY, AHEAD_RAY + 5) if self._side > 0 else range(AHEAD_RAY, -1, -1)
+        for ray in rays:
+            if free[ray] >= BLOCKED_BLOCKS:
+                return Command(0.6, _turn_toward(float(RAY_OFFSETS_DEG[ray])))
+        return Command(0.0, self._side * MAX_TURN_RATE)
+
+
+@dataclass
+class GoToGoal:
+    name: str = "go_to_goal"
+
+    def reset(self) -> None:
+        return None
+
+    def propose(self, situation: Situation) -> Command | None:
+        if situation.goal is None:
+            return None
+        bearing = situation.goal[0]
+        forward = 1.0 if abs(bearing) <= FACE_WITHIN_DEG else 0.0
+        return Command(forward, _turn_toward(bearing))
+
+
+@dataclass
+class Explore:
+    name: str = "explore"
+    scan_ticks: int = 40  # 360 degrees at the turn limit
+    walk_ticks: int = 40
+    _tick: int = field(default=0, init=False)
+
+    def reset(self) -> None:
+        self._tick = 0
+
+    def propose(self, situation: Situation) -> Command:
+        tick = self._tick % (self.scan_ticks + self.walk_ticks)
+        self._tick += 1
+        if tick < self.scan_ticks:
+            return Command(0.0, MAX_TURN_RATE)
+        best = float(RAY_OFFSETS_DEG[int(np.argmax(situation.free))])
+        return Command(1.0, _turn_toward(best))
 
 
 @dataclass
 class GoalMemory:
-    """Where the honey was last seen, as a bearing kept current by the fly's own turning: a
-    turn of r degrees to the right moves a fixed point r degrees to the left."""
+    """The honey's position in the fly's frame (``forward``, ``right``, in blocks), kept
+    current by path integration from the sensed forward and strafe speeds and yaw rate. A turn
+    of r degrees to the right rotates a fixed point r degrees to the left."""
 
-    bearing_deg: float = 0.0
+    forward: float = 0.0
+    right: float = 0.0
+    has_goal: bool = False
     ticks_since_seen: int = 10**9
+    reached_blocks: float = 0.7
 
     def reset(self) -> None:
-        self.bearing_deg, self.ticks_since_seen = 0.0, 10**9
+        self.forward, self.right, self.has_goal, self.ticks_since_seen = 0.0, 0.0, False, 10**9
 
-    def update(self, percept: Percept, yaw_rate: float, *, seen_above: float = 0.5) -> None:
+    @property
+    def bearing_deg(self) -> float:
+        return float(np.degrees(np.arctan2(self.right, self.forward)))
+
+    @property
+    def distance(self) -> float:
+        return float(np.hypot(self.forward, self.right))
+
+    def update(
+        self, percept: Percept, senses: Mapping[str, Any], *, seen_above: float = 0.5
+    ) -> None:
         if percept.honey_seen >= seen_above:
-            self.bearing_deg, self.ticks_since_seen = percept.honey_bearing_deg, 0
+            distance = percept.honey_distance or UNKNOWN_DISTANCE_BLOCKS
+            angle = np.radians(percept.honey_bearing_deg)
+            self.forward = float(distance * np.cos(angle))
+            self.right = float(distance * np.sin(angle))
+            self.has_goal, self.ticks_since_seen = True, 0
             return
-        wrapped = (self.bearing_deg - yaw_rate + 180.0) % 360.0 - 180.0
-        self.bearing_deg = float(wrapped)
+        if not self.has_goal:
+            return
+        forward = self.forward - _sense(senses, "forward_speed")
+        right = self.right - _sense(senses, "strafe_speed")
+        turn = np.radians(_sense(senses, "yaw_rate"))
+        cos, sin = float(np.cos(turn)), float(np.sin(turn))
+        self.forward, self.right = cos * forward + sin * right, -sin * forward + cos * right
         self.ticks_since_seen += 1
+        if self.distance <= self.reached_blocks:
+            self.has_goal = False  # arrived where it was, and it is not here
+
+
+def default_behaviours(scan_ticks: int = 40, walk_ticks: int = 40) -> list[Behaviour]:
+    return [
+        AvoidCollision(),
+        ApproachHoney(),
+        FollowWall(),
+        GoToGoal(),
+        Explore(scan_ticks=scan_ticks, walk_ticks=walk_ticks),
+    ]
 
 
 @dataclass
 class RuleNavigator:
-    """The controller. ``last_behaviour`` names the layer that answered, for the visualizer."""
+    """The controller: ``behaviours`` in order, the first answer wins. ``last_behaviour``
+    names the one that answered, for traces and the visualizer."""
 
-    seen_above: float = 0.5
-    turn_gain: float = 0.5
-    face_within_deg: float = 25.0
-    clear_blocks: float = 1.5
-    memory_ticks: int = 60
-    scan_ticks: int = 40  # 360 degrees at the turn limit
+    behaviours: Sequence[Behaviour] | None = None
+    memory_ticks: int = 300
+    scan_ticks: int = 40
     walk_ticks: int = 40
+    seen_above: float = 0.5
     memory: GoalMemory = field(default_factory=GoalMemory)
     last_behaviour: str = field(default="", init=False)
-    _explore_tick: int = field(default=0, init=False)
-    _avoid_side: int = field(default=0, init=False)
+
+    def __post_init__(self) -> None:
+        if self.behaviours is None:
+            self.behaviours = default_behaviours(self.scan_ticks, self.walk_ticks)
 
     def reset(self) -> None:
         self.memory.reset()
-        self.last_behaviour, self._explore_tick, self._avoid_side = "", 0, 0
+        for behaviour in self._stack():
+            behaviour.reset()
+        self.last_behaviour = ""
+
+    def _stack(self) -> Sequence[Behaviour]:
+        assert self.behaviours is not None
+        return self.behaviours
+
+    def _goal(self, percept: Percept) -> tuple[float, float] | None:
+        if percept.honey_seen >= self.seen_above:
+            return percept.honey_bearing_deg, percept.honey_distance or UNKNOWN_DISTANCE_BLOCKS
+        if self.memory.has_goal and self.memory.ticks_since_seen <= self.memory_ticks:
+            return self.memory.bearing_deg, self.memory.distance
+        return None
 
     def act(self, percept: Percept, senses: Mapping[str, Any]) -> Command:
-        yaw_rate = senses.get("yaw_rate", 0.0)
-        self.memory.update(
-            percept,
-            float(yaw_rate) if isinstance(yaw_rate, int | float) else 0.0,
-            seen_above=self.seen_above,
-        )
-        for name, behaviour in (
-            ("avoid", self._avoid),
-            ("approach", self._approach),
-            ("last_seen", self._last_seen),
-            ("explore", self._explore),
-        ):
-            command = behaviour(percept)
+        self.memory.update(percept, senses, seen_above=self.seen_above)
+        situation = Situation(percept, percept.free_blocks(), self._goal(percept))
+        for behaviour in self._stack():
+            command = behaviour.propose(situation)
             if command is not None:
-                self.last_behaviour = name
-                if name != "explore":
-                    self._explore_tick = 0
+                self.last_behaviour = behaviour.name
                 return command.bounded()
-        raise AssertionError("explore always answers")
-
-    def _avoid(self, percept: Percept) -> Command | None:
-        free = percept.free_blocks()
-        if free[AHEAD_RAY] >= self.clear_blocks:
-            self._avoid_side = 0
-            return None
-        seen = percept.honey_seen >= self.seen_above
-        if (
-            seen
-            and percept.honey_distance is not None
-            and percept.honey_distance <= free[AHEAD_RAY]
-        ):
-            return None  # the honey is nearer than the obstacle
-        if self._avoid_side == 0:
-            left, right = free[:AHEAD_RAY].max(), free[AHEAD_RAY + 1 :].max()
-            self._avoid_side = 1 if right >= left else -1
-        return Command(0.0, self._avoid_side * MAX_TURN_RATE)
-
-    def _approach(self, percept: Percept) -> Command | None:
-        if percept.honey_seen < self.seen_above:
-            return None
-        bearing = percept.honey_bearing_deg
-        forward = 1.0 if abs(bearing) <= self.face_within_deg else 0.2
-        return Command(forward, _turn_toward(bearing, self.turn_gain))
-
-    def _last_seen(self, percept: Percept) -> Command | None:
-        if self.memory.ticks_since_seen > self.memory_ticks:
-            return None
-        bearing = self.memory.bearing_deg
-        forward = 1.0 if abs(bearing) <= self.face_within_deg else 0.0
-        return Command(forward, _turn_toward(bearing, self.turn_gain))
-
-    def _explore(self, percept: Percept) -> Command:
-        tick = self._explore_tick % (self.scan_ticks + self.walk_ticks)
-        self._explore_tick += 1
-        if tick < self.scan_ticks:
-            return Command(0.0, MAX_TURN_RATE)
-        free = percept.free_blocks()
-        best = float(RAY_OFFSETS_DEG[int(np.argmax(free))])
-        return Command(1.0, _turn_toward(best, self.turn_gain))
+        self.last_behaviour = "none"
+        return Command(0.0, 0.0)

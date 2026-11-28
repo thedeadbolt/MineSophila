@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from fly_brain.navigation.rules import GoalMemory, RuleNavigator
+from fly_brain.navigation.rules import GoalMemory, RuleNavigator, Situation
 from fly_brain.navigation.types import RAY_OFFSETS_DEG, Percept
 
 OPEN = np.full(18, 6.0, dtype=np.float32)
@@ -18,37 +18,40 @@ def percept(
     return Percept(seen, bearing, distance, np.asarray(clearance, dtype=np.float32))
 
 
-def wall_ahead(blocks: float = 0.8) -> np.ndarray:
+def blocked(rays: range | list[int], blocks: float = 0.8) -> np.ndarray:
     clearance = OPEN.copy()
-    clearance[3:6] = blocks  # the three rays around straight ahead
+    clearance[list(rays)] = blocks
     return clearance
 
 
-def test_it_turns_toward_a_seen_honey_and_walks_when_facing_it() -> None:
+def still(yaw: float = 0.0, forward: float = 0.0) -> dict[str, float]:
+    return {"yaw_rate": yaw, "forward_speed": forward}
+
+
+def test_it_turns_toward_a_seen_honey_first_and_walks_once_facing_it() -> None:
     navigator = RuleNavigator()
 
-    right = navigator.act(percept(seen=1.0, bearing=40.0), {})
+    right = navigator.act(percept(seen=1.0, bearing=40.0, distance=8.0), still())
     assert right.turn_rate > 0
-    assert right.forward < 0.5  # turn first when the honey is far to the side
+    assert right.forward < 0.5
 
     navigator.reset()
-    ahead = navigator.act(percept(seen=1.0, bearing=2.0), {})
+    ahead = navigator.act(percept(seen=1.0, bearing=2.0, distance=8.0), still())
     assert ahead.forward == pytest.approx(1.0)
     assert abs(ahead.turn_rate) < 2.0
     assert navigator.last_behaviour == "approach"
 
 
 def test_turns_never_exceed_the_motor_limit() -> None:
-    command = RuleNavigator().act(percept(seen=1.0, bearing=-170.0), {})
+    command = RuleNavigator().act(percept(seen=1.0, bearing=-170.0, distance=5.0), still())
     assert command.turn_rate == pytest.approx(-9.0)
 
 
-def test_a_wall_ahead_turns_it_toward_the_open_side_even_with_the_honey_in_view() -> None:
-    clearance = wall_ahead()
-    clearance[:3] = 0.5  # left blocked too, right open
+def test_an_imminent_collision_stops_it_and_turns_it_toward_the_open_side() -> None:
+    clearance = blocked(range(0, 6), 0.5)  # left and ahead blocked, right open
     navigator = RuleNavigator()
 
-    command = navigator.act(percept(seen=1.0, bearing=0.0, distance=8.0, clearance=clearance), {})
+    command = navigator.act(percept(clearance=clearance), still())
 
     assert navigator.last_behaviour == "avoid"
     assert command.turn_rate > 0
@@ -57,7 +60,7 @@ def test_a_wall_ahead_turns_it_toward_the_open_side_even_with_the_honey_in_view(
 
 def test_a_wall_beyond_the_honey_does_not_stop_the_approach() -> None:
     navigator = RuleNavigator()
-    navigator.act(percept(seen=1.0, bearing=0.0, distance=0.6, clearance=wall_ahead(0.8)), {})
+    navigator.act(percept(seen=1.0, distance=0.6, clearance=blocked(range(3, 6), 0.8)), still())
     assert navigator.last_behaviour == "approach"
 
 
@@ -65,38 +68,119 @@ def test_a_drop_counts_as_blocked_like_a_wall() -> None:
     clearance = OPEN.copy()
     clearance[9 + 4] = 0.7  # a drop straight ahead
     navigator = RuleNavigator()
-    navigator.act(percept(clearance=clearance), {})
+    navigator.act(percept(clearance=clearance), still())
     assert navigator.last_behaviour == "avoid"
 
 
-def test_a_lost_honey_is_followed_by_its_remembered_bearing_corrected_for_turning() -> None:
+def test_goal_memory_keeps_the_honey_by_path_integration() -> None:
     memory = GoalMemory()
-    memory.update(percept(seen=1.0, bearing=30.0), yaw_rate=0.0)
-    memory.update(percept(seen=0.0), yaw_rate=10.0)  # turned 10 degrees right
-    assert memory.bearing_deg == pytest.approx(20.0)
-    assert memory.ticks_since_seen == 1
+    memory.update(percept(seen=1.0, bearing=0.0, distance=5.0), still())
+    memory.update(percept(), still(forward=2.0))  # walked 2 blocks toward it
+    assert memory.distance == pytest.approx(3.0)
+    assert memory.bearing_deg == pytest.approx(0.0, abs=1e-9)
 
+    memory.update(percept(), still(yaw=90.0))  # turned 90 degrees right
+    assert memory.bearing_deg == pytest.approx(-90.0)
+    assert memory.distance == pytest.approx(3.0)
+    assert memory.ticks_since_seen == 2
+
+
+def test_a_lost_honey_is_walked_to_from_memory() -> None:
     navigator = RuleNavigator()
-    navigator.act(percept(seen=1.0, bearing=30.0), {"yaw_rate": 0.0})
-    command = navigator.act(percept(seen=0.0), {"yaw_rate": 0.0})
-    assert navigator.last_behaviour == "last_seen"
+    navigator.act(percept(seen=1.0, bearing=30.0, distance=6.0), still())
+    command = navigator.act(percept(), still())
+    assert navigator.last_behaviour == "go_to_goal"
     assert command.turn_rate > 0
+
+
+def test_a_wall_between_it_and_the_remembered_honey_is_followed_around() -> None:
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=8.0), still())
+    # Honey now hidden; a wall ahead (rays -20 to 20 degrees) 2.5 blocks away, open to the right.
+    wall = blocked(range(3, 6), 2.5)
+    command = navigator.act(percept(clearance=wall), still())
+
+    assert navigator.last_behaviour == "follow_wall"
+    assert command.turn_rate > 0  # around the wall on its open side
+    assert command.forward > 0
+
+
+def test_wall_following_ends_once_the_way_to_the_goal_is_clear() -> None:
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=8.0), still())
+    navigator.act(percept(clearance=blocked(range(3, 6), 2.5)), still())
+    assert navigator.last_behaviour == "follow_wall"
+
+    navigator.act(percept(), still())  # the way ahead is clear again
+    assert navigator.last_behaviour == "go_to_goal"
 
 
 def test_memory_expires_and_it_explores_by_scanning_then_walking_into_open_space() -> None:
     navigator = RuleNavigator(memory_ticks=3, scan_ticks=4, walk_ticks=3)
-    navigator.act(percept(seen=1.0, bearing=0.0), {})
-    behaviours = [navigator.act(percept(), {}) and navigator.last_behaviour for _ in range(12)]
-    assert behaviours[:3] == ["last_seen"] * 3
-    explore = behaviours[3:]
-    assert set(explore) == {"explore"}
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=50.0), still())
+    behaviours: list[str] = []
+    for _ in range(10):
+        navigator.act(percept(), still())
+        behaviours.append(navigator.last_behaviour)
+    assert behaviours[:3] == ["go_to_goal"] * 3
+    assert set(behaviours[3:]) == {"explore"}
 
     navigator = RuleNavigator(scan_ticks=4, walk_ticks=3)
-    commands = [navigator.act(percept(), {}) for _ in range(7)]
+    commands = [navigator.act(percept(), still()) for _ in range(7)]
     assert all(c.forward == 0.0 and c.turn_rate != 0.0 for c in commands[:4])  # scan in place
     assert all(c.forward > 0.0 for c in commands[4:])  # then walk
+
+
+def test_a_reached_goal_memory_is_forgotten() -> None:
+    navigator = RuleNavigator()
+    navigator.act(percept(seen=1.0, bearing=0.0, distance=2.0), still())
+    navigator.act(percept(), still(forward=2.0))  # walked onto where it was
+    assert navigator.memory.has_goal is False
 
 
 def test_ray_offsets_run_left_to_right() -> None:
     assert RAY_OFFSETS_DEG[0] < 0 < RAY_OFFSETS_DEG[-1]
     assert RAY_OFFSETS_DEG[4] == 0
+
+
+def situation(p: Percept, goal: tuple[float, float] | None = None) -> Situation:
+    return Situation(p, p.free_blocks(), goal)
+
+
+def test_each_behaviour_answers_alone_or_passes() -> None:
+    from fly_brain.navigation.rules import (
+        ApproachHoney,
+        AvoidCollision,
+        Explore,
+        FollowWall,
+        GoToGoal,
+    )
+
+    clear = percept()
+    assert AvoidCollision().propose(situation(clear)) is None
+    assert (
+        AvoidCollision().propose(situation(percept(clearance=blocked(range(3, 6), 0.5))))
+        is not None
+    )
+
+    seen = percept(seen=1.0, bearing=10.0, distance=5.0)
+    assert ApproachHoney().propose(situation(seen, (10.0, 5.0))) is not None
+    assert ApproachHoney().propose(situation(clear, (10.0, 5.0))) is None  # not seen now
+
+    walled = percept(clearance=blocked(range(3, 6), 2.5))
+    assert FollowWall().propose(situation(walled, (0.0, 8.0))) is not None
+    assert FollowWall().propose(situation(clear, (0.0, 8.0))) is None  # way clear
+    assert FollowWall().propose(situation(walled)) is None  # no goal
+
+    assert GoToGoal().propose(situation(clear, (30.0, 6.0))) is not None
+    assert GoToGoal().propose(situation(clear)) is None
+
+    assert Explore().propose(situation(clear)) is not None  # always answers
+
+
+def test_the_navigator_takes_any_ordered_list_of_behaviours() -> None:
+    from fly_brain.navigation.rules import Explore
+
+    only_explore = RuleNavigator(behaviours=[Explore(scan_ticks=2, walk_ticks=2)])
+    only_explore.act(percept(seen=1.0, bearing=0.0, distance=5.0), still())
+    assert only_explore.last_behaviour == "explore"
