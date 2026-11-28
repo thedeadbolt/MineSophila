@@ -353,6 +353,13 @@ def build_parser() -> argparse.ArgumentParser:
     live.add_argument(
         "--game-run-dir", type=Path, default=Path("packages/honey-factory/build/run/liveControl")
     )
+    live.add_argument(
+        "--navigator",
+        choices=("none", "oracle-rules"),
+        default="none",
+        help="ADR 0038: oracle-rules drives with the privileged truth as perception and the rule"
+        " navigator as controller (the controller's ceiling); none: the trained run drives",
+    )
     live.add_argument("--scene", default='{"preset": "level1"}', help="scene recipe as JSON")
     live.add_argument("--seed", type=int, required=True)
     live.add_argument("--scene-indexes", default="0", help="comma-separated, or FIRST-LAST")
@@ -543,7 +550,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--run-dir", required=True, type=Path, help="a trained action run")
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        help="a trained action run (not needed for --navigator oracle-rules)",
+    )
     parser.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
     parser.add_argument("--connectome-root", type=Path, help="needed for connectome runs")
     parser.add_argument("--matrix-cache", required=True, type=Path)

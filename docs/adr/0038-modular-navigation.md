@@ -1,0 +1,55 @@
+# 0038: Modular navigation: swappable perception and controller
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Issue:** [navigation A](../issues/navigation/A.md)
+
+## Context
+
+End-to-end imitation reaches the honey live in 19/20 level-1 episodes, but in only 4/20 on
+level 3. On level 3, offline, it barely beats a blind model. Training only on the teacher's
+unplanned ticks does not help (0.80 either way). One opaque model mixes seeing and deciding,
+so a failure cannot be traced to either. The user asked for a codebase where perception
+models and decision-making can be swapped, and where the connectome still fits.
+
+## Decision
+
+A `fly_brain.navigation` package, with three structural interfaces (`typing.Protocol`):
+- **`Perception`:** `perceive(observation) -> Percept`.
+- **`Controller`:** `act(percept, senses) -> Command`.
+- **`Policy`:** `step(observation) -> AgentStep`. This is what the live loop drives.
+
+The data types are frozen dataclasses:
+- **`Observation`:** frame, senses, and the privileged truth when the connection has it.
+- **`Percept`:** honey seen (a probability), bearing in degrees (positive right), distance
+  in blocks, and clearance (9 wall and 9 drop rays at -80° to 80°, in blocks).
+- **`Command`:** forward speed (0–1), turn rate (degrees per tick, positive right).
+
+Implementations:
+- **`ModularPolicy(perception, controller)`** (composite).
+- **Perceptions:**
+  - `OraclePerception`: privileged truth, to measure a controller on its own;
+  - `CnnPerception`: the fly-eye CNN, trained supervised on the true labels;
+  - `ConnectomePerception`: later, an adapter over the connectome's VPN honey readout.
+- **Controllers:**
+  - `RuleNavigator`: a subsumption stack (Brooks 1986). Behaviours are tried in order and
+    the first that answers wins: avoid walls and drops, approach the seen honey, go to the
+    last-seen bearing (a `GoalMemory` updated by the fly's own yaw), explore.
+  - A learned controller can come later, behind the same interface.
+
+`run_episode` takes an optional `policy`. Without one it drives the encoder and agent pair
+as before, so end-to-end models, the connectome included, run unchanged.
+
+Conventions, checked on level-1 data:
+- a positive turn command turns toward a honey on the right (correlation 0.94);
+- the `yaw_rate` sense has the same sign as the command;
+- turn is limited to ±9° per tick, and forward runs from 0 to 1.
+
+## Consequences
+
+- **Each part is testable alone.** The controller is unit-tested on scripted percepts, and
+  the oracle gives its live ceiling apart from perception.
+- **Every combination is one experiment:** oracle plus rules, CNN plus rules, and later
+  connectome plus rules.
+- **The rules are hand-written, not learned.** In this design the learning is in
+  perception, where the computer-vision problem is.

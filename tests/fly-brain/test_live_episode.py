@@ -445,3 +445,36 @@ def test_the_teacher_can_drive_an_episode_with_its_own_labelled_commands() -> No
 def test_following_the_teacher_needs_its_labels() -> None:
     with pytest.raises(ValueError, match="teacher"):
         episode(FakeConnection(10.0), FakeAgent(0.0), max_steps=2, follow_teacher=True)
+
+
+def test_a_policy_drives_the_episode_from_the_full_observation_instead_of_the_agent() -> None:
+    from fly_brain.navigation.types import Observation as NavObservation
+
+    class Steady:
+        """Sees the truth, walks straight, and reports which behaviour answered."""
+
+        def __init__(self) -> None:
+            self.seen: list[NavObservation] = []
+            self.resets = 0
+            self.last_behaviour = "approach"
+
+        def reset(self) -> None:
+            self.resets += 1
+
+        def step(self, observation: NavObservation) -> AgentStep:
+            self.seen.append(observation)
+            return AgentStep(
+                1.0, np.array([1.0, 0.0, 0.0], np.float32), np.array([1.0, 0.0, 0.0], np.float32)
+            )
+
+    connection, agent, policy = FakeConnection(4.0), FakeAgent(1.0), Steady()
+
+    result = episode(connection, agent, max_steps=20, reach_distance=1.5, policy=policy)
+
+    assert result.reached
+    assert policy.resets == 1
+    assert agent.resets == 0  # the agent is not used
+    assert policy.seen[0].truth is not None  # the oracle needs the privileged truth
+    assert policy.seen[0].frame.shape == (1, 2, 3)
+    assert connection.commands[0] == Command(forward=1.0, turn_rate=0.0)
+    assert result.trace[0]["behaviour"] == "approach"

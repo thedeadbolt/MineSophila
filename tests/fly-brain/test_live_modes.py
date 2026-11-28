@@ -39,7 +39,7 @@ def test_success_rates_come_with_a_wilson_interval() -> None:
 
 
 def episode(reached: bool, start: float, height: float) -> EpisodeResult:
-    trace: list[dict[str, float | None]] = [
+    trace: list[dict[str, float | str | None]] = [
         {"distance": start, "x": 0.0, "y": 64.0, "z": 0.0, "honey_y": 64.5 + height},
         {"distance": start - 1.0, "x": 1.0, "y": 64.0, "z": 0.0, "honey_y": 64.5 + height},
     ]

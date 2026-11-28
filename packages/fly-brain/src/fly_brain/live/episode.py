@@ -18,6 +18,7 @@ from fly_brain.live.agent import AgentStep
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.reflex import AvoidanceReflex
+from fly_brain.navigation.types import Observation as NavigationObservation
 from honey_factory_tools.control import Command, ControlError, Observation
 
 
@@ -59,6 +60,15 @@ class Agent(Protocol):
     def step(self, port_values: NDArray[np.float32]) -> AgentStep: ...
 
 
+class StepPolicy(Protocol):
+    """A policy that reads the whole observation (ADR 0038's ``Policy``, declared here so the
+    live package does not import navigation)."""
+
+    def reset(self) -> None: ...
+
+    def step(self, observation: NavigationObservation) -> AgentStep: ...
+
+
 @dataclass
 class EpisodeResult:
     scene: Any
@@ -70,7 +80,9 @@ class EpisodeResult:
     failure: str | None
     min_distance: float | None
     final_distance: float | None
-    trace: list[dict[str, float | None]] = field(default_factory=list[dict[str, float | None]])
+    trace: list[dict[str, float | str | None]] = field(
+        default_factory=list[dict[str, float | str | None]]
+    )
     turned_deg: float = 0.0
 
     def path_summary(self, still_ticks: int = 20) -> dict[str, Any]:
@@ -102,7 +114,9 @@ class EpisodeResult:
         hits: list[bool] = []
         for row in self.trace:
             error, turn = row.get("yaw_error_deg"), row.get("turn_rate")
-            if error is None or turn is None or abs(error) <= threshold_deg or turn == 0.0:
+            if not isinstance(error, float | int) or not isinstance(turn, float | int):
+                continue
+            if abs(error) <= threshold_deg or turn == 0.0:
                 continue
             hits.append(np.sign(error) == np.sign(turn))
         return float(np.mean(hits)) if hits else None
@@ -302,6 +316,7 @@ def run_episode(
     target: Mapping[str, Any] | None = None,
     inputs: EpisodeInputs | None = None,
     follow_teacher: bool = False,
+    policy: StepPolicy | None = None,
 ) -> EpisodeResult:
     """Drive one episode; success is coming within ``reach_distance`` blocks of the honey
     (the teacher's ``reach_distance_blocks``).
@@ -322,7 +337,11 @@ def run_episode(
     ``inputs`` keeps each tick's port values and the agent's outputs, for ``trace-live``.
     With ``follow_teacher`` (a privileged connection), each tick executes the live teacher's
     labelled command instead of the agent's, to watch the teacher itself drive.
+    A ``policy`` (ADR 0038) drives instead of the encoder and agent: it gets the frame, the
+    senses and the privileged truth, and each trace row names the behaviour that answered.
     """
+    if policy is not None and (recorder is not None or inputs is not None or reflex is not None):
+        raise ValueError("a policy drives without DAgger recording, inputs or the reflex")
     if recorder is not None and episode_id is None:
         raise ValueError("recording needs an episode_id")
     if max_steps < 1 or reach_distance <= 0:
@@ -346,13 +365,16 @@ def run_episode(
     turned = 0.0
     if turn_before_deg != 0.0:
         observation, turned = _turn_body(connection, observation, mapper, turn_before_deg)
-    agent.reset()
+    if policy is not None:
+        policy.reset()
+    else:
+        agent.reset()
     if reflex is not None:
         reflex.reset()
     if recorder is not None:
         recorder.start(cast(str, episode_id), cast(str, episode_id).rsplit("-", 1)[0])
     distances: list[float] = []
-    trace: list[dict[str, float | None]] = []
+    trace: list[dict[str, float | str | None]] = []
     reach_step: int | None = None
     failure: str | None = None
     steps = 0
@@ -366,7 +388,9 @@ def run_episode(
         if steps >= max_steps:
             break
         started = time.perf_counter()
-        if recorder is None:
+        if policy is not None:
+            values = np.zeros(0, dtype=np.float32)
+        elif recorder is None:
             values = encoder.encode(_rgb(observation), observation.senses)
         else:
             parts = cast(PartsEncoder, encoder)
@@ -374,7 +398,17 @@ def run_episode(
             values = parts.compose(ports, motion)
             recorder.add(ports, motion, observation.truth or {}, observation.teacher_label)
         encoded = time.perf_counter()
-        output = agent.step(values)
+        if policy is not None:
+            truth = observation.truth
+            output = policy.step(
+                NavigationObservation(
+                    _rgb(observation),
+                    observation.senses,
+                    truth if isinstance(truth, dict) else None,
+                )
+            )
+        else:
+            output = agent.step(values)
         actions = output.actions
         if reflex is not None:
             if output.clearance is None:
@@ -399,6 +433,11 @@ def run_episode(
                 "forward": command.forward,
                 "turn_rate": command.turn_rate,
                 "pitch_rate": command.pitch_rate,
+                **(
+                    {"behaviour": str(getattr(policy, "last_behaviour", ""))}
+                    if policy is not None
+                    else {}
+                ),
                 "encode_ms": 1000 * (encoded - started),
                 "agent_ms": 1000 * (stepped - encoded),
             }

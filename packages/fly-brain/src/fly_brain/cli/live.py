@@ -48,7 +48,7 @@ from fly_brain.live import ActionMapper, AgentStep, BrainAgent, FrameEncoder, ru
 from fly_brain.live.agent import CnnGruAgent, ConstantAgent, RecurrentActionAgent
 from fly_brain.live.dagger import DaggerRecorder
 from fly_brain.live.encoder import EyeImageEncoder, PanoramaEncoder, ReceptorEncoder
-from fly_brain.live.episode import Agent
+from fly_brain.live.episode import Agent, StepPolicy
 from fly_brain.live.inputs import EpisodeInputs
 from fly_brain.live.launch import GameSession, live_control_command
 from fly_brain.live.reflex import AvoidanceReflex
@@ -62,6 +62,9 @@ from fly_brain.models import (
 from fly_brain.models.cnn_gru import CnnGruActionModel, CnnGruConfig, cnn_gru_parameters_from_numpy
 from fly_brain.models.connectome_clips import without_egocentric
 from fly_brain.models.temporal import RecurrentActionModel, RecurrentParameters
+from fly_brain.navigation.perception import OraclePerception
+from fly_brain.navigation.policies import ModularPolicy
+from fly_brain.navigation.rules import RuleNavigator
 from fly_vision.config import FlyVisionConfig
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import default_lattice
@@ -366,6 +369,8 @@ def _student_motor(dataset_config: Path) -> dict[str, float]:
 
 def drive_student_command(args: argparse.Namespace) -> int:
     """Run honey-factory-tools generate on a student config and answer every student link."""
+    if args.run_dir is None:
+        raise ValueError("drive-student needs --run-dir")
     motor = _student_motor(args.dataset_config)
     session = _live_session(args)
     head = session.model.action_head
@@ -533,8 +538,22 @@ def _turn_sign(seed: int, scene_index: int) -> float:
 
 def run_live_command(args: argparse.Namespace) -> int:
     """Closed-loop episodes; truth (privileged connections) only scores them."""
-    controller = _live_controller(args)
-    trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
+    policy: StepPolicy | None = None
+    if getattr(args, "navigator", "none") == "oracle-rules":
+        # ADR 0038: perfect sight and the rule navigator: no trained model drives.
+        policy = ModularPolicy(OraclePerception(), RuleNavigator())
+        controller = _LiveController(
+            "oracle_rules",
+            PanoramaEncoder(1, ()),
+            lambda: ConstantAgent(np.zeros(3, np.float32)),
+            COMPARED_ACTION_COLUMNS,
+        )
+        trained: dict[str, Any] = {}
+    else:
+        if args.run_dir is None:
+            raise ValueError("run-live needs --run-dir, or --navigator oracle-rules")
+        controller = _live_controller(args)
+        trained = cast(dict[str, Any], json.loads((args.run_dir / "report.json").read_text()))
     check_live_seed(args.seed, trained)
     if args.record_dagger is not None and args.teacher_kind is None:
         raise ValueError("--record-dagger needs --teacher-kind, the training data's teacher")
@@ -653,6 +672,7 @@ def run_live_command(args: argparse.Namespace) -> int:
                 target=target or None,
                 inputs=inputs,
                 follow_teacher=args.control_policy == "teacher",
+                policy=policy,
             )
             if video is not None:
                 video.close()
