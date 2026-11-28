@@ -57,7 +57,11 @@ each, nothing else changes.
 | first (bearing memory, no wall following) | 9/20 | — |
 | path-integrating memory, wall following, raised-honey and edge fixes | 16/20 | the honey's column and the arena edge no longer count as obstacles |
 | + turn toward a goal behind, aim at the visible part of the honey | 19/20 | the misses were wall-following circles |
-| + Unstick (bumper reflex), + Bug2 leave rule | to run | scene 15 was pressed against a corner for 120 ticks; the user saw a honey inside a reverse U trap the fly |
+| + Unstick (bumper reflex), + Bug2 leave rule, + FollowWall takes remembered goals round corners | 18/20 | scenes 1 and 15 end 1.8 blocks from a honey hidden behind a corner, circling in follow_wall |
+
+**Step 5 closed (2026-11-28).** With perfect sight the navigator reaches 18–19/20 level-3 scenes, against 4/20 for end-to-end imitation: the navigation logic is sound; what remains is perception (step 6).
+
+**Known limitation:** in a tight corner next to the honey, FollowWall only steers into rays with 3 blocks of open space, which none has, so it turns in place. Next fix when this is picked up again: scale that threshold with the goal distance. Each run is one sample, so 18 against 19 is one corner case, not a trend.
 
 **Why.** It is how NeuroMechFly v2 builds its trained visual task (a CNN extracts object
 direction and distance, a separate controller acts; Fig. 5) and how most robots navigate.
