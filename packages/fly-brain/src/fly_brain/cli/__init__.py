@@ -35,6 +35,7 @@ from fly_brain.cli.fits import (
     probe_goal_store_command,
 )
 from fly_brain.cli.inputs import load_spatial_config
+from fly_brain.cli.learning_curve import learning_curve_command
 from fly_brain.cli.live import drive_student_command, replay_clip_command, run_live_command
 from fly_brain.cli.parser import build_parser
 from fly_brain.cli.perception import train_perception_command
@@ -64,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
             return combine_clip_features_command(args)
         if args.command == "probe-clip-features":
             return probe_clip_features_command(args)
+        if args.command == "learning-curve":
+            return learning_curve_command(args)
         if args.command == "derive-eye-subtypes":
             return derive_eye_subtypes_command(args)
         if args.command == "diagnose-perception":

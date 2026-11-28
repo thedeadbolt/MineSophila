@@ -99,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="learning curve (endgame E2): train on this many whole train scenes, nested",
     )
     perception.add_argument("--subset-seed", type=int, default=0)
+    curve = commands.add_parser(
+        "learning-curve", help="endgame E2: scenes needed per level from train-perception runs"
+    )
+    curve.add_argument("runs", type=Path, help="folder of <level>-n<scenes>-s<seed> runs")
+    curve.add_argument("--out", required=True, type=Path)
     eye_subtypes = commands.add_parser(
         "derive-eye-subtypes",
         help="the eye's pale/yellow map from the connectome's reconstructed R7 and R8 (E1c)",
