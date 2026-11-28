@@ -43,7 +43,8 @@ class ConnectomeClipTrainingConfig:
     seed: int = 0
     # Audit 7: the presence and bearing readout loss, weighted (0 turns it off), and its
     # targets: "teacher_belief" asks only for what the teacher knew (presence = it knows where
-    # honey is; bearing only then), "truth" for the scene's truth on every frame.
+    # honey is; bearing only then), "truth" for the scene's truth on every frame, "visible"
+    # (endgame E3) for the honey in view at 2.5 degrees or more, the standard in-view rule.
     localisation_weight: float = 1.0
     localisation_targets: str = "teacher_belief"
 
@@ -52,8 +53,8 @@ class ConnectomeClipTrainingConfig:
             raise ValueError("clip training steps and batch size must be positive")
         if not np.isfinite(self.localisation_weight) or self.localisation_weight < 0:
             raise ValueError("localisation_weight must be non-negative")
-        if self.localisation_targets not in {"teacher_belief", "truth"}:
-            raise ValueError("localisation_targets must be 'teacher_belief' or 'truth'")
+        if self.localisation_targets not in {"teacher_belief", "truth", "visible"}:
+            raise ValueError("localisation_targets must be 'teacher_belief', 'truth' or 'visible'")
         if self.truncation_steps < 1:
             raise ValueError("truncation_steps must be positive")
         if not np.isfinite(self.learning_rate) or self.learning_rate <= 0:

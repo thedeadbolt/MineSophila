@@ -54,8 +54,6 @@ def test_the_command_reads_the_runs_and_writes_a_decision_per_level(tmp_path: Pa
     assert "stop" in decision["decision"]
     # The rule holds for detection and for balanced accuracy (false alarms count too).
     assert set(decision["by_metric"]) == {"detection_error", "balanced_error"}
-    assert decision["decision"]["stop"] == all(
-        d["stop"] for d in decision["by_metric"].values()
-    )
+    assert decision["decision"]["stop"] == all(d["stop"] for d in decision["by_metric"].values())
     assert (out / "learning-curve.md").is_file()
     assert (out / "learning-curve.png").is_file()

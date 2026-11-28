@@ -143,3 +143,15 @@ def test_an_arm_can_leave_search_frames_out_of_the_action_loss() -> None:
     assert ConnectomeModelConfig(action_beliefs=("seen",)).action_beliefs == ("seen",)
     with pytest.raises(ValueError, match="belief"):
         ConnectomeModelConfig(action_beliefs=("guess",))
+
+
+def test_visible_targets_ask_for_the_honey_in_view_at_the_sighting_angle() -> None:
+    # Endgame E3: presence is the honey in view (visible, at least 2.5 degrees: the standard
+    # in-view rule, ADR 0040), on every frame; the direction is trained where presence is 1.
+    cached = cache([-1, 0, 1, 2])  # visible on every frame, at 0, 1.7, 3.3 and 5 degrees
+    targets = cached.localisation_targets("train", "visible")
+    assert targets.presence.tolist() == [[0.0, 0.0, 1.0, 1.0]]
+    assert targets.mask.all()
+    assert ConnectomeClipTrainingConfig(localisation_targets="visible").localisation_targets == (
+        "visible"
+    )

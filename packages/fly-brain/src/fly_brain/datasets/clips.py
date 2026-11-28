@@ -29,6 +29,7 @@ from fly_brain.models import (
     SpatialBatch,
     TemporalBatch,
 )
+from fly_brain.tasks.perception_score import in_view
 from fly_vision.config import FlyVisionConfig, config_hash
 from fly_vision.eye import FlyEye
 from fly_vision.lattice import lattice_hash
@@ -557,16 +558,24 @@ class CachedClipDataset:
     def localisation_targets(self, split: str, targets: str) -> "ClipLocalisationTargets":
         """Presence targets and scored frames for the localisation loss (audit 7).
 
+        ``visible`` (endgame E3): presence is the honey in view, visible and at least
+        ``IN_VIEW_MIN_DEGREES`` (the standard in-view rule, ADR 0040), on every frame.
         ``truth``: presence is the honey being in the scene, on every frame. ``teacher_belief``:
         presence is the teacher knowing where honey is (seen or remembered), so the bearing is
         asked for only then; frames with an unknown belief are not scored."""
+        if targets == "visible":
+            seen = in_view(self.visible, self.visible_degrees).astype(np.float32)
+            return ClipLocalisationTargets(
+                self._padded(split, seen, 0.0),
+                self._padded(split, np.ones_like(self.visible), False),
+            )
         if targets == "truth":
             presence = self._padded(split, self.presence, 0.0)
             return ClipLocalisationTargets(
                 presence, self._padded(split, np.ones_like(self.visible), False)
             )
         if targets != "teacher_belief":
-            raise ValueError("localisation targets must be 'teacher_belief' or 'truth'")
+            raise ValueError("localisation targets must be 'teacher_belief', 'truth' or 'visible'")
         if not self.has_beliefs:
             raise ValueError(
                 "this cache has no teacher beliefs; rebuild it, or train with "
