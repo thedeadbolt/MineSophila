@@ -842,4 +842,14 @@ The user asked Claude to decide these.
 - **Decision 4:** levels 2 and 4 start with a first batch of 300 scenes each
   (`hybrid-level2-b1-v1`, `hybrid-level4-b1-v1`). The same clip mix, splits and teacher as
   levels 1 and 3.
+- **Decision 5 (23:40):** the E4 pilot runs before the level-2/4 generation.
+  - The pilot is the level-1 port cache with the fly lattice and the visual-only config, then
+    ADR 0037 calibration, then 50 training steps.
+  - **Evidence:** the connectome's cost per step decides how much data and how many steps are
+    worth having, so it is measured first. The pilot is short; the generation is long.
+  - **Consequence:** the GPU order is the level-1/3 curve, the pilot, generation of levels 2
+    and 4, then their curve. Each waits for the previous: they share one GPU.
+- **Decision 6 (23:35):** the fly-lattice cache rebuild runs all 12 slices at once instead of 3.
+  - **Evidence:** each worker uses one core and about 1 GB, on a 32-core machine.
+  - **Consequence:** the rebuild ends with the curve instead of hours later.
 
