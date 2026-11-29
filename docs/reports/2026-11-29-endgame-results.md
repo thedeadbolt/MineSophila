@@ -214,6 +214,39 @@ So it learns from the first steps without saturating. The full budget is decisio
 
 ---
 
+## E4: the connectome perception, trained (level 1)
+
+**Source:** `runs/connectome-perception/e4-full` (commit 1148bf6).
+- **Input:** `derived/hybrid-l1-all-receptors-fly/ports-column`, which is level 1 v1 plus the
+  b2 top-up.
+  - 414 train scenes (1,656 clips used, 153,901 frames);
+  - the original 57 test scenes, fixed.
+- **Config:** the calibrated visual-only config, batch 10 × 128 frames, 2,000 steps, seed 0.
+- **Cost:** wall time 3 h 27 min (5.4–5.8 s per step); peak host memory 42.8 GB.
+- **Training:** loss 1.31 → about 0.75 (single-batch values from 0.62 to 1.04 late in
+  training). Saturation stayed at 2% or less in every component; it is 0–1% at the end.
+
+**Test, standard metrics (ADR 0040).** 8,453 in-view and 17,763 not-in-view frames.
+
+| | At the validation-selected threshold (0.885) | At 0.5 |
+|---|---|---|
+| Detection | **64.8%** (scene 95% interval 55.7–73.3) | 85.6% (78.7–91.4) |
+| False alarms | **18.9%** | 35.9% |
+| Balanced accuracy | **72.9%** | 74.9% |
+| Detection 0–6 / 6–10 / 10–16 blocks | 75.7 / 58.3 / 41.9% | 91.4 / 81.8 / 73.5% |
+| In-view frames per band | 4,728 / 2,054 / 1,671 | same |
+| Azimuth error, median, all in-view | 7.3° | 7.3° |
+| Azimuth error, median, detected only | 4.2° (5,475 frames) | 6.1° (7,233) |
+| Elevation / 3D error, median | 4.2° / 10.0° (3D p90 54.7°) | same |
+
+- **Against the CNN on the same eye image** (E2, level 1, 203 scenes): detection 98.7%,
+  false alarms 1.2%, azimuth 1.1°. The connectome is far below it in detection and false
+  alarms; its bearing on in-view frames is usable (7.3°).
+- **E5 gate:** the formal check follows (`perception-gate` against the CNN on the same merged
+  cache). On these numbers, detection (≥ 95% per band) and false alarms (≤ 5%) fail;
+  azimuth (≤ 10°) passes.
+- **Decision 11:** this model goes to E6 and E7 as it is.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
