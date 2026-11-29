@@ -1,0 +1,10 @@
+{
+  "policy": "modular",
+  "purpose": "Endgame E6/E7 (frozen 2026-11-29): the fly-eye perception CNN trained on the merged level-1 cache (l1-eye-s0; E5 gate pass) for honey and for walls and drops, the rule navigator as controller. Same smoothing as the connectome policy.",
+  "perception": {
+    "kind": "cnn",
+    "run_dir": "/mnt/fastvault/minesophila/runs/perception-benchmark/l1-eye-s0",
+    "smooth": {"hold_ticks": 2, "bearing_keep": 0.5}
+  },
+  "controller": {"kind": "rules"}
+}

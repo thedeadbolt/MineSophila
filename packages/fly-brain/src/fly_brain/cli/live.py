@@ -19,10 +19,10 @@ from fly_brain.cli.actions import CNN_GRU_FORMAT, GRU_FORMAT
 from fly_brain.cli.build import (
     blind_port_values,
     build_connectome,
-    clip_action_head,
     clip_clearance_head,
     connectome_clip_batch,
     load_connectome_clip_config,
+    optional_action_head,
     pen_self_motion_signs,
     touch_neurons,
     touch_port_sides,
@@ -219,7 +219,7 @@ def _live_session(args: argparse.Namespace, *, perception: bool = False) -> _Liv
         brain,
         transitions,
         readout_signal=model_config.readout_signal,
-        action_head=clip_action_head(brain, components, model_config, graph),
+        action_head=optional_action_head(brain, components, model_config, graph),
         clearance_head=clip_clearance_head(brain, components, model_config),
     )
     values, _ = load_checkpoint(args.run_dir / "checkpoint.npz")

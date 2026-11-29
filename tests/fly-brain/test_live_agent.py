@@ -55,3 +55,18 @@ def test_a_perception_only_brain_steps_live_as_it_runs_offline(clip_parts: Any) 
     )
     np.testing.assert_allclose([s.direction for s in steps], offline.direction[0], atol=1e-5)
     assert all(s.actions.shape == (0,) for s in steps)
+
+
+def test_a_perception_only_run_gets_no_action_head_live() -> None:
+    """Endgame E5/E6: the visual-only connectome (no action components) is driven live as
+    perception, so its live session builds no action head, as its training did."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from fly_brain.cli.build import optional_action_head
+    from fly_brain.models.connectome import ConnectomeModelConfig
+
+    config = cast(
+        ConnectomeModelConfig, SimpleNamespace(action_components=(), action_cell_types=())
+    )
+    assert optional_action_head(cast(Any, None), {}, config, None) is None

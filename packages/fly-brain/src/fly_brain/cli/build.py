@@ -139,6 +139,19 @@ def load_connectome_clip_config(
         raise ValueError(f"invalid connectome clip setting: {error}") from error
 
 
+def optional_action_head(
+    brain: CompiledBrain,
+    components: dict[str, NetworkComponent],
+    config: ConnectomeModelConfig,
+    graph: ConnectomeGraph | None = None,
+) -> ActionHead | None:
+    """The action head, or None for a run trained without one (a perception-only run, endgame
+    E3), as its training built it."""
+    if not config.action_components and not config.action_cell_types:
+        return None
+    return clip_action_head(brain, components, config, graph)
+
+
 def clip_action_head(
     brain: CompiledBrain,
     components: dict[str, NetworkComponent],
