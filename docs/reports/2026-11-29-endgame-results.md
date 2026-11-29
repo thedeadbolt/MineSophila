@@ -275,6 +275,47 @@ So it learns from the first steps without saturating. The full budget is decisio
   - When it does report the honey, its bearing is usable, 4.2° on its detected frames.
 - **Decision 11:** the connectome goes to E6/E7 as it is. This gap is the result.
 
+**Hold test, through the live code path** (`runs/connectome-perception/e5-hold.json`,
+`hold-test`):
+- **Setup:** 20 held-out approach clips (level-1 test split, honey clearly in view at the
+  end, at least 400 visible pixels). Then each clip's last frame is held for 140 ticks.
+- **Threshold:** 0.885, as live.
+
+**Result: 85% detected while held, against the gate's 95%, so FAIL.**
+- Detection during the clips themselves averages 62%.
+- 17 clips hold at 100%; 3 collapse to 0%: `s000060-c02` (staged vision collapsed on this
+  scene too), `s000121-c01` and `s000163-c00`.
+- Many clips detected only 15–30% of the time during the clip are held at 100%. On a still
+  view the readout settles into "seen", so the hold test passes those clips while the
+  detection itself is weak.
+
+| Clip | Frames | Detected in clip | Detected while held |
+|---|---|---|---|
+| s000030-c01 | 75 | 100% | 100% |
+| s000060-c00 | 69 | 19% | 100% |
+| s000060-c01 | 85 | 28% | 100% |
+| s000060-c02 | 74 | 46% | 0% |
+| s000084-c00 | 28 | 100% | 100% |
+| s000084-c01 | 54 | 98% | 100% |
+| s000084-c02 | 51 | 100% | 100% |
+| s000084-c03 | 39 | 100% | 100% |
+| s000132-c00 | 50 | 100% | 100% |
+| s000132-c01 | 64 | 100% | 100% |
+| s000007-c02 | 53 | 79% | 100% |
+| s000007-c03 | 42 | 76% | 100% |
+| s000049-c00 | 85 | 65% | 100% |
+| s000049-c01 | 66 | 70% | 100% |
+| s000049-c03 | 71 | 65% | 100% |
+| s000121-c01 | 57 | 21% | 0% |
+| s000121-c02 | 30 | 30% | 100% |
+| s000139-c01 | 58 | 22% | 100% |
+| s000139-c03 | 82 | 15% | 100% |
+| s000163-c00 | 48 | 2% | 0% |
+
+The failure examples are the three collapsed clips. Their frames are in
+`datasets/hybrid-l1-v1/slices/*/clips/test/*/<clip>/rgb.mkv`.
+
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
