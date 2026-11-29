@@ -1,4 +1,4 @@
-# Connectome presentation figures
+# Presentation figure scripts
 
 These scripts generate the presentation's actual MaleCNS cells, measured pathway
 chains, neuropil context and combined circuit overview. They declare their Python
@@ -78,3 +78,57 @@ membership, release modes and figure coverage. Keep those alongside the figures.
 Raw annotations, Arrow batches, meshes and SWCs stay in the chosen cache. The
 source is the [official MaleCNS release](https://male-cns.janelia.org/download/),
 licensed CC BY 4.0 (FlyEM and collaborators).
+
+
+## Fly Eye capability figures
+
+```sh
+uv run docs/presentation/scripts/render_eye_capabilities.py \
+  --cache /tmp/minesophila-eye-sampling
+```
+
+The script uses the local `fly-vision` package through its inline uv source. It
+processes two committed 2,480 × 1,280 Minecraft panoramas and 640 × 400 perspective
+views reprojected from them in linear light. Perspective uses a 100° horizontal
+field of view. Each camera format has one FlyEye instance and the script asserts
+that the same SamplingMatrix object processes both captures. These captures come
+from different scenes; they are not presented as consecutive video frames.
+
+Generated `eye-cap-*` inputs and channel plots go into `deck/public/assets`.
+`deck/figure-data/eye-capabilities.json` records source hashes, projections, matrix
+keys and shapes, actual nonzero counts, binned CSR structure, activation hashes,
+encoder/configuration/spectral provenance and valid receptor counts. The plots use
+one fixed scale per channel across all four camera/frame combinations. Grey
+outlines mark invalid directions. Matrices remain in the cache outside Git.
+
+Slide 14 offers camera switching first and geometry reuse on its first click,
+then the local architecture and the system overview. The browser displays actual
+precomputed encoder results; it does not run a replacement encoder.
+
+
+## Process capability layers
+
+```sh
+uv run docs/presentation/scripts/render_process_capabilities.py \
+  --data /tmp/minesophila-malecns \
+  --skeletons /tmp/minesophila-malecns-skeletons \
+  --batches /tmp/minesophila-malecns-batches
+```
+
+This reuses the committed component selection and existing MaleCNS figure sources.
+It produces a registered brain-context image and six transparent anatomy layers,
+retaining original circuit-family colours. Layers use actual soma positions and
+representative reconstructed skeletons. Shared cells can appear in multiple layers.
+
+`process-capabilities.json` evaluates all 63 nonempty family unions. Node counts
+use unique reconstructed IDs; edge counts use the complete measured connection
+prefix at >=5 synapses with both ends selected, including cross-component links.
+It records annotation, selection, skeleton and Arrow batch hashes. Template receptors
+are outside these anatomical counters. The six-family union is 77,164 reconstructed
+neurons and 1,252,994 retained directed edges. The vision group is 75,231 neurons
+and 1,156,930 edges; this is a library selection, not a final trained-model total.
+
+Slide 23 provides assembly, model configuration and JAX/GPU execution views before
+the local architecture and system overview. Configuration controls illustrate
+implemented APIs; the GPU view is an architecture illustration, not browser CUDA
+execution or a speed benchmark.

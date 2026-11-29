@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ active: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'learned' }>()
+const props = defineProps<{ active: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'learned' | 'annex' }>()
 
 const steps = [
   ['biology', 'Biology'],
@@ -9,6 +9,7 @@ const steps = [
   ['act', 'Act'],
   ['inspect', 'Inspect'],
   ['learned', 'Learned'],
+  ['annex', 'Annex'],
 ] as const
 
 const activeIndex = steps.findIndex(([id]) => id === props.active)
@@ -33,7 +34,7 @@ const activeIndex = steps.findIndex(([id]) => id === props.active)
 .project-path {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: .65rem;
   width: 100%;
   padding-top: .7rem;
@@ -43,8 +44,8 @@ const activeIndex = steps.findIndex(([id]) => id === props.active)
   content: '';
   position: absolute;
   top: .19rem;
-  right: calc((100% - 3.9rem) / 7 - .19rem);
-  left: calc(14.285% + .25rem);
+  right: calc((100% - 4.55rem) / 8 - .19rem);
+  left: calc(12.5% + .25rem);
   height: 1px;
   background: rgba(255,255,255,.12);
 }

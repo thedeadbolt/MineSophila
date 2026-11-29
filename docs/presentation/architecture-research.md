@@ -192,3 +192,105 @@ retaining actual cross-side connections. Graph suffixes show each cell’s own s
 R/L lane labels refer to the starting cell. The same stage colours repeat on both
 sides. These examples do not establish matched heading columns or quantify asymmetry.
 Use `--decision-pairing paired` (default), or `single` for one decision example.
+
+
+### Architecture views implemented · 2026-11-29
+
+The chapter diagrams use typed elements, labelled relationships and ownership boundaries,
+following the [C4 notation guidance](https://c4model.com/diagrams/notation). Editable SVG
+lives in `deck/components/ArchitectureGraph.vue`; typed layouts and contents are in
+`architecture-data.ts`; click transitions are in `ArchitectureDiagram.vue`.
+
+Each local view uses the full canvas. One click fades the detailed text and folds a clean
+outline into the matching overview element while the overview fades in. Text is never scaled
+or stretched during this transition. Earlier sections remain visible; later ones are faint. The overview identifies
+application and filesystem containers and explicitly expands the Python application into
+three modules. Internals label components, protocols and value objects as such.
+
+Slides: World 10, See 14, Process 23, Act 27, Inspect 29, Learned 31, combined 32.
+Source references are in speaker notes. Learned frames testable comparisons without
+claiming unreported held-out performance.
+
+
+The final overview now has one additional click for the four-package repository layout.
+Solid arrows reflect `fly-brain`'s declared dependencies on `fly-vision` and
+`honey-factory-tools`; the dashed tools-to-mod link represents local TCP integration.
+The Java/Fabric mod remains outside the three-package uv workspace. Detailed chapter
+views identify their owning packages, including both tools and brain for Inspect.
+
+
+Honey Factory composition prototype: slide 10 starts with the five actual Level 3
+parts, represented as objects inside SceneRecipe. Parts can be selected to highlight
+their illustrative arena contribution. Click 1 appends the registered
+NearAimBlocksPart.DEFAULT, click 2 restores the full local architecture, and click 3
+folds it into the system overview. The new part is reused from Level 4, not invented.
+The isometric platform is a labelled schematic, not evidence of a generated scene.
+The composition reveal is approved. Budget: at most one further Honey Factory capability
+reveal within the existing slide, with its message to be selected before implementation.
+Seeded generation and shared-runtime reuse are candidates, not separate planned reveals. Source: scene/ScenePresets.java, SceneRecipe.java,
+LayoutPart.java, LayoutParts.java and NearAimBlocksPart.java.
+
+
+Final Honey Factory capability reveal: one recipe, three seed variants. Slide 10
+click 2 keeps the six-part recipe on the left and branches into three voxel scene
+illustrations. Labels use actual seed-v1 layout seeds derived from dataset seed
+2026103, scene indices 0–2 and attempt 0. The deterministic presentation renderer
+uses these layout/target values for schematic variation; it is not Minecraft's
+RecipeGenerator. The only visible qualification is “Illustrative layouts”.
+
+The seed-check controls, numeric stream table and explanatory footer prose are
+removed. Technical generation and reproducibility details stay in speaker notes.
+Click 3 shows the local architecture; click 4 folds into the system overview. This
+uses the one remaining reveal budget and adds no slides. The user's approved
+composition notes and the first reveal are preserved.
+
+
+### Fly Eye capability reveals
+
+Slide 14 now starts with camera-format flexibility. The panorama and ray-reprojected
+perspective image are processed through the same FlyEye API, holding lattice and
+spectral settings fixed. Coverage changes from 1,724 to 360 valid directions while
+FlyFrame keeps its (1726, 3) shape. The receptor channel tabs show actual outputs.
+
+Click 1 shows geometry reuse: two captured inputs, one stationary SamplingMatrix,
+and changing receptor outputs. Camera selection changes the matrix key and actual
+CSR structure. Frames A/B share the same matrix object within each format. They
+come from different scenes, not a claimed video sequence. Click 2 shows the local
+architecture; click 3 folds it into the system overview. No new slides were added.
+
+The reproducible script, provenance and interpretation are in scripts/README.md.
+The encoder uses NumPy/SciPy; no GPU or speed claims are attached to this slide.
+
+
+Architecture and capability views share the deck's existing `section-kicker`
+typography (muted uppercase text with a short gold rule). Their visible header
+identifies section, “Tech highlight” and the current topic; the main narrative
+titles are unchanged. This applies to chapter reveals, architecture views,
+system integration and the final package view.
+
+
+### Process capability reveals
+
+The existing slide 23 now has three capability views: assemble actual circuit
+selections into BrainNetwork; configure BrainModelSpec independently of topology;
+prepare indexed arrays with BrainCompiler and execute through JAX JIT on a GPU
+(or CPU backend). Clicks 1/2 show configuration/execution, click 3 restores the
+local architecture and click 4 folds into the growing system. No slide was added.
+
+Circuit selection persists across the views. The six-family library spans the
+perception and earlier staged-action configs. Vision remains the base for the
+perception input/output example. Separate anatomy layers keep the established
+colours, real somata, representative SWCs and bilateral context. Exact union and
+edge counters are precomputed from source IDs and the complete >=5-synapse prefix,
+not sums of overlapping group sizes. They exclude receptor template additions.
+
+The full union contains 77,164 reconstructed neurons and 1,252,994 directed edges;
+the vision selection contains 75,231 neurons and 1,156,930 directed edges. These
+are anatomical library counts, not a claimed final trained-model size.
+
+Configuration exposes existing graded/tanh/ReLU dynamics and global/type-pair/
+per-edge gains; it distinguishes BrainParameters from changing BrainState.
+BrainCompiler prepares representation; JAX separately compiles execution/training
+functions. The GPU view shows batched clips, autodiff and explicit parameters/state,
+with no invented throughput or claim that the browser executes the model.
+Reproduction and source hashes are documented in scripts/README.md.

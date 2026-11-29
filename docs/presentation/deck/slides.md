@@ -423,11 +423,40 @@ m8-inspector-and-replay.md, m11-animal-like-control.md and spec.md.
 -->
 
 ---
-title: How the Simulator and Models Fit Together
-layout: center
+title: Compose a Scene Recipe
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<CapabilitySlide view="recipe" />
+
+<!--
+For this first reveal, three capabilities:
+
+- Configurable levels: a level is a starting recipe whose parts and settings we can change.
+- Composition and reuse: parts share the LayoutPart interface, so we can combine them across presets—like adding nearby geometry to Level 3.
+- Extensibility: implement and register a new LayoutPart to introduce a new kind of scene content.
+
+The main message is: we can construct the visual challenges we want to test.
+-->
+
+---
+title: Reuse a Scene Part
+---
+
+<CapabilitySlide view="part" />
+
+<!--
+This adds NearAimBlocksPart from the Level 4 preset to a Level 3 recipe. The same LayoutPart interface lets RecipeGenerator use it.
+-->
+
+---
+title: Generate Seeded Scenes
+---
+
+<CapabilitySlide view="seed" />
+
+<!--
+One fixed recipe branches into three illustrated scene variants. SceneSeeds derives layout, target and viewpoint streams from the dataset seed, scene index and attempt index. The labels contain actual seed-v1 values. Voxel previews use a deterministic presentation schematic driven by layout/target seeds; they do not reproduce Minecraft's RecipeGenerator. The message is different seeds produce different scenes from the same recipe. Repeatability also requires fixed configuration and software/render setup. Seed derivation and rejected-attempt isolation can be explained aloud if useful. No browser seed-check controls are shown.
+-->
 
 ---
 title: Section · See
@@ -564,11 +593,24 @@ Source for neural superposition: https://elifesciences.org/articles/17421
 -->
 
 ---
-title: See · Implementation Diagram
-layout: center
+title: One Fly Eye, Two Camera Formats
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<CapabilitySlide view="camera" />
+
+<!--
+Switch panorama and perspective. The perspective view is ray-reprojected in linear light from the same source capture, not cropped. Both inputs go through the actual FlyEye with identical lattice and spectral settings. Panorama covers 1,724 of 1,726 sample directions; the 100-degree perspective covers 360. FlyFrame remains (1726, 3). Hollow hexagons are invalid directions. These are precomputed encoder outputs, not a browser reimplementation.
+-->
+
+---
+title: Reuse the Eye Sampling Matrix
+---
+
+<CapabilitySlide view="cache" />
+
+<!--
+Choose captured frames A and B. They are different recorded scenes, not a temporal sequence. Both were encoded with the same FlyEye SamplingMatrix object; the generation script asserts reuse. The matrix glyph bins actual nonzero positions. Changing camera format selects different geometry and a different matrix key. No speed benchmark or GPU acceleration is claimed for this NumPy/SciPy encoder. Keep GPU execution for fly-brain.
+-->
 
 ---
 title: Section · Process
@@ -826,11 +868,34 @@ Bridge to Act: use the visual predictions to guide movement in Minecraft.
 -->
 
 ---
-title: Process · Implementation Diagram
-layout: center
+title: Assemble Connectome Circuits
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<CapabilitySlide view="assembly" />
+
+<!--
+The six buttons group the 18 named NetworkComponent selections from the perception and earlier staged-action library. Vision is the base for the perception I/O example. Layers contain actual reconstructed soma positions and saved representative skeletons in one registered bilateral anatomical view; colours are unchanged. Component selections can overlap. Counters use unique neuron IDs and the complete measured connection prefix at >=5 synapses. They exclude model-added receptor templates. Cross-component connectivity is retained in the edge count. This is an assembly library, not a claim that every circuit is present in the final perception benchmark.
+-->
+
+---
+title: Configure Circuit Dynamics and Learning
+---
+
+<CapabilitySlide view="configuration" />
+
+<!--
+Model configuration. Compare visual projection and goal circuit side by side in the earlier staged vision setup. Visual projection uses graded release in this illustration, and its component is listed in frozen_components. Goal circuit requests a smooth threshold. The build resolves threshold and spiking declarations to cell types, and the curves illustrate the requested rules. Shared types can inherit settings from other components. Gain grouping applies to the whole network. The example uses one gain per directed cell-type pair. Global and per-edge grouping are also supported. Freezing holds groups that reach frozen neurons at their starting values, including groups shared with other components. Readouts stay trainable. See cli/build.py, cli/connectome_clips.py and models/connectome_clips.py.
+-->
+
+---
+title: Execute the Connectome on CPU or GPU
+---
+
+<CapabilitySlide view="execution" />
+
+<!--
+Execution. BrainCompiler converts graph IDs and ports to indexed arrays. JAX JIT compiles execution and training functions for CPU or GPU. The slide uses the presenter's estimate of roughly 10× longer CPU runtime. The E4 pilot report records GPU training, and a matched CPU timing is unavailable. The tiny ID table uses the selected graph's first three sorted neuron IDs.
+-->
 
 ---
 title: Section · Act
@@ -875,17 +940,67 @@ Source: docs/issues/endgame/E7.md and packages/fly-brain/src/fly_brain/live/reac
 -->
 
 ---
+title: Choose a Rule by Priority
+---
+
+<CapabilitySlide view="rules" />
+
+<!--
+The Act highlight opens on RuleNavigator's default behaviour order. Compare the Clear path and Wall ahead diagrams on the left. Matching colours identify the winning rule for each situation. Assume honey is visible and the fly is free to move. With a clear route, ApproachHoney supplies the command. With a wall in range between the fly and the visible target, AvoidCollision supplies a stop-and-turn command before ApproachHoney is considered. The diagram illustrates the rule choice. It does not run the policy in the browser.
+-->
+
+---
+title: Close the Control Loop
+---
+
+<CapabilitySlide view="loop" />
+
+<!--
+These are adjacent frames from a recorded Level 4 rollout. The learned fly-eye path encodes the RGB observation before the controller selects a command. The policy can also use body senses. In the pictured transition, the command moves forward and turns left. Minecraft returns tick 110 as the next observation. The ≈110 ms callout is a separate local estimate for FlyEye.sample_arrays on cached 2,480 × 1,280 panoramas. The median was 106.41 ms across 20 warm calls on an Intel Core i7-13700H, using the two Level 4 panoramas from the See reveal and a zero mask. Model inference, command handling and simulator capture are outside this timing.
+-->
+
+---
 title: Section · Inspect
 ---
 
 <SectionDivider section="inspect" />
 
 ---
-title: Inspect · Implementation Diagram
-layout: center
+title: Inspect · Four Views of a Run
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<main class="inspect-plan">
+  <span class="section-kicker">06 · Inspect / replay gallery</span>
+  <h2>Four views of an experiment</h2>
+  <div class="inspect-clip-grid">
+    <article><h3>Scene</h3><p>Video placeholder · panorama and ground-truth mask</p></article>
+    <article><h3>Fly Eye</h3><p>Video placeholder · receptor view and predicted bearing</p></article>
+    <article><h3>Brain</h3><p>Video placeholder · activity in the visual pathway</p></article>
+    <article><h3>Live run</h3><p>Video placeholder · movement and controller commands</p></article>
+  </div>
+</main>
+
+<!--
+Add four short, muted loops. Use the same scene, clip and frame IDs for the Scene, Fly Eye and Brain views where matching artifacts are available. Label the Live run separately if it comes from another episode. Allow a tile to enlarge for discussion.
+-->
+
+---
+title: Inspect · Paired Replay
+---
+
+<main class="inspect-plan">
+  <span class="section-kicker">06 · Inspect / paired replay</span>
+  <h2>Same start. Where do the runs diverge?</h2>
+  <div class="inspect-pair-grid">
+    <article><h3>Policy A</h3><p>Video placeholder · first recorded run</p></article>
+    <article><h3>Policy B</h3><p>Video placeholder · matched starting pose</p></article>
+  </div>
+  <p class="inspect-trace-note">Replay highlight · Match the scene and starting pose. Use the trace to locate the first different command.</p>
+</main>
+
+<!--
+Choose one pair from the Act comparisons once the clips are available. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
+-->
 
 ---
 title: Section · Learned
@@ -894,15 +1009,21 @@ title: Section · Learned
 <SectionDivider section="learned" />
 
 ---
-title: Learned · Implementation Diagram
-layout: center
+title: Section · Annex
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<SectionDivider section="annex" />
 
 ---
-title: Complete System · Combined Diagram
-layout: center
+title: Annex · Architecture Maps
 ---
 
-# PLACEHOLDER - INSERT DIAGRAM
+<ArchitectureDiagram />
+
+<!--
+Select a module card to zoom into its architecture. The × button returns to the running system. Packages shows the Java mod and the three Python packages, including their dependencies and local TCP link.
+
+The running-system view shows the Python application expanded into modules. Local control uses TCP with framed JSON headers and binary image payloads. Browser inspection uses HTTP. Dataset inspection and CLI evaluation are separate tools. Run artifacts retain configuration, code revision and input hashes.
+
+Sources: honey_factory_tools/{control,catalog,inspector,reviews}.py; fly_brain/live/episode.py, tasks/perception_score.py, and experiments/runs.py. Package dependencies are declared in the package manifests. Diagram notation follows https://c4model.com/diagrams/notation .
+-->

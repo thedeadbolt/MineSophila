@@ -1,0 +1,33 @@
+{
+  "algorithm": "seed-v1",
+  "dataset_seed": 2026103,
+  "scenes": [
+    {
+      "scene_index": 0,
+      "attempt_index": 0,
+      "seeds": {
+        "layout": 8707120995494813,
+        "target": 5208854219194796,
+        "viewpoint": 3422613541504830
+      }
+    },
+    {
+      "scene_index": 1,
+      "attempt_index": 0,
+      "seeds": {
+        "layout": 7608434140061502,
+        "target": 2174995923521618,
+        "viewpoint": 1390949612809947
+      }
+    },
+    {
+      "scene_index": 2,
+      "attempt_index": 0,
+      "seeds": {
+        "layout": 8819474966129643,
+        "target": 2900176276736409,
+        "viewpoint": 5054856659135452
+      }
+    }
+  ]
+}

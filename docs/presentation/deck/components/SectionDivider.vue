@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{
-  section: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'learned'
+  section: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'learned' | 'annex'
 }>()
 
 const sections = [
@@ -11,6 +11,7 @@ const sections = [
   ['act', '05', 'Close the loop'],
   ['inspect', '06', 'Open the black box'],
   ['learned', '07', 'What we learned'],
+  ['annex', '08', 'Architecture reference'],
 ] as const
 
 const current = sections.find(([id]) => id === props.section)!
@@ -162,11 +163,13 @@ const current = sections.find(([id]) => id === props.section)!
 .is-process .divider-motif i,
 .is-act .divider-motif i,
 .is-inspect .divider-motif i,
-.is-learned .divider-motif i { box-shadow: 0 0 1rem rgba(224,161,0,.08); }
+.is-learned .divider-motif i,
+.is-annex .divider-motif i { box-shadow: 0 0 1rem rgba(224,161,0,.08); }
 .is-process .divider-motif::before,
 .is-act .divider-motif::before,
 .is-inspect .divider-motif::before,
-.is-learned .divider-motif::before {
+.is-learned .divider-motif::before,
+.is-annex .divider-motif::before {
   content: '';
   position: absolute;
   inset: 1rem;
