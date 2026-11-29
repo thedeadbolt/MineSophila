@@ -68,6 +68,8 @@ so the connectome's misses are not the eye's acuity.
 | **The threshold** is selected on the validation split | It is never tuned on live runs. |
 | **Final numbers come from held-out live seeds** (1001–1003), never used in development | Development uses seed 777. Reporting on scenes the method was tuned on would overstate it. |
 
+**The last 48 hours:** priorities and the GPU schedule are in [DEADLINE.md](DEADLINE.md).
+
 ## Issues, in order
 
 Each issue has a gate. A failed gate triggers the fallback named in the issue, logged as a

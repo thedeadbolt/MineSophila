@@ -94,3 +94,32 @@ def test_the_detection_rate_has_an_interval_over_scenes() -> None:
         ]
         is None
     )
+
+
+def test_the_confusion_counts_and_the_detected_only_yaw_error_are_reported_too() -> None:
+    """The deck asks for the counts behind the rates, and (beside the all-in-view headline)
+    the median yaw error on each model's correctly detected positives, with its count."""
+    truth = unit_direction(np.zeros(5), np.zeros(5))
+    predicted = unit_direction(np.array([10.0, 20.0, 80.0, 0.0, 0.0]), np.zeros(5))
+    seen = np.array([0.9, 0.9, 0.1, 0.9, 0.1])  # frame 2 missed; frame 3 a false alarm
+    view = np.array([True, True, True, False, False])
+
+    score = score_perception(seen, predicted, truth, view, np.full(5, 3.0))
+
+    assert score["true_positives"] == 2
+    assert score["false_negatives"] == 1
+    assert score["false_positives"] == 1
+    assert score["true_negatives"] == 1
+    assert score["azimuth_error_deg_median"] == pytest.approx(20.0)  # all in view: 10, 20, 80
+    assert score["azimuth_error_deg_median_detected"] == pytest.approx(15.0)  # 10 and 20
+    assert score["detected_direction_frames"] == 2
+    assert score["by_distance"]["0-6"]["true_positives"] == 2
+
+
+def test_a_model_that_detects_nothing_has_no_detected_only_yaw_error() -> None:
+    truth = unit_direction(np.zeros(2), np.zeros(2))
+    score = score_perception(
+        np.array([0.1, 0.1]), truth, truth, np.array([True, True]), np.array([2.0, 2.0])
+    )
+    assert score["azimuth_error_deg_median_detected"] is None
+    assert score["detected_direction_frames"] == 0

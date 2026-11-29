@@ -28,6 +28,11 @@ Directions are 3D unit vectors in the fly's frame (forward, right, up):
 Each is reported as ``_mean``, ``_median`` and ``_p90``, in degrees. With ``scene_ids``, the
 medians get 95% intervals bootstrapped over scenes (frames within a scene are correlated).
 
+**Also reported, not the headline:** the confusion counts behind the rates
+(``true_positives`` and so on), and ``azimuth_error_deg_median_detected``, the median yaw error
+on the model's correctly detected frames only, with ``detected_direction_frames``. Its frame
+set differs per model, so it is read next to the detection rate.
+
 **By distance:** the same metrics per band (``tasks.breakdown.DISTANCE_BANDS``).
 """
 
@@ -163,6 +168,10 @@ def _summary(
         "frames": int(view.size),
         "in_view_frames": shown,
         "not_in_view_frames": absent,
+        "true_positives": detected,
+        "false_negatives": shown - detected,
+        "false_positives": alarms,
+        "true_negatives": absent - alarms,
         "detection_rate": detection,
         "detection_rate_interval": _wilson(detected, shown),
         "detection_rate_scene_interval": _scene_rate_interval(seen, view, scene_ids, rng),
@@ -172,6 +181,13 @@ def _summary(
         if detection is None or false_alarm is None
         else (detection + 1.0 - false_alarm) / 2.0,
     }
+    hit = seen & view
+    out["detected_direction_frames"] = int(hit.sum()) if errors is not None else 0
+    out["azimuth_error_deg_median_detected"] = (
+        float(np.median(errors["azimuth_error_deg"][hit]))
+        if errors is not None and hit.any()
+        else None
+    )
     for name in ERRORS:
         out.update(
             _error_summary(
