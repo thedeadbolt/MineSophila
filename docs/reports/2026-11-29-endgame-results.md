@@ -146,8 +146,28 @@ not-in-view frames). **Seed 0 only so far.**
   of balanced accuracy, and detection at 10–16 blocks is still rising.
 - **The fit and the decision come after seeds 1 and 2:** see below.
 
-**Level 3:** pending (`runs/e2-curve/l3-*`). **Levels 2 and 4:** pending; first batches of
-300 scenes each are generated after the E4 pilot.
+**Level 3** (`runs/e2-curve/l3-n*-s0`; test set: 120 scenes, 15,547 in-view and 35,867
+not-in-view frames). **Seed 0 only so far.**
+
+| Train scenes (frames) | Detection | False alarms | Balanced accuracy | Azimuth error | Elevation error | Detection at 0–6 / 6–10 / 10–16 blocks |
+|---|---|---|---|---|---|---|
+| 25 (7,044) | 64.0% | 48.3% | 57.9% | 19.6° | 9.4° | 67.6 / 59.6 / 57.7% |
+| 50 (15,787) | 74.7% | 60.3% | 57.2% | 16.7° | 8.1° | 78.0 / 71.1 / 67.7% |
+| 100 (41,272) | 67.2% | 41.1% | 63.0% | 13.2° | 6.7° | 73.2 / 62.2 / 52.6% |
+| 200 (83,940) | 68.4% | 32.0% | 68.2% | 12.0° | 5.8° | 77.3 / 61.3 / 46.7% |
+| 420, all (174,232) | 69.4% | 22.1% | 73.7% | 8.6° | 5.0° | 77.0 / 63.6 / 50.5% |
+
+- **Test-set precision:** at 420 scenes, detection's scene-bootstrapped 95% interval is
+  65.3–73.7%, a half-width of 4.2 points.
+- **Reading so far:** level 3 is far harder than level 1.
+  - Balanced accuracy still rises, about 5.5 points over the last doubling, mainly through
+    fewer false alarms (48% → 22%).
+  - Detection stays near 70%, and only about 50% at 10–16 blocks.
+  - So more scenes help, but this CNN is far from E5's 95% on level 3 at any size measured.
+- **The fit and the decision come after seeds 1 and 2.**
+
+**Levels 2 and 4:** pending. First batches of 300 scenes each are generated after the E4
+pilot.
 
 ---
 
