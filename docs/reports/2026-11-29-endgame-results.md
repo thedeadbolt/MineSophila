@@ -247,6 +247,34 @@ So it learns from the first steps without saturating. The full budget is decisio
   azimuth (≤ 10°) passes.
 - **Decision 11:** this model goes to E6 and E7 as it is.
 
+## E5: the offline gate (level 1), set before results
+
+**Source:** `runs/connectome-perception/e5-gate.md` (`perception-gate`).
+- Connectome: `e4-full`, at its validation-selected threshold, 0.885.
+- CNN: `runs/perception-benchmark/l1-eye-s0`, the fly-eye CNN at 0.5, trained on the same
+  merged level-1 cache (414 train scenes) and tested on the same 57 test scenes.
+
+| Check (limit) | Connectome | CNN |
+|---|---|---|
+| Detection 0–6 blocks (≥ 95%) | 75.7% FAIL | 99.8% pass |
+| Detection 6–10 blocks (≥ 95%) | 58.3% FAIL | 100% pass |
+| Detection 10–16 blocks (≥ 95%) | 41.9% FAIL | 95.1% pass |
+| False alarms (≤ 5%) | 18.9% FAIL | 0.2% pass |
+| Median azimuth error, all in-view (≤ 10°) | 7.3° pass | 1.0° pass |
+| **Gate** | **FAIL** | **PASS** |
+| Balanced accuracy | 72.9% | 99.3% |
+| Median elevation / 3D error | 4.2° / 10.0° | 0.9° / 1.6° |
+| 3D error p90 | 54.7° | 3.9° |
+| Median azimuth error, detected frames only | 4.2° (5,475 frames) | 1.0° |
+
+- **Reading:**
+  - With the same eye image, the same data and the same labels, the CNN sees the honey almost
+    perfectly.
+  - The connectome's visual system, as modelled, detects it far less often, and worse with
+    distance. It also false-alarms on about one frame in five.
+  - When it does report the honey, its bearing is usable, 4.2° on its detected frames.
+- **Decision 11:** the connectome goes to E6/E7 as it is. This gap is the result.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
