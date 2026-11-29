@@ -1,0 +1,1292 @@
+{
+  "release": "MaleCNS v1.0, minconf 0.5",
+  "license": "CC BY 4.0",
+  "source": "https://male-cns.janelia.org/download/",
+  "annotation_sha256": "2177e246113e4cfbf1e7772ec37c6da1955ff22e8063d0b1f833101f99a9a3b2",
+  "strong_edges_scanned": 7622864,
+  "minimum_synapses": 5,
+  "extraction": "All >=5-synapse edges from descending-weight Arrow batches; first below-cutoff batch checked. Full 1.1 GB file checksum was not computed.",
+  "morphology": "Frontal EM x-z projection in shared 8 nm coordinates. When neuropil context is present, all panels share its camera bounds; otherwise plot limits use skeleton vertices at z < 45000. Descending axons below the plotted brain extent are cropped.",
+  "anatomical_context": "Official MaleCNS neuropil surfaces in the same x-z frame, all panels sharing the context's camera bounds; see connectome-brain-context.json.",
+  "connection_batch_sha256": {
+    "0000.arrow": "33c61950d6e846ed0afca0417fcdf8b76019e79123a346242240b8313c0f754d",
+    "0001.arrow": "d24154b295281204355765b33b56b4ae26c4b446855951b7a141b827f908b116",
+    "0002.arrow": "bc9782ed24c703a8146c8a73f314aea54f2b1f91afd3c1d3ac23c0e4945c37fb",
+    "0003.arrow": "8d8a87a1fb156910c8e4b5d27dd6cd1324ec2c3398c02c39e787bcded7946777",
+    "0004.arrow": "0767aa22cc48937bc9bc19a0c881413a680e326c6deade6c822bcb3b56b6d4f1",
+    "0005.arrow": "abe3dbc750396cf06a030bc5f22a1078b9c26ca81c31c00af439a5f341df7998",
+    "0006.arrow": "de1ea52b012ea97550c757223020595d91890c42c3564228055f1036bb389ac5",
+    "0007.arrow": "9e80df9248fa491dd2b1e79b6e61a4c8c8218c5fe9a91d3c122983360edf162f",
+    "0008.arrow": "217d83ba560c49309bd2d75ebcf22b916f313a40670e02ad1b8b943a3404543c",
+    "0009.arrow": "fcaa626445bf09a155cc7360754ddada7df61b6bbc787f21f9cb5dc75801c306",
+    "0010.arrow": "d8da9bc05e41f1b24b82ede992a8a0bf1c033e0c201f87e582f655f23c9865ec",
+    "0011.arrow": "5ecb944f746ff57f0114b09f2c4ef9868cf32e0ec3ab86bcb6ceb036b866142d",
+    "0012.arrow": "040b0ef1e970fb023db43c229b2e28f8d593497202aff1eadff7dea7ca1716eb",
+    "0013.arrow": "06675396b0086006b2ce8e0cb30355cc7112f65777c3c253a0faf30771d4fc60",
+    "0014.arrow": "ffb1b6d69ecddc527ce73a2c5495e0ea4623ed40ef28e30dcb42cb1feb8cb70d",
+    "0015.arrow": "627acbffd96bc0a4d4b49fb44731d04b8d7ec02212eb36a7af3cf6df8c58a9ea",
+    "0016.arrow": "7e2c5326b142d6ce8c772ebc81032189f62d92434bdbdee3c804aae4161e442d",
+    "0017.arrow": "2fa19456c3807f60d06d5f7912aaa001e595397144587f016f46982f63107e6c",
+    "0018.arrow": "7ae1e869ec7d9fa71a6bfd9cd0e49420dc76c3d32f4140267e0eb665a45ec2ac",
+    "0019.arrow": "1cbeff522d05c6a0b324c412120fb5666bd1828dc05f6d4cba7ea4053cfb88da",
+    "0020.arrow": "4a71faf74a9452caefe426702e166e3be8b36ba3ac1534ab7e2e6adc6b66f6a2",
+    "0021.arrow": "d86389540ed00958e8f316b1210802e05e5a8e2723cba8d41a2c4a512c059070",
+    "0022.arrow": "e5ceca4d926321707e3398bd70cb5a0ac996943b9911442af0c4d918be8b444e",
+    "0023.arrow": "baa737844bb678c1fac4441c6ca05e1075e9aaf149ac14f9f654f35ed20ce94c",
+    "0024.arrow": "720d11cb534aa28637dab67291c6242d71bbfb684418beab4be1e17df1163fb6",
+    "0025.arrow": "9dd7f7419143f0de977756926c7e7490a8024acf069d77644e32b76119fec951",
+    "0026.arrow": "79dedde6c21d94bbdff19c92d42f27691efe3488a3366c0233bd5832615fc22d",
+    "0027.arrow": "8ead9276daef36b111462ce132d59e33385e403e59a1e978cc33f8efb332a1b7",
+    "0028.arrow": "36d4971c298d5ccbfb966b263927fa53278461657ecfeff85db2423671b5993d",
+    "0029.arrow": "7fae727da5633e97f9963b61d7702b29d64cc2efd4d7454c0beb9a75439ac3ae",
+    "0030.arrow": "a8a2d0a32f7b9dc58e2fe25c35e8e1b327f7c5323727507e873315cf0d1859a3",
+    "0031.arrow": "26972611e8cb9c73b6986ea18c65bc446c09541d6228188d2b47324755a9a883",
+    "0032.arrow": "bb3f0304337fcd8b718d804c9b0631873c5dd386935d40196ca8e9d11929a4e9",
+    "0033.arrow": "f677bcdf2b4399734e304998d2460a1dfaf6fdd8fb489523fe131b7cdaf491d7",
+    "0034.arrow": "d3a9b3081c2fe05ffb1dad0fe96f07d5be63dd3bbd4a4c0af345374086cddc9b",
+    "0035.arrow": "516eb6f043869e5f5d12a8d501ad21d6714a65c6b4d4805b9471d77a5333dd3e",
+    "0036.arrow": "215aab791b4c141e85a94b1521578493a6b9ff8cc8fcaadba223b986e875def1",
+    "0037.arrow": "18bc0b944cefefc4ce0b2c03e44cd59d75054df7609a9fd9ce5456160bfd817c",
+    "0038.arrow": "849aec88847a72d941e6794065f6433327fc35edb4c7826318d60202787a3237",
+    "0039.arrow": "672949a279391130f3a7ca588bf757026960e9611db58a0f20c2eb4cea63c227",
+    "0040.arrow": "dcc326fbfdeae476dc385921e9b8439d1acaaf9c27a9bf5d68bade70291f0aba",
+    "0041.arrow": "2b4c213cc48415b77e997a15fade53a41ee1c849339513bd47aff8d79600886e",
+    "0042.arrow": "f535ca029c8386936189be0b9be4b9f2fbcf09a3c48e378d51a4410eded89a39",
+    "0043.arrow": "839b4daf2541fbbcaa235225e4020fb2b7d3b54881589ac18fb13762b72736af",
+    "0044.arrow": "99793c6f9db248c3ca07421de9bb05b6fd57246ff42b369ddd9c68fa799cd836",
+    "0045.arrow": "544fb94895213ecf66574663c4ce69a82f4d4f32cfa2f836378a2a41c4baced9",
+    "0046.arrow": "8c4f9e07e56c674b15b6bd21a69e8be91b6940aefb136ca8615526d6a9a8c5fd",
+    "0047.arrow": "ce3135bb0b0ced29d61d30d18c7f8cf165f446c1648746d81d1b5df865758563",
+    "0048.arrow": "60b4458d5dd017301cd52ce20d8a488ef763a96fd7df9300497a434e0a59a74e",
+    "0049.arrow": "c6866b6f7d45e19574608393e7d687a55ee812d6cb612f4c7709ece6016792f0",
+    "0050.arrow": "3fe93b4655a8d25f804223d5c004d2ea9a5e499999a3f33dd58234a9e9fd11f5",
+    "0051.arrow": "3541c856a3be8981f4f61fc5e5ab1072503f08d9ff637c5c4f539f8245229472",
+    "0052.arrow": "8068fe6537ba80e1faa376f2d9e38e297893e321bf4dfbf24074ae20a82275a8",
+    "0053.arrow": "67b11289937304fbf105542690a9bcd42b84bae719e7d9cfd15780644f9e351d",
+    "0054.arrow": "788b3d154ba2dfbd6736e8fc14a367bef830a52fc6f6c6ce8d5a6328258b31c4",
+    "0055.arrow": "dc522273fc994c576cfd9a19ef092f2800bcf0a4e4b462f45d45a98a0c4034ce",
+    "0056.arrow": "c29059a3006b875e4a26d59afeb4ecc09881eb1620222291511f949bea619c3d",
+    "0057.arrow": "e434d587bc3b89e0e190c70c7655a64aea60c889ee9bc97ffca1a7b7273a99b2",
+    "0058.arrow": "c8a218215ac61d8996238b2953e2bf781f277a10f0912ec5c5c540724ff1094c",
+    "0059.arrow": "94c3ab3990d9b1e07bd86338df4ee37da99e742fdc106ae55135365a7637a8dc",
+    "0060.arrow": "1e5a91cb0453409a7662c7dd92ec4f95c1ff699c11b456033174354e49245876",
+    "0061.arrow": "37c9477dae5a6290cf6d6f0fdd5947d186ed9249695a31f38fddbff5bd46902f",
+    "0062.arrow": "6dbd972e08ac509dd48651f02b5552211738658bd7db5535a9cf024a7c31ead3",
+    "0063.arrow": "3ce98e271eaeb0307bc14607c0fa2f047da453577917a9e7b49edb9715824d55",
+    "0064.arrow": "497e90bb23d990a269fa3fca9b3ffd9d54ee4fc1e382b4c95ff1b2eeb185751d",
+    "0065.arrow": "368666acc77e5dcbd94a44a3480384e0a85fe681084f4212f64f4f67225d0e2b",
+    "0066.arrow": "4c0d16ea12913f16d47ec83a326d4f312f0c647e5a9ad99fb7f65b632ff3439e",
+    "0067.arrow": "c3e3d3219eb10220263c36555288ea9d4586c83562048c7abe1994296cfe50e4",
+    "0068.arrow": "612e8cd750137f4b95327ad6dad56265ef0c8e80bbd636916bc2d475a6720add",
+    "0069.arrow": "d2aacebe8b234078ecfe9064e5aa8739ed2be88c225ba0772ebe8402a78df7df",
+    "0070.arrow": "8358adc5894b4cb76e6228d19c1e40487d9ca1b872b7b99e0be563a84e2b4f77",
+    "0071.arrow": "503e044fc57e60304b990566b6912db5ddef6495ddaf5a82e75db65fcb832e1b",
+    "0072.arrow": "53d8911695aa5e9bedc068e06e3dd5170814a807adde6f8c07a2f3001d46b8f2",
+    "0073.arrow": "776d515cc5b2b1cc2f8c6a421197e1d5071d001593c58de6831575396ec163bb",
+    "0074.arrow": "63b4565f62f0015b937cc32bfd594dea670f714ab13f06c74445747304a6bdce",
+    "0075.arrow": "d714d318c879db529a6bb25ea8227c62cc3e392dda6772613566aa4b088d04e7",
+    "0076.arrow": "1f9db91a47655a5584285c5cac2f930c8a46636434b7a3a3f00ef14187494894",
+    "0077.arrow": "889cca5791ab004be4310436572d3fbcff2275e4f080372cc9ad95afbc6e69b4",
+    "0078.arrow": "39ae83b3e15925d4671ba5544604689d5bfae64765152d980ce8d081a39f0c79",
+    "0079.arrow": "b5f27cad102144fe30ad9fa8fcb12e0afeb2b5f4306b05b47d12a3761b4b75c9",
+    "0080.arrow": "3b78e92997678595e4bffb212c0c9c98a65b8eeedb62a65929e7cccff9b4a68e",
+    "0081.arrow": "94848bb726a0453652c02afd0ad6050c3d18794ea51ddde43949a3129e05b45a",
+    "0082.arrow": "47a0c69d6f20bb3819530aacff5b33ade313f4b23c9d4ba0b04918b7dd3f3ecf",
+    "0083.arrow": "3ba3effe4eab5e131ea67c8aa7ec593025ac84a3115ddd234fa30c8abd31425d",
+    "0084.arrow": "23d3e3535f3abe3abe710e2f1c81467323a8f7921159a03ec8b20bc34fd2f50c",
+    "0085.arrow": "cbf4e37c535d63e241f47772b40c00138b5880a29036aeaff49bf1f4f8b4683f",
+    "0086.arrow": "c734bcc40cc0f545ee3b1b2ae293a8e613b718d2ff8ce45c140efe4f1dec2bf9",
+    "0087.arrow": "58e29600760bade8e6abb19196a5b006906e7c7e6299e8e89e9d2a59cd56426d",
+    "0088.arrow": "a9997606581130d85512c05af40e2fc07ab3ae7f934b0fd1fd8fbb9d2b2e2a06",
+    "0089.arrow": "753f296e0f6925f1998771624ee7e9870ba4d80c80813e3eb935553f251e5d27",
+    "0090.arrow": "7b07f7ede2930cb224756eba090198ef8c798d48a2f49119219a020d94224935",
+    "0091.arrow": "1c7142e74e572d9b2f36a095c2f0a960b9efc24ee77957e973d7b4db6a94ce1a",
+    "0092.arrow": "03172c25bccbc02a25fcb3f1f97cd9bfa8e7434494faa22e3a60516efe32a31b",
+    "0093.arrow": "590fe4c1bacf5b5ece81feb72eb77f12c1cc71fabc25a9bcec9ebdf62c01977d",
+    "0094.arrow": "19554008d9a7229aa69932886cbd5656c6068de8060a1b9bffc20cd1243514ca",
+    "0095.arrow": "c0eb73067dfa15d2e0e8265affb96349e05590f820ec7d2132f9693b7d52eaff",
+    "0096.arrow": "2c8f7bc5252b4f38645e8debbb6a6c2b814ca34a2d66fd1a0960da487e24493d",
+    "0097.arrow": "f08002ea249025a09ccb3b66d54ea3147002646c29e2f570c1c7bd341210157f",
+    "0098.arrow": "e73b9019ed0e165743835c2f79bf3d4a5a058d3db23fdcfcab6c081d52124998",
+    "0099.arrow": "27aff8ec1b6acfb33abe0bf2910dc53dc7b3c9c4a126ef9ab8cf3bded4fdad08",
+    "0100.arrow": "67b796ced234bff76df89d391d46d4076d3bc4991c13119a111ba3f743ab0a07",
+    "0101.arrow": "4fe56f38bf31fea11295c925d3a16fc84a0cbfb7ee5c01235f1d3514fc87ce96",
+    "0102.arrow": "39e6adaad3d5bcb748ec994ed1f4011a6513a98dfde2097d6b026f86072e03ee",
+    "0103.arrow": "c49f86f806f2a31dc1da727a83e879a81a5980aaaba4abae06ddda7ab4b2d59f",
+    "0104.arrow": "72fc8109c0aaec78c700903dd9e564f94fde5f9bf2b34203a6cbb304ee04b3ef",
+    "0105.arrow": "e69c220820318a9ba825e534f0ba137c7cb1290c6754af71659d42f5c9c9e571",
+    "0106.arrow": "f7b44cc5ea01f526e070286d570cda958e7c66e54d9acc7be6fabf53e61c88fa",
+    "0107.arrow": "b9403d4e5c6b5ab865e29d8e9b6242b2b3c5f883253ebd0cedb2a3a71330cd1e",
+    "0108.arrow": "91a0bd2e063dbb8baf8cd83037ac3207065e5079aa1d46b2e2874c649917ea9b",
+    "0109.arrow": "03957924d5a9ad124d4af92f0e6b7f73003a17671c2ef0c3ceeda44b13b034e3",
+    "0110.arrow": "c9581221232cd4492239b3df588bb5008cdfc83b4300d19157acb446d851d455",
+    "0111.arrow": "9f216680174aa678d70de844bef84f2faa176cf28ec395eb44cf1416be40ad76",
+    "0112.arrow": "d21ecb20ca7df25bd62a51245f7e8ef9bac6df2d872bfe3d43029fa1f300f91c",
+    "0113.arrow": "f7a5edfc621928709a766de085c0855aa27d56818acb21d80351c39a96859893",
+    "0114.arrow": "8efd7c1e4bba2a52a8032fa1cc0890eec355cfbd74dcc523e99735ecf2346712",
+    "0115.arrow": "fbb50d99bb374a9a8825d862636ae6193ba6cd072690c67fbae18732f9951d85",
+    "0116.arrow": "95b68ee2b09f37cd9e258c2d7bf6ca1cb54aafce04dc0d0e00ee7c0160fdc967"
+  },
+  "selection": "Maximum product of synapse counts along each named stage sequence. Illustrative examples, not a performance measure.",
+  "source_code_sha256": {
+    "visual.py": "edc764bef7f242e2c34d20228932525a359a2dfc1ae396292daf4c85776b2575",
+    "central_complex.py": "6f6ed45af14c6fcd9135b31c9383decbb7728f72342e6995526cf9c8fa4b7d6c",
+    "pathways.py": "0d51ca51bba29530086bc2ba0ac2f1a4be4101fb7bb603bb7561f95aa1b6a3f0"
+  },
+  "paths": [
+    {
+      "key": "rh1",
+      "title": "Contrast / motion pathway",
+      "stages": [
+        "Receptor",
+        "Lamina",
+        "Medulla",
+        "Optic circuit",
+        "Visual output"
+      ],
+      "release_modes": [
+        "clamp \u2192 graded",
+        "graded",
+        "graded",
+        "graded",
+        "graded"
+      ],
+      "visual_side_selection": "paired",
+      "decision_pairing": null,
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae",
+            "#edaa85"
+          ],
+          "neurons": [
+            {
+              "body_id": 81286,
+              "type": "R1-R6",
+              "side": "R",
+              "instance": "R1-R6_R",
+              "swc_sha256": "49ba43e3785b6cd46a8f30a66ed4d02a5c73beab69e368d6f13227fa297e12ce"
+            },
+            {
+              "body_id": 22973,
+              "type": "L2",
+              "side": "R",
+              "instance": "L2_R",
+              "swc_sha256": "b15772efeb9e0235a5218e89d006572eb63c4f0f498185c0f0989bf2f070c924"
+            },
+            {
+              "body_id": 51627,
+              "type": "Tm1",
+              "side": "R",
+              "instance": "Tm1_R",
+              "swc_sha256": "fb97f49f121f8d0f2340c6b87a701495749cadf86094fb8a091cbf51d8852843"
+            },
+            {
+              "body_id": 23885,
+              "type": "Pm4",
+              "side": "R",
+              "instance": "Pm4_R",
+              "swc_sha256": "46e7a37a60cc7ff7c3afba8f6b2858a9de41ec137331c218aa5668bc081d172c"
+            },
+            {
+              "body_id": 27411,
+              "type": "TmY14",
+              "side": "R",
+              "instance": "TmY14_R",
+              "swc_sha256": "549e78316ae5fd28440a931e08d001e4be021f58fbbf7879ef745957cbd54322"
+            }
+          ],
+          "connections": [
+            {
+              "source": 81286,
+              "target": 22973,
+              "synapses": 78
+            },
+            {
+              "source": 22973,
+              "target": 51627,
+              "synapses": 133
+            },
+            {
+              "source": 51627,
+              "target": 23885,
+              "synapses": 71
+            },
+            {
+              "source": 23885,
+              "target": 27411,
+              "synapses": 104
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae",
+            "#edaa85"
+          ],
+          "neurons": [
+            {
+              "body_id": 553433,
+              "type": "R1-R6",
+              "side": "L",
+              "instance": "R1-R6_L",
+              "swc_sha256": "d1927b76ac639d6035e78e344cad909dd280aeecf4ba9d699631c80a9fdc228c"
+            },
+            {
+              "body_id": 23834,
+              "type": "L2",
+              "side": "L",
+              "instance": "L2_L",
+              "swc_sha256": "5ea9abd2e582825d4ee41fdb3a4392cbfbca1d5dc043cb9cb1b84e5db0255f1b"
+            },
+            {
+              "body_id": 66674,
+              "type": "Tm1",
+              "side": "L",
+              "instance": "Tm1_L",
+              "swc_sha256": "6d167fc610b0b9bfe2bf217bcfeafe0c5218d8b6dfd0472988a93ab49d6a2298"
+            },
+            {
+              "body_id": 49642,
+              "type": "Pm4",
+              "side": "L",
+              "instance": "Pm4_L",
+              "swc_sha256": "47ef5297defc853a57bde83408a0a89edd0cff834c8560dc9a0c055092f20d18"
+            },
+            {
+              "body_id": 83118,
+              "type": "TmY14",
+              "side": "L",
+              "instance": "TmY14_L",
+              "swc_sha256": "478abbeeefb75b5d80a08a050cafe80c1bb167a51a4363711ef9061eeabafd1d"
+            }
+          ],
+          "connections": [
+            {
+              "source": 553433,
+              "target": 23834,
+              "synapses": 61
+            },
+            {
+              "source": 23834,
+              "target": 66674,
+              "synapses": 121
+            },
+            {
+              "source": 66674,
+              "target": 49642,
+              "synapses": 77
+            },
+            {
+              "source": 49642,
+              "target": 83118,
+              "synapses": 114
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 81286,
+          "type": "R1-R6",
+          "instance": "R1-R6_R",
+          "side": "R",
+          "swc_sha256": "49ba43e3785b6cd46a8f30a66ed4d02a5c73beab69e368d6f13227fa297e12ce"
+        },
+        {
+          "body_id": 22973,
+          "type": "L2",
+          "instance": "L2_R",
+          "side": "R",
+          "swc_sha256": "b15772efeb9e0235a5218e89d006572eb63c4f0f498185c0f0989bf2f070c924"
+        },
+        {
+          "body_id": 51627,
+          "type": "Tm1",
+          "instance": "Tm1_R",
+          "side": "R",
+          "swc_sha256": "fb97f49f121f8d0f2340c6b87a701495749cadf86094fb8a091cbf51d8852843"
+        },
+        {
+          "body_id": 23885,
+          "type": "Pm4",
+          "instance": "Pm4_R",
+          "side": "R",
+          "swc_sha256": "46e7a37a60cc7ff7c3afba8f6b2858a9de41ec137331c218aa5668bc081d172c"
+        },
+        {
+          "body_id": 27411,
+          "type": "TmY14",
+          "instance": "TmY14_R",
+          "side": "R",
+          "swc_sha256": "549e78316ae5fd28440a931e08d001e4be021f58fbbf7879ef745957cbd54322"
+        }
+      ],
+      "connections": [
+        {
+          "source": 81286,
+          "target": 22973,
+          "synapses": 78
+        },
+        {
+          "source": 22973,
+          "target": 51627,
+          "synapses": 133
+        },
+        {
+          "source": 51627,
+          "target": 23885,
+          "synapses": 71
+        },
+        {
+          "source": 23885,
+          "target": 27411,
+          "synapses": 104
+        }
+      ]
+    },
+    {
+      "key": "r7",
+      "title": "R7 colour pathway",
+      "stages": [
+        "Receptor",
+        "R7 partners",
+        "Optic circuit",
+        "Visual output"
+      ],
+      "release_modes": [
+        "clamp \u2192 graded",
+        "graded",
+        "graded",
+        "graded"
+      ],
+      "visual_side_selection": "paired",
+      "decision_pairing": null,
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 161375,
+              "type": "R7y",
+              "side": "R",
+              "instance": "R7y_R",
+              "swc_sha256": "f4fb4dd44ec5a188e4b66cfd4d713ddbf793231f9e86c3ee30c25ff09c6132e8"
+            },
+            {
+              "body_id": 112003,
+              "type": "Dm8a",
+              "side": "R",
+              "instance": "Dm8a_R",
+              "swc_sha256": "29961f68d6cd054cfcc4eacdb37fe462fc130174095e359d0465bde7144fdc03"
+            },
+            {
+              "body_id": 58597,
+              "type": "Tm5Y",
+              "side": "R",
+              "instance": "Tm5Y_R",
+              "swc_sha256": "e14b4eef4614763a8ca812246a94561a971991f7092abc584cdf519c9ad536ad"
+            },
+            {
+              "body_id": 10250,
+              "type": "LT79",
+              "side": "R",
+              "instance": "LT79_R",
+              "swc_sha256": "98d460b4ade0cc7782130b950ee48165b20902336c63ca17a7abe18d4c06339b"
+            }
+          ],
+          "connections": [
+            {
+              "source": 161375,
+              "target": 112003,
+              "synapses": 33
+            },
+            {
+              "source": 112003,
+              "target": 58597,
+              "synapses": 22
+            },
+            {
+              "source": 58597,
+              "target": 10250,
+              "synapses": 57
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 222691,
+              "type": "R7y",
+              "side": "L",
+              "instance": "R7y_L",
+              "swc_sha256": "31fd26c44e83dc38480330a303933891e80cbb49f2feaa6902069cd64dc2ca53"
+            },
+            {
+              "body_id": 56516,
+              "type": "Dm8a",
+              "side": "L",
+              "instance": "Dm8a_L",
+              "swc_sha256": "59e18fe683cecdc77376fd87138d6d6b444a953867d779e7b26c49fb3a1fded8"
+            },
+            {
+              "body_id": 54018,
+              "type": "Tm5Y",
+              "side": "L",
+              "instance": "Tm5Y_L",
+              "swc_sha256": "8c1df4481313aca1ef7ff94ae6a5082f913e0e61e1bb2c3354037c709437be7a"
+            },
+            {
+              "body_id": 10149,
+              "type": "LT79",
+              "side": "L",
+              "instance": "LT79_L",
+              "swc_sha256": "bb0e3ab263e647f4fc400180ba8ec1c8da45fdb90fc867b88c691da824c05b4f"
+            }
+          ],
+          "connections": [
+            {
+              "source": 222691,
+              "target": 56516,
+              "synapses": 39
+            },
+            {
+              "source": 56516,
+              "target": 54018,
+              "synapses": 19
+            },
+            {
+              "source": 54018,
+              "target": 10149,
+              "synapses": 64
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 161375,
+          "type": "R7y",
+          "instance": "R7y_R",
+          "side": "R",
+          "swc_sha256": "f4fb4dd44ec5a188e4b66cfd4d713ddbf793231f9e86c3ee30c25ff09c6132e8"
+        },
+        {
+          "body_id": 112003,
+          "type": "Dm8a",
+          "instance": "Dm8a_R",
+          "side": "R",
+          "swc_sha256": "29961f68d6cd054cfcc4eacdb37fe462fc130174095e359d0465bde7144fdc03"
+        },
+        {
+          "body_id": 58597,
+          "type": "Tm5Y",
+          "instance": "Tm5Y_R",
+          "side": "R",
+          "swc_sha256": "e14b4eef4614763a8ca812246a94561a971991f7092abc584cdf519c9ad536ad"
+        },
+        {
+          "body_id": 10250,
+          "type": "LT79",
+          "instance": "LT79_R",
+          "side": "R",
+          "swc_sha256": "98d460b4ade0cc7782130b950ee48165b20902336c63ca17a7abe18d4c06339b"
+        }
+      ],
+      "connections": [
+        {
+          "source": 161375,
+          "target": 112003,
+          "synapses": 33
+        },
+        {
+          "source": 112003,
+          "target": 58597,
+          "synapses": 22
+        },
+        {
+          "source": 58597,
+          "target": 10250,
+          "synapses": 57
+        }
+      ]
+    },
+    {
+      "key": "r8",
+      "title": "R8 pathway",
+      "stages": [
+        "Receptor",
+        "Medulla",
+        "Optic circuit",
+        "Visual output"
+      ],
+      "release_modes": [
+        "clamp \u2192 graded",
+        "graded",
+        "graded",
+        "graded"
+      ],
+      "visual_side_selection": "paired",
+      "decision_pairing": null,
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 131289,
+              "type": "R8y",
+              "side": "R",
+              "instance": "R8y_R",
+              "swc_sha256": "aae6541266b831b52a66f2cdd9f0b16bf6feb331fe0f5c9b4911dcf628856d11"
+            },
+            {
+              "body_id": 43705,
+              "type": "Mi1",
+              "side": "R",
+              "instance": "Mi1_R",
+              "swc_sha256": "7990c75e9b4899e0302d7b0f687c2902adf74bd87664558077dfae610e6f0993"
+            },
+            {
+              "body_id": 26457,
+              "type": "Pm4",
+              "side": "R",
+              "instance": "Pm4_R",
+              "swc_sha256": "d39d1c2a29b7c54e72a5b9c92f43e5f019c0340522035930d3bfdbb8b1e1ea99"
+            },
+            {
+              "body_id": 26688,
+              "type": "TmY14",
+              "side": "R",
+              "instance": "TmY14_R",
+              "swc_sha256": "ade6d71e17c192b998abaaa5350ec4088e6710690fee18a520730d6101fcf0c3"
+            }
+          ],
+          "connections": [
+            {
+              "source": 131289,
+              "target": 43705,
+              "synapses": 19
+            },
+            {
+              "source": 43705,
+              "target": 26457,
+              "synapses": 104
+            },
+            {
+              "source": 26457,
+              "target": 26688,
+              "synapses": 97
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 587543,
+              "type": "R8y",
+              "side": "L",
+              "instance": "R8y_L",
+              "swc_sha256": "1eda1636fbee8612b2d161f0efcb28b1daf1c27e89911f398992662f7e1b2045"
+            },
+            {
+              "body_id": 35060,
+              "type": "Mi1",
+              "side": "L",
+              "instance": "Mi1_L",
+              "swc_sha256": "694aff3fda55439bcdc6b48e85937682f9196233a0d071bbd5c35fba006e1310"
+            },
+            {
+              "body_id": 55904,
+              "type": "Pm4",
+              "side": "L",
+              "instance": "Pm4_L",
+              "swc_sha256": "8b78e899e4ecb15da0dc9606bd0f1475e2d5a69ffe9257a1cc7b4757883671fc"
+            },
+            {
+              "body_id": 15255,
+              "type": "TmY14",
+              "side": "L",
+              "instance": "TmY14_L",
+              "swc_sha256": "fcce8e497b1cd899323fc67671307e40f9eaac0032403403cc36e70a1cb2024f"
+            }
+          ],
+          "connections": [
+            {
+              "source": 587543,
+              "target": 35060,
+              "synapses": 14
+            },
+            {
+              "source": 35060,
+              "target": 55904,
+              "synapses": 104
+            },
+            {
+              "source": 55904,
+              "target": 15255,
+              "synapses": 113
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 131289,
+          "type": "R8y",
+          "instance": "R8y_R",
+          "side": "R",
+          "swc_sha256": "aae6541266b831b52a66f2cdd9f0b16bf6feb331fe0f5c9b4911dcf628856d11"
+        },
+        {
+          "body_id": 43705,
+          "type": "Mi1",
+          "instance": "Mi1_R",
+          "side": "R",
+          "swc_sha256": "7990c75e9b4899e0302d7b0f687c2902adf74bd87664558077dfae610e6f0993"
+        },
+        {
+          "body_id": 26457,
+          "type": "Pm4",
+          "instance": "Pm4_R",
+          "side": "R",
+          "swc_sha256": "d39d1c2a29b7c54e72a5b9c92f43e5f019c0340522035930d3bfdbb8b1e1ea99"
+        },
+        {
+          "body_id": 26688,
+          "type": "TmY14",
+          "instance": "TmY14_R",
+          "side": "R",
+          "swc_sha256": "ade6d71e17c192b998abaaa5350ec4088e6710690fee18a520730d6101fcf0c3"
+        }
+      ],
+      "connections": [
+        {
+          "source": 131289,
+          "target": 43705,
+          "synapses": 19
+        },
+        {
+          "source": 43705,
+          "target": 26457,
+          "synapses": 104
+        },
+        {
+          "source": 26457,
+          "target": 26688,
+          "synapses": 97
+        }
+      ]
+    },
+    {
+      "key": "heading",
+      "title": "Anterior visual pathway \u2192 compass",
+      "stages": [
+        "Visual input",
+        "Tubercle \u2192 bulb",
+        "Ring neuron",
+        "Compass"
+      ],
+      "release_modes": [
+        "graded",
+        "graded",
+        "graded",
+        "threshold"
+      ],
+      "visual_side_selection": null,
+      "decision_pairing": "paired",
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 62804,
+              "type": "MeTu2a",
+              "side": "R",
+              "instance": "MeTu2a_R",
+              "swc_sha256": "d5f5d50dd49a677abe6f0af81305f26f7654d55cfd584cff07a2b282736828a8"
+            },
+            {
+              "body_id": 47208,
+              "type": "TuBu01",
+              "side": "R",
+              "instance": "TuBu01_ABU_R",
+              "swc_sha256": "88bdd50b7cd7e8f9a8781a15fb23bdfb5974dca453aded413bd825cc42ec561a"
+            },
+            {
+              "body_id": 519347,
+              "type": "ER4m",
+              "side": "R",
+              "instance": "ER4m_R",
+              "swc_sha256": "8d2044cc74e6dbe9262981ee1f8227b10b342dda9e01cb238cd21b541c40ff6d"
+            },
+            {
+              "body_id": 520818,
+              "type": "EPG",
+              "side": "L",
+              "instance": "EPG(PB08)_L4",
+              "swc_sha256": "836be50af7158640e71e487e3fa926a94a05193ed5943c55bc5afca385bf09e6"
+            }
+          ],
+          "connections": [
+            {
+              "source": 62804,
+              "target": 47208,
+              "synapses": 45
+            },
+            {
+              "source": 47208,
+              "target": 519347,
+              "synapses": 134
+            },
+            {
+              "source": 519347,
+              "target": 520818,
+              "synapses": 74
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae"
+          ],
+          "neurons": [
+            {
+              "body_id": 79514,
+              "type": "MeTu2a",
+              "side": "L",
+              "instance": "MeTu2a_L",
+              "swc_sha256": "5fc3f177efdbc5b3e48a35ddd0f7158e9041c5586c71842730791f74764ee940"
+            },
+            {
+              "body_id": 117471,
+              "type": "TuBu01",
+              "side": "L",
+              "instance": "TuBu01_ABU_L",
+              "swc_sha256": "724e68ced8da05493a8a3e3980d64d76ecd0c40a1631985e5a9e03d44f58c6aa"
+            },
+            {
+              "body_id": 14308,
+              "type": "ER4m",
+              "side": "L",
+              "instance": "ER4m_L",
+              "swc_sha256": "18c67b9e1137a7ab2fd73ad86d363f2c9bb4a6be46cd033bd36353cf59066c02"
+            },
+            {
+              "body_id": 513284,
+              "type": "EPG",
+              "side": "R",
+              "instance": "EPG(PB08)_R3",
+              "swc_sha256": "914a1b087468f69d41cc74f295fb8af60e0008bd9fee670e87dacbf8286afb41"
+            }
+          ],
+          "connections": [
+            {
+              "source": 79514,
+              "target": 117471,
+              "synapses": 54
+            },
+            {
+              "source": 117471,
+              "target": 14308,
+              "synapses": 130
+            },
+            {
+              "source": 14308,
+              "target": 513284,
+              "synapses": 72
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 79514,
+          "type": "MeTu2a",
+          "instance": "MeTu2a_L",
+          "side": "L",
+          "swc_sha256": "5fc3f177efdbc5b3e48a35ddd0f7158e9041c5586c71842730791f74764ee940"
+        },
+        {
+          "body_id": 117471,
+          "type": "TuBu01",
+          "instance": "TuBu01_ABU_L",
+          "side": "L",
+          "swc_sha256": "724e68ced8da05493a8a3e3980d64d76ecd0c40a1631985e5a9e03d44f58c6aa"
+        },
+        {
+          "body_id": 14308,
+          "type": "ER4m",
+          "instance": "ER4m_L",
+          "side": "L",
+          "swc_sha256": "18c67b9e1137a7ab2fd73ad86d363f2c9bb4a6be46cd033bd36353cf59066c02"
+        },
+        {
+          "body_id": 513284,
+          "type": "EPG",
+          "instance": "EPG(PB08)_R3",
+          "side": "R",
+          "swc_sha256": "914a1b087468f69d41cc74f295fb8af60e0008bd9fee670e87dacbf8286afb41"
+        }
+      ],
+      "connections": [
+        {
+          "source": 79514,
+          "target": 117471,
+          "synapses": 54
+        },
+        {
+          "source": 117471,
+          "target": 14308,
+          "synapses": 130
+        },
+        {
+          "source": 14308,
+          "target": 513284,
+          "synapses": 72
+        }
+      ]
+    },
+    {
+      "key": "goal",
+      "title": "Goal pathway \u2192 steering",
+      "stages": [
+        "Vector input",
+        "Fan-shaped body",
+        "Goal",
+        "Steering",
+        "Output partner",
+        "Descending"
+      ],
+      "release_modes": [
+        "threshold",
+        "threshold",
+        "threshold",
+        "threshold",
+        "threshold",
+        "threshold"
+      ],
+      "visual_side_selection": null,
+      "decision_pairing": "paired",
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae",
+            "#edaa85",
+            "#cbbdff"
+          ],
+          "neurons": [
+            {
+              "body_id": 41052,
+              "type": "PFNa",
+              "side": "R",
+              "instance": "PFNa(PB03)_R9_C1",
+              "swc_sha256": "e986c268aaa3e0486a82760de12a1b22e5d0386804dc382082f0dbef715dfd70"
+            },
+            {
+              "body_id": 29701,
+              "type": "hDeltaJ",
+              "side": "R",
+              "instance": "hDeltaJ_01_C1b",
+              "swc_sha256": "962dc1b3efcf73c6d18b7fb5cbb76dde09170a59f553178ee0be126fc8edd4f5"
+            },
+            {
+              "body_id": 39538,
+              "type": "FC2A",
+              "side": "R",
+              "instance": "FC2A_C6_R",
+              "swc_sha256": "9e9e04e1ec64b68879c60eb996ff9107c65086d5cbfe4d565b4f5ff8525b9f0b"
+            },
+            {
+              "body_id": 567101,
+              "type": "PFL3",
+              "side": "R",
+              "instance": "PFL3(PB12c)_R3_C5",
+              "swc_sha256": "1d88f30c36e230d4c3835cbb0e5e8a628fd8c0419245d61048c671be03e7a860"
+            },
+            {
+              "body_id": 10070,
+              "type": "AOTU019",
+              "side": "L",
+              "instance": "AOTU019_L",
+              "swc_sha256": "89fe38d2f602d9a2e443809d0dd432364f9f3dab220bb73c1ffa3fbc20dc18fd"
+            },
+            {
+              "body_id": 10360,
+              "type": "DNa02",
+              "side": "R",
+              "instance": "DNa02_R",
+              "swc_sha256": "50d9a19db9987ce8ac0dc94078def9aa74f9b35e25305003c5e440bf91874a10"
+            }
+          ],
+          "connections": [
+            {
+              "source": 41052,
+              "target": 29701,
+              "synapses": 11
+            },
+            {
+              "source": 29701,
+              "target": 39538,
+              "synapses": 47
+            },
+            {
+              "source": 39538,
+              "target": 567101,
+              "synapses": 64
+            },
+            {
+              "source": 567101,
+              "target": 10070,
+              "synapses": 103
+            },
+            {
+              "source": 10070,
+              "target": 10360,
+              "synapses": 289
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec",
+            "#b7dbae",
+            "#edaa85",
+            "#cbbdff"
+          ],
+          "neurons": [
+            {
+              "body_id": 66841,
+              "type": "PFNa",
+              "side": "L",
+              "instance": "PFNa(PB03)_L9_C9",
+              "swc_sha256": "97e3bab7628de65542b3f7c64544ffa36a9017dc981632d7d801fc51b67afa91"
+            },
+            {
+              "body_id": 27926,
+              "type": "hDeltaJ",
+              "side": "L",
+              "instance": "hDeltaJ_14_C12b",
+              "swc_sha256": "67b754612f016fe23df0e8b9227aca6e28eb8475069c7fe2c5ebe77dd3139ca8"
+            },
+            {
+              "body_id": 36201,
+              "type": "FC2A",
+              "side": "L",
+              "instance": "FC2A_C4_L",
+              "swc_sha256": "d2c7a64cdfe5a87cccf9c5a113230f15ef9fa8bebf316e4679ca4f2bf0c47227"
+            },
+            {
+              "body_id": 523032,
+              "type": "PFL3",
+              "side": "L",
+              "instance": "PFL3(PB12c)_L2_C4",
+              "swc_sha256": "03e7337e6059e37df6fbc78d852fe8cc7015c0d4a8cce53dc9d2da3df565a818"
+            },
+            {
+              "body_id": 10005,
+              "type": "AOTU019",
+              "side": "R",
+              "instance": "AOTU019_R",
+              "swc_sha256": "671aa8aa81449e0fecf6273ad9af0552db5ccf8e06fcc5cbe28496f15d84fc8f"
+            },
+            {
+              "body_id": 523769,
+              "type": "DNa02",
+              "side": "L",
+              "instance": "DNa02_L",
+              "swc_sha256": "2b605a73b6a015e3b2eb7b6eccf089be6c087374914f7d4c9a7f70983e9036f1"
+            }
+          ],
+          "connections": [
+            {
+              "source": 66841,
+              "target": 27926,
+              "synapses": 21
+            },
+            {
+              "source": 27926,
+              "target": 36201,
+              "synapses": 68
+            },
+            {
+              "source": 36201,
+              "target": 523032,
+              "synapses": 67
+            },
+            {
+              "source": 523032,
+              "target": 10005,
+              "synapses": 83
+            },
+            {
+              "source": 10005,
+              "target": 523769,
+              "synapses": 297
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 66841,
+          "type": "PFNa",
+          "instance": "PFNa(PB03)_L9_C9",
+          "side": "L",
+          "swc_sha256": "97e3bab7628de65542b3f7c64544ffa36a9017dc981632d7d801fc51b67afa91"
+        },
+        {
+          "body_id": 27926,
+          "type": "hDeltaJ",
+          "instance": "hDeltaJ_14_C12b",
+          "side": "L",
+          "swc_sha256": "67b754612f016fe23df0e8b9227aca6e28eb8475069c7fe2c5ebe77dd3139ca8"
+        },
+        {
+          "body_id": 36201,
+          "type": "FC2A",
+          "instance": "FC2A_C4_L",
+          "side": "L",
+          "swc_sha256": "d2c7a64cdfe5a87cccf9c5a113230f15ef9fa8bebf316e4679ca4f2bf0c47227"
+        },
+        {
+          "body_id": 523032,
+          "type": "PFL3",
+          "instance": "PFL3(PB12c)_L2_C4",
+          "side": "L",
+          "swc_sha256": "03e7337e6059e37df6fbc78d852fe8cc7015c0d4a8cce53dc9d2da3df565a818"
+        },
+        {
+          "body_id": 10005,
+          "type": "AOTU019",
+          "instance": "AOTU019_R",
+          "side": "R",
+          "swc_sha256": "671aa8aa81449e0fecf6273ad9af0552db5ccf8e06fcc5cbe28496f15d84fc8f"
+        },
+        {
+          "body_id": 523769,
+          "type": "DNa02",
+          "instance": "DNa02_L",
+          "side": "L",
+          "swc_sha256": "2b605a73b6a015e3b2eb7b6eccf089be6c087374914f7d4c9a7f70983e9036f1"
+        }
+      ],
+      "connections": [
+        {
+          "source": 66841,
+          "target": 27926,
+          "synapses": 21
+        },
+        {
+          "source": 27926,
+          "target": 36201,
+          "synapses": 68
+        },
+        {
+          "source": 36201,
+          "target": 523032,
+          "synapses": 67
+        },
+        {
+          "source": 523032,
+          "target": 10005,
+          "synapses": 83
+        },
+        {
+          "source": 10005,
+          "target": 523769,
+          "synapses": 297
+        }
+      ]
+    },
+    {
+      "key": "collision",
+      "title": "Collision pathway \u2192 descending output",
+      "stages": [
+        "Looming",
+        "Relay",
+        "Descending"
+      ],
+      "release_modes": [
+        "graded",
+        "graded",
+        "graded"
+      ],
+      "visual_side_selection": null,
+      "decision_pairing": "paired",
+      "paired_paths": [
+        {
+          "side": "R",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec"
+          ],
+          "neurons": [
+            {
+              "body_id": 22847,
+              "type": "LC4",
+              "side": "R",
+              "instance": "LC4_R",
+              "swc_sha256": "6834b580fecfb8fa311619152b8e69dbdf83c41e7344e09c0983999aebd4f96d"
+            },
+            {
+              "body_id": 12215,
+              "type": "PVLP122",
+              "side": "R",
+              "instance": "PVLP122_R",
+              "swc_sha256": "79132a4c47cccae8689c212782e427a0739f5c18288e5e5ada72fe9eb03e55b8"
+            },
+            {
+              "body_id": 10584,
+              "type": "DNp06",
+              "side": "R",
+              "instance": "DNp06_R",
+              "swc_sha256": "1c4bd5bcc8cb3832a224b7f7acaa15be7e2879819937c5ed6f06317c3abc5ded"
+            }
+          ],
+          "connections": [
+            {
+              "source": 22847,
+              "target": 12215,
+              "synapses": 55
+            },
+            {
+              "source": 12215,
+              "target": 10584,
+              "synapses": 136
+            }
+          ]
+        },
+        {
+          "side": "L",
+          "neuron_colours": [
+            "#ffc44c",
+            "#d3b7ff",
+            "#9ed4ec"
+          ],
+          "neurons": [
+            {
+              "body_id": 518439,
+              "type": "LC4",
+              "side": "L",
+              "instance": "LC4_L",
+              "swc_sha256": "22e4a3d298261279bc17178de7f96d9ef07cbebcf167b66946c5bf6b7195a711"
+            },
+            {
+              "body_id": 11927,
+              "type": "PVLP122",
+              "side": "L",
+              "instance": "PVLP122_L",
+              "swc_sha256": "1ec2663c585b6ceab7615e1f29e5eb9c04d9e13dbc29e60c66b00a8f5ade0456"
+            },
+            {
+              "body_id": 10228,
+              "type": "DNp06",
+              "side": "L",
+              "instance": "DNp06_L",
+              "swc_sha256": "074529d0f415f98951a72f30e666ef6db35f74f178e995f3f7e9d99a497ca87a"
+            }
+          ],
+          "connections": [
+            {
+              "source": 518439,
+              "target": 11927,
+              "synapses": 43
+            },
+            {
+              "source": 11927,
+              "target": 10228,
+              "synapses": 201
+            }
+          ]
+        }
+      ],
+      "neurons": [
+        {
+          "body_id": 518439,
+          "type": "LC4",
+          "instance": "LC4_L",
+          "side": "L",
+          "swc_sha256": "22e4a3d298261279bc17178de7f96d9ef07cbebcf167b66946c5bf6b7195a711"
+        },
+        {
+          "body_id": 11927,
+          "type": "PVLP122",
+          "instance": "PVLP122_L",
+          "side": "L",
+          "swc_sha256": "1ec2663c585b6ceab7615e1f29e5eb9c04d9e13dbc29e60c66b00a8f5ade0456"
+        },
+        {
+          "body_id": 10228,
+          "type": "DNp06",
+          "instance": "DNp06_L",
+          "side": "L",
+          "swc_sha256": "074529d0f415f98951a72f30e666ef6db35f74f178e995f3f7e9d99a497ca87a"
+        }
+      ],
+      "connections": [
+        {
+          "source": 518439,
+          "target": 11927,
+          "synapses": 43
+        },
+        {
+          "source": 11927,
+          "target": 10228,
+          "synapses": 201
+        }
+      ]
+    }
+  ]
+}

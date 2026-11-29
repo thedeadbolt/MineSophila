@@ -12,7 +12,7 @@ defineProps<{ truth?: boolean }>()
       <div class="example-ray is-prediction" aria-hidden="true"></div>
       <div v-if="truth" class="example-ray is-truth" aria-hidden="true"></div>
     </div>
-    <figcaption><span>Level 4 · same frame as the opening</span><span><i class="cyan"></i> Example prediction</span><span v-if="truth"><i class="gold"></i> Ground truth</span></figcaption>
+    <figcaption><span>Level 4 · real frame</span><span><i class="cyan"></i> Illustrative prediction</span><span v-if="truth"><i class="gold"></i> Ground truth</span></figcaption>
   </figure>
 </template>
 

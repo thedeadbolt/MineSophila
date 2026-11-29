@@ -1,92 +1,66 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = defineProps<{ decision?: boolean }>()
+const rows = computed(() => props.decision ? [
+  { key: 'heading', title: 'Anterior visual pathway → heading compass', detail: 'Compass: EPG · PEN · PEG · Δ7' },
+  { key: 'goal', title: 'Fan-shaped body → steering', detail: 'PFN · hΔ · FC2 · PFL3 · descending pathway' },
+  { key: 'collision', title: 'Collision pathway → descending neurons', detail: 'LPLC / LC looming signals → relays → body output' },
+] : [
+  { key: 'rh1', title: 'R1–6 → lamina → medulla → visual output', detail: 'Broadband receptor pathway' },
+  { key: 'r7', title: 'R7 → colour pathway → visual output', detail: 'Dm8 · Dm9 · Tm5 partners' },
+  { key: 'r8', title: 'R8 → medulla → visual output', detail: 'Mi1 · Mi4 · Tm20 relays' },
+])
+</script>
+
 <template>
-  <main class="eye-encoding-slide connectome-visual-circuit">
+  <main class="eye-encoding-slide connectome-figures" :class="{ 'is-decision': decision }">
     <header class="eye-encoding-heading">
-      <span class="section-kicker">04 · Process / MaleCNS model</span>
-      <h2>How does <em>MaleCNS</em> find the honey?</h2>
+      <span class="section-kicker">04 · Process / MaleCNS {{ decision ? 'decision circuits' : 'visual circuits' }}</span>
+      <h2 v-if="decision">From heading and goal <em>to action.</em></h2>
+      <h2 v-else>Real cells. <em>Connected visual pathways.</em></h2>
+      <div class="figure-legend"><span>MaleCNS · matched cell types on both sides</span><span><i></i> Circuit colours preserved across R / L</span><span>Front view: R at left</span><span>Arrows = measured synapses</span></div>
     </header>
 
-    <section class="circuit-path" aria-label="Follow the receptor signals through the simulated optic lobe to two honey predictions">
-      <article class="circuit-input">
-        <h3>Drive the photoreceptors</h3>
-        <LocalizationEyePatch />
-        <div class="circuit-channels"><span>R1–6</span><span>R7</span><span>R8</span></div>
-        <ConnectomeInputMap />
-      </article>
-
-      <span class="circuit-arrow" aria-hidden="true">→</span>
-
-      <article class="circuit-simulation">
-        <h3>Simulate the optic lobe</h3>
-        <div class="circuit-anatomy-and-regions">
-          <figure class="circuit-anatomy">
-            <div>
-              <img src="/assets/malecns-frontal.webp" alt="MaleCNS reconstruction with both optic lobes circled" />
-              <i class="circuit-lobe is-left" aria-hidden="true"></i>
-              <i class="circuit-lobe is-right" aria-hidden="true"></i>
-            </div>
-            <figcaption>Optic lobes · FlyEM et al.</figcaption>
-          </figure>
-          <dl class="optic-regions">
-            <div><dt>Lamina</dt><dd>L1–L5</dd></div>
-            <div><dt>Medulla</dt><dd>Selected relays and R7 partners</dd></div>
-            <div><dt>Lobula and lobula plate</dt><dd>Selected column types</dd></div>
-          </dl>
+    <section class="pathway-figures" aria-label="Connected examples extracted from the model's selected circuit families">
+      <figure v-for="(row, i) in rows" :key="row.key" class="pathway-figure">
+        <figcaption><span class="pathway-number">0{{ i + 1 }}</span><strong>{{ row.title }}</strong><small>{{ row.detail }}</small></figcaption>
+        <div class="pathway-images">
+          <img class="cell-anatomy" :src="`/assets/connectome-${row.key}-cells.png`" :alt="`Real neuron skeletons in shared EM coordinates for the ${row.title}`" />
+          <img class="measured-path" :src="`/assets/connectome-${row.key}-path.svg`" :alt="`Connected neuron IDs, cell types and measured synapse counts for the ${row.title}`" />
         </div>
-        <p>Receptor activity propagates through directed connections from MaleCNS.</p>
-      </article>
-
-      <span class="circuit-arrow" aria-hidden="true">→</span>
-
-      <article class="circuit-readout">
-        <h3>Predict from the output</h3>
-        <p>Take the activity of the <b>visual projection neurons</b>, where signals leave the optic lobe for the central brain.</p>
-        <div class="circuit-predictions">
-          <div><b>Is honey visible?</b><small>Visibility score</small></div>
-          <div><b>Which way?</b><small>Target direction</small></div>
-        </div>
-      </article>
+      </figure>
     </section>
 
-    <aside class="circuit-decisions">
-      <div><strong>Wiring fixed by the reconstruction</strong><small>Keep edges with ≥5 synapses. Include extra cell types supplying ≥0.5% of pooled projection-neuron input.</small></div>
-      <div><strong>Parameters learned for honey detection</strong><small>Fit a shared gain per pair of cell types and a readout of the projection-neuron activity.</small></div>
-    </aside>
+    <footer class="circuit-footer">
+      <div v-if="decision" class="readout action-readout"><b>Learned action readout</b><span>Descending activity → forward speed + turn rate</span></div>
+      <div v-else class="readout"><b>Learned perception readout</b><span>VPN activity → honey visibility + 3D direction</span></div>
+      <p v-if="decision" class="model-note">R/L mark the starting side; cell suffixes preserve measured crossings. Also modelled: yaw, touch, compass recurrence and synaptic goal memory.</p>
+      <p v-else class="model-note">Receptor state is clamped, then released as a graded signal. Missing receptors use templates based on measured connections.</p>
+      <small>Connected examples, not the entire circuit · ≥5 synapses per edge · FlyEM and collaborators · CC BY 4.0</small>
+    </footer>
   </main>
 </template>
 
 <style scoped>
-.connectome-visual-circuit { grid-template-rows: auto auto auto; align-content: center; gap: 1.15rem; }
-.circuit-path { display: grid; grid-template-columns: minmax(0, .97fr) 1.25rem minmax(0, 1.43fr) 1.25rem minmax(0, 1.02fr); gap: .65rem; }
-.circuit-path article { display: flex; flex-direction: column; padding: .84rem .9rem; border: 1px solid #393b32; border-radius: .3rem; background: #111310; }
-.circuit-path h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-.circuit-path p { margin: .55rem 0 0; color: #d0d2c8; font-size: .81rem; line-height: 1.38; }
-.circuit-arrow { align-self: center; color: #d3b7ff; font-size: 1.38rem; text-align: center; }
-.circuit-input .localization-eye-patch { --patch-width: 8.6rem; margin-top: .7rem; }
-.circuit-channels { display: flex; gap: .35rem; margin-top: .5rem; font-size: .72rem; font-weight: 700; }
-.circuit-channels span { padding: .15rem .35rem; border-radius: .17rem; background: #262118; color: #f5d575; }
-.circuit-channels span:nth-child(2) { background: #261d32; color: #d3b7ff; }
-.circuit-channels span:nth-child(3) { background: #16282b; color: #93e1ec; }
-.circuit-anatomy-and-regions { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: .65rem; margin-top: .68rem; }
-.circuit-anatomy { margin: 0; }
-.circuit-anatomy > div { position: relative; width: 5rem; margin: auto; }
-.circuit-anatomy img { display: block; width: 100%; }
-.circuit-lobe { position: absolute; top: 11%; width: 31%; height: 25%; border: 1.5px solid #ffc44c; border-radius: 50%; box-shadow: 0 0 0 1px #181209; }
-.circuit-lobe.is-left { left: 2%; }
-.circuit-lobe.is-right { right: 2%; }
-.circuit-anatomy figcaption { margin-top: .25rem; color: #c0c2ba; font-size: .62rem; text-align: center; }
-.optic-regions { display: grid; gap: .32rem; margin: 0; }
-.optic-regions > div { padding: .26rem .42rem; background: #1d211a; }
-.optic-regions dt { color: #f4f1e9; font-size: .78rem; font-weight: 650; }
-.optic-regions dd { margin: .08rem 0 0; color: #c0c2ba; font-size: .71rem; line-height: 1.24; }
-.circuit-path .circuit-readout { border-color: #4e405c; background: #19151e; }
-.circuit-readout p b { color: #d3b7ff; }
-.circuit-predictions { display: grid; gap: .35rem; margin-top: .68rem; }
-.circuit-predictions > div { padding: .38rem .5rem; border-left: 2px solid #d3b7ff; background: #251e2e; }
-.circuit-predictions b, .circuit-predictions small { display: block; }
-.circuit-predictions b { font-size: .8rem; }
-.circuit-predictions small { color: #c0c2ba; font-size: .71rem; }
-.circuit-decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.circuit-decisions > div { padding: .55rem .7rem; border-top: 1px solid #4b4255; background: #17141b; }
-.circuit-decisions strong { display: block; color: #d3b7ff; font-size: .85rem; }
-.circuit-decisions small { display: block; margin-top: .15rem; color: #d0d2c8; font-size: .73rem; line-height: 1.3; }
+.connectome-figures { grid-template-rows: auto auto auto; gap: .6rem; align-content: center; padding-top: 2.8rem; padding-bottom: 2.3rem; }
+.eye-encoding-heading h2 { font-size: 2.35rem; }
+.figure-legend { display: flex; align-items: center; gap: 1rem; margin-top: .55rem; color: #aeb5a3; font-size: .69rem; }
+.figure-legend i { display: inline-block; width: .45rem; height: .45rem; margin-right: .25rem; border-radius: 50%; background: #d3b7ff; box-shadow: .12rem 0 #ffc44c; }
+.pathway-figures { display: grid; gap: .15rem; }
+.pathway-figure { margin: 0; padding-top: .45rem; border-top: 1px solid #363c2e; }
+.pathway-figure figcaption { display: flex; align-items: baseline; gap: .55rem; }
+.pathway-number { color: #d3b7ff; font-size: .66rem; letter-spacing: .06em; }
+.pathway-figure strong { color: #e5e7dc; font-size: .87rem; font-weight: 650; }
+.pathway-figure figcaption small { margin-left: auto; color: #9ba38e; font-size: .65rem; }
+.pathway-images { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: center; gap: .7rem; height: 7.2rem; }
+.cell-anatomy { display: block; width: 100%; height: 7.2rem; object-fit: contain; }
+.measured-path { display: block; width: 100%; height: auto; }
+.circuit-footer { display: grid; gap: .35rem; }
+.readout { display: flex; align-items: baseline; gap: .75rem; padding: .5rem .7rem; background: #14232a; border-left: 2px solid #9ed4ec; color: #9ed4ec; font-size: .78rem; }
+.readout span { color: #d5e0df; }
+.action-readout { background: #25200f; border-color: #efc56a; color: #efc56a; }
+.model-note { margin: 0; color: #bcc1af; font-size: .66rem; line-height: 1.35; }
+.circuit-footer > small { color: #828c77; font-size: .59rem; }
+.is-decision .pathway-number { color: #efc56a; }
 </style>

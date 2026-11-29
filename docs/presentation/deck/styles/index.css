@@ -1984,14 +1984,23 @@ html, body, #app { background: var(--canvas); }
 .world-ray-blocked { background: #f5a072; clip-path: polygon(14% 69%, 50% 60%, 50% 62%, 14% 71%); }
 
 .world-cube-net {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(3, 1fr);
   aspect-ratio: 4 / 3;
-  background: url('/assets/world-cube-illustration.webp') center / contain no-repeat;
+}
+
+.world-cube-net > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .world-cube-net span {
+  position: relative;
   display: flex;
   align-items: end;
   justify-content: center;
@@ -2002,12 +2011,12 @@ html, body, #app { background: var(--canvas); }
   font-size: .68rem;
 }
 
-.world-cube-net span:first-child { grid-area: 1 / 2; }
-.world-cube-net span:nth-child(2) { grid-area: 2 / 1; }
-.world-cube-net span:nth-child(3) { grid-area: 2 / 2; border-color: #efbc4d; }
-.world-cube-net span:nth-child(4) { grid-area: 2 / 3; }
-.world-cube-net span:nth-child(5) { grid-area: 2 / 4; }
-.world-cube-net span:last-child { grid-area: 3 / 2; }
+.world-cube-net span:first-of-type { grid-area: 1 / 2; }
+.world-cube-net span:nth-of-type(2) { grid-area: 2 / 1; }
+.world-cube-net span:nth-of-type(3) { grid-area: 2 / 2; border-color: #efbc4d; }
+.world-cube-net span:nth-of-type(4) { grid-area: 2 / 3; }
+.world-cube-net span:nth-of-type(5) { grid-area: 2 / 4; }
+.world-cube-net span:last-of-type { grid-area: 3 / 2; }
 
 .world-face-key::before {
   content: '';
@@ -2082,6 +2091,9 @@ html, body, #app { background: var(--canvas); }
 .vision-bearing-gap b { color: #ffc44c; }
 
 .vision-scoring { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.direction-scoring-rule { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; padding: .55rem .75rem; background: #262014; border-left: 3px solid #ffc44c; }
+.direction-scoring-rule strong { color: #ffc44c; font-size: .9rem; }
+.direction-scoring-rule span { color: #deddd5; font-size: .75rem; }
 .vision-scoring section { padding: .65rem .75rem; border-top: 1px solid #615032; background: #17160e; }
 .vision-scoring h3 { margin: 0; color: #efc56a; font-size: .9rem; }
 .vision-scoring section div { margin-top: .22rem; color: #deddd5; font-size: .76rem; line-height: 1.35; }

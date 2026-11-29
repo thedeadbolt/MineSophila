@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const layers = [
-  { grid: '32 × 64', channels: 16, width: '4.3rem' },
+  { grid: '32 × 62 / 64', channels: 16, width: '4.3rem' },
   { grid: '16 × 32', channels: 32, width: '3.7rem' },
   { grid: '8 × 16', channels: 64, width: '3.1rem' },
   { grid: '4 × 8', channels: 64, width: '2.5rem' },
@@ -22,7 +22,7 @@ const layers = [
             <img src="/assets/level4-premise-s000015-c00-f000.png" alt="RGB panorama with the selected patch marked" />
             <i aria-hidden="true"></i>
           </figure>
-          <div><strong>RGB panorama</strong><small>Resample to the CNN input grid.</small></div>
+          <div><strong>64 × 124 × 3 · RGB</strong><small>Area-average panorama ÷ 20.<br>No ommatidial sampling.</small></div>
         </article>
         <article class="fly-input">
           <h3>Fly-eye CNN</h3>
@@ -34,14 +34,14 @@ const layers = [
               <i aria-hidden="true"></i>
             </div>
           </figure>
-          <div><strong>Nearest facet per grid cell</strong><small>2.5° bins · match within 3°<br>Channels R1–6, R7 and R8</small></div>
+          <div><strong>64 × 128 × 3 · receptors</strong><small>2.5° bins · nearest facet within 3°; otherwise black.<br>Channels R1–6, R7 and R8</small></div>
         </article>
       </div>
 
       <span class="cnn-join" aria-hidden="true">→</span>
 
       <article class="cnn-stack">
-        <header><h3>Same CNN architecture</h3><span>64 × 128 × 3 input</span></header>
+        <header><h3>Same CNN architecture</h3><span>Grid sizes: RGB / fly-eye</span></header>
         <div class="cnn-layers">
           <figure v-for="layer in layers" :key="layer.grid">
             <i :style="{ width: layer.width }" aria-hidden="true"></i>
@@ -49,7 +49,7 @@ const layers = [
           </figure>
         </div>
         <p>Four <b>3 × 3</b> convolutions, stride <b>2</b>, with ReLU.</p>
-        <footer><b>Flatten → 128 features → readout</b><span>325,622 parameters</span></footer>
+        <footer><b>Flatten → 128 features → readout</b><span>325,751 parameters</span></footer>
       </article>
     </section>
 
@@ -68,15 +68,25 @@ const layers = [
         <span class="male-arrow" aria-hidden="true">→</span>
         <div class="male-readout">
           <strong>Readout from projection neurons</strong>
-          <small>Honey visibility and bearing</small>
+          <small>Honey visibility and 3D direction</small>
         </div>
       </div>
     </section>
+
+    <aside class="model-comparisons" aria-label="The two experimental comparisons">
+      <div><strong>RGB CNN ↔ Fly-eye CNN</strong><span>What changes with the encoding?</span></div>
+      <div><strong>Fly-eye CNN ↔ MaleCNS</strong><span>What can two readers recover from the same receptor samples?</span></div>
+    </aside>
   </main>
 </template>
 
 <style scoped>
-.vision-models { grid-template-rows: auto auto auto; align-content: center; gap: 1.15rem; }
+.vision-models { grid-template-rows: auto auto auto auto; align-content: center; gap: .85rem; }
+.model-comparisons { display: grid; grid-template-columns: 1fr 1.3fr; gap: .8rem; }
+.model-comparisons > div { padding: .4rem .65rem; border-top: 1px solid #615032; background: #17160e; }
+.model-comparisons strong, .model-comparisons span { display: block; }
+.model-comparisons strong { color: #efc56a; font-size: .8rem; }
+.model-comparisons span { margin-top: .15rem; color: #c0c2ba; font-size: .73rem; }
 .cnn-comparison { display: grid; grid-template-columns: minmax(0, 1fr) 1.5rem minmax(0, 1.06fr); align-items: stretch; gap: .6rem; }
 .cnn-inputs { display: grid; gap: .5rem; }
 .cnn-inputs article, .cnn-stack {

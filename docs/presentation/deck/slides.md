@@ -372,6 +372,7 @@ title: How We Capture and Label a View
     <article class="world-faces">
       <h3>Take six square screenshots</h3>
       <div class="world-cube-net" role="img" aria-label="Six cube face previews with hatching to mark the areas omitted during stitching">
+        <img src="/assets/world-cube-illustration.webp" alt="" loading="eager" decoding="sync" />
         <span>Up</span><span>Left</span><span>Front</span><span>Right</span><span>Back</span><span>Down</span>
       </div>
       <p><b>90° per face</b><br><span class="world-face-key">Hatched areas are left out when stitching.</span></p>
@@ -583,12 +584,17 @@ title: Three Vision Models
 
 <!--
 This chapter compares vision before the fly has to act. The RGB CNN is the RGB
-control. The fly-eye CNN uses the same CNN design on a 64 x 128 x 3 raster of
-R1–6, R7 and R8 responses. Same architecture, input dimensions, supervision and
-data are the proposed controlled comparison. Match the view directions and document
-the resampling at the boundaries. The fly-eye raster shown is generated from the same
+control, on a 64 x 124 x 3 panorama area-averaged by a factor of 20. The fly-eye CNN
+uses the same CNN design on a 64 x 128 x 3 raster of R1–6, R7 and R8 responses.
+RGB versus fly-eye CNN tests the encoding under the same architecture. Fly-eye CNN
+versus MaleCNS compares two readers of the same receptor samples. Input dimensions,
+angular grids and resampling differ: RGB spans 310° horizontally; the fly-eye raster
+spans 320° with a margin. Confirm final run shapes from their artifacts when available.
+The fly-eye raster shown is generated from the same
 Level 4 capture using the repository eye encoder. CNN design: four stride-2 3x3
-convolutions with ReLU; 128 features; 325,622 parameters with all current heads.
+convolutions with SAME padding and ReLU; 128 features; 325,751 parameters with all
+current 3D heads. The first feature map is 32 x 62 for RGB and 32 x 64 for fly-eye;
+both become 16 x 32, then 8 x 16 and 4 x 8, so the parameter counts match.
 The MaleCNS model uses the receptor samples as inputs to the biological graph.
 The fly-eye grid is an equirectangular 2.5-degree raster. Give a cell the nearest
 ommatidium within 3°, or leave it black. The marked facet supplies four cells in
@@ -598,31 +604,148 @@ three values per facet.
 -->
 
 ---
-title: The MaleCNS Visual Circuit
+title: Selected Connectome Circuits and Neuron Dynamics
+---
+
+<ConnectomeOverview />
+
+<!--
+One registered anatomical view of every selected circuit family across the two shown
+configurations: current perception and earlier staged action. This is their UNION,
+not a claim that a single benchmark run uses all these components simultaneously.
+The grey is the official neuropil surface context. Dots are every selected reconstructed
+cell with a curated soma location; missing coordinates are not imputed. The bright
+cables are representative actual skeletons from every named component, not all cables.
+Selection counts exclude generated template photoreceptors. See the figure's generated
+metadata for exact counts, body IDs, group assignments, hashes and coverage.
+
+INPUTS: Receptor catches are continuous, clamped onto photoreceptor state each
+transition. Their downstream release is graded. Yaw into PEN and touch into ascending
+cells are additive continuous drives, not incoming spike trains.
+STATE: v_next = v + dt/tau * (drive + bias - v); per-type tau and bias may be learned.
+GRADED: r(v) = 0.5*tanh(2*v), a signed change from tonic release at rest.
+THRESHOLD: softplus_k(v-theta), followed by 0.5*tanh(2*x), minus the value at rest;
+k=20 in the shown action config. This is continuous release behind a smooth gate.
+The perception config has no threshold gates. The staged action config gates the
+union of explicitly named types and all types in goal_circuit and steering_outputs.
+Components overlap: a type retains its same gate everywhere. In the displayed
+examples, EPG and DNa02 inherit thresholding via these selections, as do the goal-chain
+cells. The labels beneath every node are generated from the actual type membership.
+
+SPIKING OPTION: implemented separately: all-or-none threshold, 0.5 release amplitude
+in the compiled brain, reset to rest, fast-sigmoid surrogate gradient for training.
+Neither shown configuration enables spiking. Do not call the smooth threshold a spike.
+Config defaults for other historical arms include ReLU/tanh, but these two use graded.
+
+Sources: connectome/dynamics.py; compiler.py (_release, step); cli/build.py
+(_release_settings); configs/connectome-perception-visual-v1.json and
+configs/connectome-clips-staged-vision-stage2-v1.json. Generated evidence:
+public/assets/connectome-selection.json and connectome-overview.json.
+-->
+
+---
+title: Real Cells and Connected Visual Pathways
 ---
 
 <ConnectomeVisualCircuit />
 
 <!--
-This is the architecture of the third vision model. Follow the three receptor
-channels into a matched column, through the selected optic-lobe circuit, and out
-through a learned readout of the VPN activity. The next slide shows how to read
-the same two predictions from all three models.
-The new MaleCNS input map matches all 863 samples per eye to distinct optic-lobe
-columns by minimizing distance after alignment (ADR 0039). There are 879 left and
-892 right columns in the reconstruction. The 16 and 29 excess columns are at the
-rim. Templates cover missing photoreceptors using average measured synapse counts
-by receptor subtype where available. The eye's pale and yellow assignments use
-the same reconstructed fly's subtype map where it is known (ADR 0039 amendment 2).
-The planned vision-only circuit includes mapped photoreceptors, lamina L1–L5,
-selected medulla relays, optic-lobe columns and visual projection neurons (VPNs).
-The revised graph includes the R7 multicolumn pathway.
-Fixed directed MaleCNS connections supply the topology. The staged configuration
-uses ≥5 synapses per edge and adds cell types supplying ≥0.5% of pooled VPN input.
-It fits gains per presynaptic/postynaptic cell-type pair. The VPN activity feeds the
-honey readout. This tests the part of the circuit that sends visual information to
-the central brain before we evaluate navigation. Confirm the exact configuration
-used for the final runs, including retained regions and trainable parameter counts.
+These figures use real MaleCNS v1.0 skeletons and real directed edges, not a schematic
+of hypothetical connections. Colours identify circuit stages and repeat on corresponding cell types across
+R/L. Body IDs distinguish the actual cells; each drawn skeleton matches its graph node. Numbers above arrows are measured synapse counts, not trained gains.
+The anatomy is a frontal EM x-z projection with faint official MaleCNS neuropil surfaces.
+All panels use the same view and scale. Mesh vertices are in nm and divided by eight to
+register with the SWCs. Long descending axons below the brain surface extent are cropped
+from the plot, not from the source skeletons. The grey background is anatomical context.
+
+Each visual example overlays actual R and L chains of the same cell-type sequence.
+Colours identify circuit stages and are repeated on both sides; R/L are labels only. In this frontal view, anatomical R is on the image left.
+The chains are independently selected within each side, not paired by retinotopic
+column and not an asymmetry measurement. No skeleton has been mirrored.
+R1–6: R1-R6 81286 → L2 22973 → Tm1 51627 → Pm4 23885 → TmY14 27411
+(78, 133, 71, 104 synapses). R7: R7y 161375 → Dm8a 112003 → Tm5Y 58597 →
+LT79 10250 (33, 22, 57). R8: R8y 131289 → Mi1 43705 → Pm4 26457 →
+TmY14 26688 (19, 104, 97). The additional L-side body IDs, skeleton hashes and
+connection counts are in paired_paths in the generated provenance JSON.
+These are connected EXAMPLES of the selected circuit families, not the entire network.
+The script selects the maximum product of counts along each named stage sequence.
+The selected column types follow the code's ≥0.5% pooled VPN input rule.
+TmY14 and LT79 have the visual_projection superclass in this release.
+R7's wider implemented partner set includes Dm8, Dm9 and Tm5. The row shows one chain. Both eyes remain active in the model: separate
+863-site maps drive the corresponding optic lobe. The virtual lattice and column
+orientation use a mirror approximation; reconstructed cell IDs and edges are not copied
+from one side to the other. Side labels identify soma/root annotations, not whole-arbor
+extent. A large displayed arbor is one of these chosen cells’ actual morphology,
+not the entire colour pathway or evidence that the other lobe lacks that circuit. The decision examples retain genuine links between cells of different sides.
+
+The current perception model reads VPN release to predict visibility and 3D direction.
+The fixed anatomical scaffold and neurotransmitter-derived signs constrain the model;
+we supply rate dynamics, fitted/learned strengths and operating points, and readouts.
+The model's synaptic gains are not these raw synapse-count labels.
+
+The full-eye mapping drives 863/863 facets per side, previously 569/863 left and
+667/863 right. Missing reconstructed receptors use templates based on measured
+connections. Only real reconstructed receptors are shown in these figures.
+Coverage is a mapping result; do not infer prediction performance from it.
+
+Data: https://male-cns.janelia.org/download/ (CC BY 4.0, FlyEM and collaborators).
+Annotations match the checksum pinned in connectome/male_cns.py. The connection file
+is sorted by descending count: the pipeline downloaded every Arrow batch through the
+first below-cutoff batch, retaining all 7,622,864 edges with at least 5 synapses.
+This avoids downloading the weaker-edge tail. The full-file weight checksum was not
+computed; source batch hashes and skeleton hashes are recorded separately.
+Reproduce with docs/presentation/scripts/render_connectome_pathways.py and the
+source-download companion. Full evidence: public/assets/connectome-pathways-provenance.json.
+Object assembly and JAX compilation belong on the Process implementation slide.
+-->
+
+---
+title: Connectome Heading Goal and Action Pathways
+---
+
+<ConnectomeVisualCircuit decision />
+
+<!--
+This is the earlier end-to-end model's central-brain and descending extension, not
+an assertion that the current perception-only endgame model chooses actions here.
+In modular navigation the rule navigator chooses actions and CNN supplies clearance.
+
+Both sides are now overlaid for each decision pathway, with the same circuit-stage
+colours repeated in both graphs and skeletons. R/L lane labels identify the starting
+cell’s side. Each subsequent cell keeps its actual soma/root-side suffix, so crossings
+remain visible. The opposite example follows the same cell-type sequence with the
+opposite side-annotation pattern, using real measured edges, not mirrored geometry.
+These are independently selected examples, not matched heading columns or an
+asymmetry measurement. The canonical chains below remain in the provenance alongside
+their added counterparts under paired_paths.
+
+Follow the named pathways using measured connected examples:
+Anterior visual → compass: MeTu2a 79514 → TuBu01 117471 → ER4m 14308 → EPG 513284
+(54, 130, 72 synapses). The full heading circuit also includes PEN1/PEN2, PEG and
+Delta7, with recurrent connections; the model injects yaw into PEN as an approximation.
+Goal → steering: PFNa 66841 → hDeltaJ 27926 → FC2A 36201 → PFL3 523032 →
+AOTU019 10005 → DNa02 523769 (21, 68, 67, 83, 297 synapses).
+Collision: LC4 518439 → PVLP122 11927 → DNp06 10228 (43, 201).
+Other implemented collision anchors are LPLC1 and LPLC2; descending selections include
+DNa01, DNa02, MDN, DNp03 and DNp06. Steering bridges are selected by measured input/output
+shares. Ascending touch proxies feed MDN. These rows show connected examples, not all
+those cells or the whole circuit. Body IDs and counts match the anatomy at left.
+
+Goal memory adds fast tangential-to-FC2 synaptic state. Its write rule, visual gate,
+self-motion drive and touch proxy are model assumptions, not anatomical findings.
+This slide's solid arrows show only measured connections, not the added write gate.
+The staged configuration disables the optional direct egocentric projection.
+
+The learned action readout takes descending-neuron release to forward and turn.
+Showing a measured anatomical chain does not establish that training uses it causally
+or that the model navigates successfully. Keep prior pilots separate from final held-out
+performance. Both anatomy figures are cropped to brain, so the long descending axons
+are not shown in full.
+
+Source selections: connectome/central_complex.py, connectome/pathways.py;
+configs/connectome-clips-staged-vision-stage2-v1.json; cli/build.py;
+models/connectome_clips.py. Actual source data and per-cell evidence:
+public/assets/connectome-pathways-provenance.json. Same data license as preceding slide.
 -->
 
 ---
@@ -667,9 +790,10 @@ title: Ground Truth and Vision Scoring
     </dl>
   </section>
   <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
+    <div class="direction-scoring-rule"><strong>Direction: every in-view frame counts — including misses.</strong><span>In view = visible honey spanning at least 2.5°.</span></div>
     <section><h3>Detection by distance</h3><div>Correct visible calls ÷ positive frames in each band.</div></section>
     <section><h3>False alarms</h3><div>Incorrect visible calls ÷ negative frames.</div></section>
-    <section><h3>3D angular error</h3><div>acos(û<sub>pred</sub> · û<sub>true</sub>) on all in-view frames.</div></section>
+    <section><h3>Direction errors</h3><div>Azimuth · elevation · 3D angle<br>3D: acos(û<sub>pred</sub> · û<sub>true</sub>)</div></section>
   </aside>
 </main>
 
@@ -681,7 +805,9 @@ previous slide. The 3D angular difference is 9.4532° before rounding. The targe
 as in view when visible and at least 2.5° across by the project's sighting rule.
 Score directions on the same in-view frames for every model, including missed detections.
 The standard scorer reports 3D angular error, azimuth error and elevation error.
-E5's correct-detections-only gate is a separate diagnostic. The panorama spans
+E5 uses standard all-in-view median azimuth (at most 10°), detection of at least 95%
+in each of the 0–6, 6–10 and 10–16 block bands, and at most 5% false alarms.
+Detected-only yaw is a separate diagnostic, not the E5 direction gate. The panorama spans
 310° horizontally and 160° vertically.
 -->
 

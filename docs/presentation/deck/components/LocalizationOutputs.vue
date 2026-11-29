@@ -9,7 +9,7 @@
       <LocalizationExampleFrame />
       <dl class="vision-example-readout">
         <div>
-          <dt>Visibility score</dt>
+          <dt>Illustrative visibility score</dt>
           <dd><strong>0.78</strong> <span>→ visible at a 0.50 cutoff</span></dd>
           <div class="visibility-scale" role="img" aria-label="Example score 0.78 on a scale from zero to one, above a cutoff of 0.50">
             <i class="visibility-cutoff"></i><i class="visibility-marker"></i>
@@ -17,7 +17,7 @@
           </div>
         </div>
         <div>
-          <dt>Predicted 3D direction</dt>
+          <dt>Illustrative 3D prediction</dt>
           <dd class="direction-angles">
             <div><strong>24.0° right</strong><small>Azimuth</small></div>
             <div><strong>4.0° down</strong><small>Elevation</small></div>

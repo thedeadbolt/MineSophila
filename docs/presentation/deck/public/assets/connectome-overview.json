@@ -1,0 +1,735 @@
+{
+  "scope": "Union of circuit selections in the perception and earlier staged-action configs",
+  "selected_reconstructed_neurons": 77164,
+  "component_count": 18,
+  "representative_skeletons": 107,
+  "somata_with_coordinates": 63012,
+  "families": [
+    {
+      "key": "vision",
+      "label": "Eye + optic lobe",
+      "colour": "#d3b7ff",
+      "neurons": 73491,
+      "somata_with_coordinates": 59358,
+      "skeletons": 46,
+      "components": [
+        "photoreceptors",
+        "lamina_relays",
+        "medulla_relays",
+        "r7_pathway",
+        "optic_lobe_columns",
+        "visual_projection"
+      ]
+    },
+    {
+      "key": "heading",
+      "label": "Anterior visual + compass",
+      "colour": "#9ed4ec",
+      "neurons": 1507,
+      "somata_with_coordinates": 1494,
+      "skeletons": 18,
+      "components": [
+        "anterior_visual_inputs",
+        "tubercle_bulb",
+        "ring_neurons",
+        "compass"
+      ]
+    },
+    {
+      "key": "goal",
+      "label": "Vector + goal memory",
+      "colour": "#ffc44c",
+      "neurons": 942,
+      "somata_with_coordinates": 941,
+      "skeletons": 15,
+      "components": [
+        "vector_inputs",
+        "goal_circuit"
+      ]
+    },
+    {
+      "key": "steering",
+      "label": "Steering + bridges",
+      "colour": "#b7dbae",
+      "neurons": 553,
+      "somata_with_coordinates": 548,
+      "skeletons": 11,
+      "components": [
+        "steering",
+        "steering_outputs",
+        "steering_bridges"
+      ]
+    },
+    {
+      "key": "collision",
+      "label": "Collision relays",
+      "colour": "#edaa85",
+      "neurons": 657,
+      "somata_with_coordinates": 657,
+      "skeletons": 9,
+      "components": [
+        "collision_relays"
+      ]
+    },
+    {
+      "key": "body",
+      "label": "Descending + touch",
+      "colour": "#cbbdff",
+      "neurons": 14,
+      "somata_with_coordinates": 14,
+      "skeletons": 8,
+      "components": [
+        "descending_steering",
+        "touch_ascending"
+      ]
+    }
+  ],
+  "coverage": "Every selected cell with a curated soma contributes a dot; representative skeletons cover every component. Missing soma coordinates are not imputed. Brain crop.",
+  "overlap": "Component overlaps assigned once, using the family order in the script; looming VPN anchors assigned to collision.",
+  "skeletons": [
+    {
+      "body_id": 10002,
+      "type": "OCG01d",
+      "family": "vision",
+      "swc_sha256": "54960fb34152e02972238bcaf1774856f5f8028988fb1779720f9503f8a52ee4"
+    },
+    {
+      "body_id": 10006,
+      "type": "VS",
+      "family": "vision",
+      "swc_sha256": "de44338cdbfd5291e617d6e4057087049382af8bb790e37e02e9b21122565389"
+    },
+    {
+      "body_id": 10015,
+      "type": "HSN",
+      "family": "vision",
+      "swc_sha256": "af6e498120fac5e7e5394ae733027ddb84c2b48986976e7db4992b9b7cf2ab6b"
+    },
+    {
+      "body_id": 10051,
+      "type": "Li39",
+      "family": "vision",
+      "swc_sha256": "f5800f192a585a08e6e6af35157ec5f7738cd366cb5a43f1ac9cc39908fa03df"
+    },
+    {
+      "body_id": 10149,
+      "type": "LT79",
+      "family": "vision",
+      "swc_sha256": "bb0e3ab263e647f4fc400180ba8ec1c8da45fdb90fc867b88c691da824c05b4f"
+    },
+    {
+      "body_id": 10182,
+      "type": "T2",
+      "family": "vision",
+      "swc_sha256": "99f5a484eeb86f70fc84dd5ec7249b3ab17f7ed9d59165728664408960bbf0c7"
+    },
+    {
+      "body_id": 10250,
+      "type": "LT79",
+      "family": "vision",
+      "swc_sha256": "98d460b4ade0cc7782130b950ee48165b20902336c63ca17a7abe18d4c06339b"
+    },
+    {
+      "body_id": 10350,
+      "type": "L2",
+      "family": "vision",
+      "swc_sha256": "69d64f121c062eae0cc4ecfea399a4fb33195841e40df0762a1857c9feb2094e"
+    },
+    {
+      "body_id": 10465,
+      "type": "L1",
+      "family": "vision",
+      "swc_sha256": "717acfc6b094ea30da081defba6fd64f8860a112b01fbe25b63a3e3c0f4cc6eb"
+    },
+    {
+      "body_id": 10694,
+      "type": "L3",
+      "family": "vision",
+      "swc_sha256": "7f09d4e1f94b043e791ac55ec0fe6581b0d35744bdbd660816120045a99ec1ff"
+    },
+    {
+      "body_id": 10851,
+      "type": "Tm2",
+      "family": "vision",
+      "swc_sha256": "e0002343426f7e477bc3e36b4b63f776c9af50849de57670587872e3f9790c28"
+    },
+    {
+      "body_id": 10921,
+      "type": "Y3",
+      "family": "vision",
+      "swc_sha256": "76d7b63f2c3c95240e637a29989155f78bc3ff340a4cec30c51d157ff43ac057"
+    },
+    {
+      "body_id": 11139,
+      "type": "R1-R6",
+      "family": "vision",
+      "swc_sha256": "3547d7124c835ea770d9b5c8556ca5bce1e918f169a7fe77a748d7de710d6e34"
+    },
+    {
+      "body_id": 11461,
+      "type": "Mi9",
+      "family": "vision",
+      "swc_sha256": "60d5a5cbd6c58850d12f56ec76bfa7a6229e3f609f6ca27485658a75486ab913"
+    },
+    {
+      "body_id": 12473,
+      "type": "Mi1",
+      "family": "vision",
+      "swc_sha256": "657e4f60e58dfc98708a19d16148b9672b3bddb4b6fbc15de118d6601deef50f"
+    },
+    {
+      "body_id": 14428,
+      "type": "HBeyelet",
+      "family": "vision",
+      "swc_sha256": "fb47f33726476f9e3843cb0baf6a1aeab424a4565aac7b22eb46f970e57bf409"
+    },
+    {
+      "body_id": 15255,
+      "type": "TmY14",
+      "family": "vision",
+      "swc_sha256": "fcce8e497b1cd899323fc67671307e40f9eaac0032403403cc36e70a1cb2024f"
+    },
+    {
+      "body_id": 15479,
+      "type": "R8p",
+      "family": "vision",
+      "swc_sha256": "2ba6623b97b83ad7693ee1976779c5811649c7d003cb413d91f0dc3d05c6f576"
+    },
+    {
+      "body_id": 16354,
+      "type": "Tm5a",
+      "family": "vision",
+      "swc_sha256": "32a5170bb656735a8239cfa6757eab2c0908dcca60a455ebb951ddece5f23984"
+    },
+    {
+      "body_id": 16555,
+      "type": "Tm5b",
+      "family": "vision",
+      "swc_sha256": "c6637a96e31383180f58b974ddf111862f68e71bbae80e3b98e38182b6c0e359"
+    },
+    {
+      "body_id": 17897,
+      "type": "Dm8b",
+      "family": "vision",
+      "swc_sha256": "2d28d98f52c7310980a11bb4d517594826831693de6db6f7169e37fe02a8a690"
+    },
+    {
+      "body_id": 18363,
+      "type": "Dm8a",
+      "family": "vision",
+      "swc_sha256": "13e96ce093426bf627a5fc5d87e809bed5e16d6219cf6ce676d55cf63622c05b"
+    },
+    {
+      "body_id": 22958,
+      "type": "Dm9",
+      "family": "vision",
+      "swc_sha256": "9d8d7ba2a90c992d452faed1633773c2ffa6723fc84998c255f06daaeccd7919"
+    },
+    {
+      "body_id": 22973,
+      "type": "L2",
+      "family": "vision",
+      "swc_sha256": "b15772efeb9e0235a5218e89d006572eb63c4f0f498185c0f0989bf2f070c924"
+    },
+    {
+      "body_id": 23834,
+      "type": "L2",
+      "family": "vision",
+      "swc_sha256": "5ea9abd2e582825d4ee41fdb3a4392cbfbca1d5dc043cb9cb1b84e5db0255f1b"
+    },
+    {
+      "body_id": 23885,
+      "type": "Pm4",
+      "family": "vision",
+      "swc_sha256": "46e7a37a60cc7ff7c3afba8f6b2858a9de41ec137331c218aa5668bc081d172c"
+    },
+    {
+      "body_id": 26457,
+      "type": "Pm4",
+      "family": "vision",
+      "swc_sha256": "d39d1c2a29b7c54e72a5b9c92f43e5f019c0340522035930d3bfdbb8b1e1ea99"
+    },
+    {
+      "body_id": 26688,
+      "type": "TmY14",
+      "family": "vision",
+      "swc_sha256": "ade6d71e17c192b998abaaa5350ec4088e6710690fee18a520730d6101fcf0c3"
+    },
+    {
+      "body_id": 27411,
+      "type": "TmY14",
+      "family": "vision",
+      "swc_sha256": "549e78316ae5fd28440a931e08d001e4be021f58fbbf7879ef745957cbd54322"
+    },
+    {
+      "body_id": 35060,
+      "type": "Mi1",
+      "family": "vision",
+      "swc_sha256": "694aff3fda55439bcdc6b48e85937682f9196233a0d071bbd5c35fba006e1310"
+    },
+    {
+      "body_id": 43705,
+      "type": "Mi1",
+      "family": "vision",
+      "swc_sha256": "7990c75e9b4899e0302d7b0f687c2902adf74bd87664558077dfae610e6f0993"
+    },
+    {
+      "body_id": 49642,
+      "type": "Pm4",
+      "family": "vision",
+      "swc_sha256": "47ef5297defc853a57bde83408a0a89edd0cff834c8560dc9a0c055092f20d18"
+    },
+    {
+      "body_id": 51627,
+      "type": "Tm1",
+      "family": "vision",
+      "swc_sha256": "fb97f49f121f8d0f2340c6b87a701495749cadf86094fb8a091cbf51d8852843"
+    },
+    {
+      "body_id": 54018,
+      "type": "Tm5Y",
+      "family": "vision",
+      "swc_sha256": "8c1df4481313aca1ef7ff94ae6a5082f913e0e61e1bb2c3354037c709437be7a"
+    },
+    {
+      "body_id": 55904,
+      "type": "Pm4",
+      "family": "vision",
+      "swc_sha256": "8b78e899e4ecb15da0dc9606bd0f1475e2d5a69ffe9257a1cc7b4757883671fc"
+    },
+    {
+      "body_id": 56516,
+      "type": "Dm8a",
+      "family": "vision",
+      "swc_sha256": "59e18fe683cecdc77376fd87138d6d6b444a953867d779e7b26c49fb3a1fded8"
+    },
+    {
+      "body_id": 58597,
+      "type": "Tm5Y",
+      "family": "vision",
+      "swc_sha256": "e14b4eef4614763a8ca812246a94561a971991f7092abc584cdf519c9ad536ad"
+    },
+    {
+      "body_id": 66674,
+      "type": "Tm1",
+      "family": "vision",
+      "swc_sha256": "6d167fc610b0b9bfe2bf217bcfeafe0c5218d8b6dfd0472988a93ab49d6a2298"
+    },
+    {
+      "body_id": 81286,
+      "type": "R1-R6",
+      "family": "vision",
+      "swc_sha256": "49ba43e3785b6cd46a8f30a66ed4d02a5c73beab69e368d6f13227fa297e12ce"
+    },
+    {
+      "body_id": 83118,
+      "type": "TmY14",
+      "family": "vision",
+      "swc_sha256": "478abbeeefb75b5d80a08a050cafe80c1bb167a51a4363711ef9061eeabafd1d"
+    },
+    {
+      "body_id": 112003,
+      "type": "Dm8a",
+      "family": "vision",
+      "swc_sha256": "29961f68d6cd054cfcc4eacdb37fe462fc130174095e359d0465bde7144fdc03"
+    },
+    {
+      "body_id": 131289,
+      "type": "R8y",
+      "family": "vision",
+      "swc_sha256": "aae6541266b831b52a66f2cdd9f0b16bf6feb331fe0f5c9b4911dcf628856d11"
+    },
+    {
+      "body_id": 161375,
+      "type": "R7y",
+      "family": "vision",
+      "swc_sha256": "f4fb4dd44ec5a188e4b66cfd4d713ddbf793231f9e86c3ee30c25ff09c6132e8"
+    },
+    {
+      "body_id": 222691,
+      "type": "R7y",
+      "family": "vision",
+      "swc_sha256": "31fd26c44e83dc38480330a303933891e80cbb49f2feaa6902069cd64dc2ca53"
+    },
+    {
+      "body_id": 553433,
+      "type": "R1-R6",
+      "family": "vision",
+      "swc_sha256": "d1927b76ac639d6035e78e344cad909dd280aeecf4ba9d699631c80a9fdc228c"
+    },
+    {
+      "body_id": 587543,
+      "type": "R8y",
+      "family": "vision",
+      "swc_sha256": "1eda1636fbee8612b2d161f0efcb28b1daf1c27e89911f398992662f7e1b2045"
+    },
+    {
+      "body_id": 10043,
+      "type": "ER5",
+      "family": "heading",
+      "swc_sha256": "5ea5223ba12cf012d4d48d87911b5647aecae29ccb616ba031d2a45e2691e8f5"
+    },
+    {
+      "body_id": 11933,
+      "type": "ER2_c",
+      "family": "heading",
+      "swc_sha256": "1df1ddaccd130792616b9d9ba301206c1843a52b06aa321f34ea0a66ac8715b8"
+    },
+    {
+      "body_id": 12291,
+      "type": "MeTu1",
+      "family": "heading",
+      "swc_sha256": "7965891abf9791dcde08d16074819093338d514f35f4dd88052a614ba641ad1d"
+    },
+    {
+      "body_id": 12358,
+      "type": "PEN_a(PEN1)",
+      "family": "heading",
+      "swc_sha256": "70e66d551ece985901835a67e0f2e78d417b36767929b0921e650fab5541e0e0"
+    },
+    {
+      "body_id": 12797,
+      "type": "ER4m",
+      "family": "heading",
+      "swc_sha256": "c7aa54e3e88ed573e870eacf2d873534f0acdceb9cb5faaa6fc472ced7ad8306"
+    },
+    {
+      "body_id": 14020,
+      "type": "MeTu4a",
+      "family": "heading",
+      "swc_sha256": "795352109823b6e9cca43aff11a23b60191577fd851ce35f35fbd12b82de77b3"
+    },
+    {
+      "body_id": 14308,
+      "type": "ER4m",
+      "family": "heading",
+      "swc_sha256": "18c67b9e1137a7ab2fd73ad86d363f2c9bb4a6be46cd033bd36353cf59066c02"
+    },
+    {
+      "body_id": 14474,
+      "type": "TuBu01",
+      "family": "heading",
+      "swc_sha256": "5f2fd0ea7f1910d4c7de9f04c9466cf8b535440e89e4b6ef002034fba2e5baf5"
+    },
+    {
+      "body_id": 15174,
+      "type": "MeTu2b",
+      "family": "heading",
+      "swc_sha256": "4dbb68d86a0aab9301490556774b0994fc9d293c4fa117dc8fab63ef29f21e59"
+    },
+    {
+      "body_id": 15176,
+      "type": "PEN_b(PEN2)",
+      "family": "heading",
+      "swc_sha256": "4b3b7e550b3aaec4ecf7576159c3ad14237c7a29737876192384ad7390b628e7"
+    },
+    {
+      "body_id": 16008,
+      "type": "PEG",
+      "family": "heading",
+      "swc_sha256": "b35ab87351202f59cd9a85419d0c8442a2e6f4fb6292125b0ca2bcdc25c214c4"
+    },
+    {
+      "body_id": 27582,
+      "type": "TuBu06",
+      "family": "heading",
+      "swc_sha256": "7a395262a51f20ce841b4dfb9c68361d4c8f832fe1937c7116e77022d9b56807"
+    },
+    {
+      "body_id": 34962,
+      "type": "TuBu04",
+      "family": "heading",
+      "swc_sha256": "73fdc0f1b40a98901bc9136f462bfef81dd05e0226ab923c7e8e356a0b2230af"
+    },
+    {
+      "body_id": 47208,
+      "type": "TuBu01",
+      "family": "heading",
+      "swc_sha256": "88bdd50b7cd7e8f9a8781a15fb23bdfb5974dca453aded413bd825cc42ec561a"
+    },
+    {
+      "body_id": 62804,
+      "type": "MeTu2a",
+      "family": "heading",
+      "swc_sha256": "d5f5d50dd49a677abe6f0af81305f26f7654d55cfd584cff07a2b282736828a8"
+    },
+    {
+      "body_id": 79514,
+      "type": "MeTu2a",
+      "family": "heading",
+      "swc_sha256": "5fc3f177efdbc5b3e48a35ddd0f7158e9041c5586c71842730791f74764ee940"
+    },
+    {
+      "body_id": 117471,
+      "type": "TuBu01",
+      "family": "heading",
+      "swc_sha256": "724e68ced8da05493a8a3e3980d64d76ecd0c40a1631985e5a9e03d44f58c6aa"
+    },
+    {
+      "body_id": 519347,
+      "type": "ER4m",
+      "family": "heading",
+      "swc_sha256": "8d2044cc74e6dbe9262981ee1f8227b10b342dda9e01cb238cd21b541c40ff6d"
+    },
+    {
+      "body_id": 10109,
+      "type": "VES041",
+      "family": "goal",
+      "swc_sha256": "f5509b7f6bada96469296a71b42e3c2e2787ee6a2eb462c3094542ec7b868d9e"
+    },
+    {
+      "body_id": 10453,
+      "type": "FB6A_a",
+      "family": "goal",
+      "swc_sha256": "e16be2b970ec8c83d8c39436ec87396c5451805b1dbf522d2ec7b7e4b0c705cc"
+    },
+    {
+      "body_id": 10513,
+      "type": "Delta7",
+      "family": "goal",
+      "swc_sha256": "b4c5244383279de3caacee7a7e4a9e4b1308a9ee78ed44d06fabfeb5e92f1858"
+    },
+    {
+      "body_id": 10539,
+      "type": "EPG",
+      "family": "goal",
+      "swc_sha256": "6cbbae15c82dd4e1bc24b6a6dc1591424a1703d23b86c047dfb2ff2ff63df66e"
+    },
+    {
+      "body_id": 10817,
+      "type": "PFNv",
+      "family": "goal",
+      "swc_sha256": "ed25ec169f79be1a006dbe7ed5e9c3572bee83bfecf2d318843bef9abb0b6aff"
+    },
+    {
+      "body_id": 15967,
+      "type": "PFNa",
+      "family": "goal",
+      "swc_sha256": "a8a080dbc2e822bac0fe854fa79d4fcf5ea3b4dd925a709474eb21a4ae6b9aae"
+    },
+    {
+      "body_id": 20339,
+      "type": "PFNm_b",
+      "family": "goal",
+      "swc_sha256": "92e7fa0beac0538e254bbf9c5fdcdf05be2a11c876801f0bf76b7766651b5171"
+    },
+    {
+      "body_id": 27926,
+      "type": "hDeltaJ",
+      "family": "goal",
+      "swc_sha256": "67b754612f016fe23df0e8b9227aca6e28eb8475069c7fe2c5ebe77dd3139ca8"
+    },
+    {
+      "body_id": 29701,
+      "type": "hDeltaJ",
+      "family": "goal",
+      "swc_sha256": "962dc1b3efcf73c6d18b7fb5cbb76dde09170a59f553178ee0be126fc8edd4f5"
+    },
+    {
+      "body_id": 36201,
+      "type": "FC2A",
+      "family": "goal",
+      "swc_sha256": "d2c7a64cdfe5a87cccf9c5a113230f15ef9fa8bebf316e4679ca4f2bf0c47227"
+    },
+    {
+      "body_id": 39538,
+      "type": "FC2A",
+      "family": "goal",
+      "swc_sha256": "9e9e04e1ec64b68879c60eb996ff9107c65086d5cbfe4d565b4f5ff8525b9f0b"
+    },
+    {
+      "body_id": 41052,
+      "type": "PFNa",
+      "family": "goal",
+      "swc_sha256": "e986c268aaa3e0486a82760de12a1b22e5d0386804dc382082f0dbef715dfd70"
+    },
+    {
+      "body_id": 66841,
+      "type": "PFNa",
+      "family": "goal",
+      "swc_sha256": "97e3bab7628de65542b3f7c64544ffa36a9017dc981632d7d801fc51b67afa91"
+    },
+    {
+      "body_id": 513284,
+      "type": "EPG",
+      "family": "goal",
+      "swc_sha256": "914a1b087468f69d41cc74f295fb8af60e0008bd9fee670e87dacbf8286afb41"
+    },
+    {
+      "body_id": 520818,
+      "type": "EPG",
+      "family": "goal",
+      "swc_sha256": "836be50af7158640e71e487e3fa926a94a05193ed5943c55bc5afca385bf09e6"
+    },
+    {
+      "body_id": 10005,
+      "type": "AOTU019",
+      "family": "steering",
+      "swc_sha256": "671aa8aa81449e0fecf6273ad9af0552db5ccf8e06fcc5cbe28496f15d84fc8f"
+    },
+    {
+      "body_id": 10070,
+      "type": "AOTU019",
+      "family": "steering",
+      "swc_sha256": "89fe38d2f602d9a2e443809d0dd432364f9f3dab220bb73c1ffa3fbc20dc18fd"
+    },
+    {
+      "body_id": 10074,
+      "type": "PVLP010",
+      "family": "steering",
+      "swc_sha256": "babf42fa7e4f25462d58f2d7ccd96ebc4956f230304ff5c74fe9be60563272d3"
+    },
+    {
+      "body_id": 10116,
+      "type": "VES074",
+      "family": "steering",
+      "swc_sha256": "83ce75ddf31d4120cf0ea71b40e4a0aee365d47fb9272f0bc5fbd282378efd88"
+    },
+    {
+      "body_id": 10212,
+      "type": "AOTU042",
+      "family": "steering",
+      "swc_sha256": "205a34eef93e4a1c50ffc443934d0215d67fce330d54c5b2568efe8839b78f5d"
+    },
+    {
+      "body_id": 10744,
+      "type": "FB5A",
+      "family": "steering",
+      "swc_sha256": "8b94a4c780f39c0761ee4b97ba4daa85891665de1af89c45c5c6758572298193"
+    },
+    {
+      "body_id": 11557,
+      "type": "PFL2",
+      "family": "steering",
+      "swc_sha256": "dc88d8ccc3fda4c2f7ee399ba8af9481e7f4b0ac6476669972415291b5550a10"
+    },
+    {
+      "body_id": 11745,
+      "type": "PFL1",
+      "family": "steering",
+      "swc_sha256": "77b166c5eb5fcbc2f7688d9263821776507cbce2e30ea5c297e60aff6eb2132a"
+    },
+    {
+      "body_id": 15210,
+      "type": "PFL3",
+      "family": "steering",
+      "swc_sha256": "fa66a7115f6458bac5a067071344ef9db1dabdcacd94ddbe1bc773b3b2763f82"
+    },
+    {
+      "body_id": 523032,
+      "type": "PFL3",
+      "family": "steering",
+      "swc_sha256": "03e7337e6059e37df6fbc78d852fe8cc7015c0d4a8cce53dc9d2da3df565a818"
+    },
+    {
+      "body_id": 567101,
+      "type": "PFL3",
+      "family": "steering",
+      "swc_sha256": "1d88f30c36e230d4c3835cbb0e5e8a628fd8c0419245d61048c671be03e7a860"
+    },
+    {
+      "body_id": 10001,
+      "type": "DNp01",
+      "family": "collision",
+      "swc_sha256": "838c60b0e4724d8ca163be994012ebdc23e7ccbdcb9cde92f25e541bc4696511"
+    },
+    {
+      "body_id": 10017,
+      "type": "AMMC-A1",
+      "family": "collision",
+      "swc_sha256": "377e186b43aca8958f120d14b7b5358cfcfe243d21950e1eda9a1080dc76fbfa"
+    },
+    {
+      "body_id": 10106,
+      "type": "DNp11",
+      "family": "collision",
+      "swc_sha256": "407c61d9b5ed03483d1a5ebe5515dc1ce324ae509d7d552d3532335456de0f81"
+    },
+    {
+      "body_id": 11498,
+      "type": "LPLC2",
+      "family": "collision",
+      "swc_sha256": "172ed22b0ec942974d211a91d064d77a52ac49ffc3757d4fffee92d0ffa71d74"
+    },
+    {
+      "body_id": 11927,
+      "type": "PVLP122",
+      "family": "collision",
+      "swc_sha256": "1ec2663c585b6ceab7615e1f29e5eb9c04d9e13dbc29e60c66b00a8f5ade0456"
+    },
+    {
+      "body_id": 12052,
+      "type": "LPLC1",
+      "family": "collision",
+      "swc_sha256": "a475b35a4c032a27cd4c77efaf6b18bdcc097a081a6aae0e80b1c42ed24d55d8"
+    },
+    {
+      "body_id": 12215,
+      "type": "PVLP122",
+      "family": "collision",
+      "swc_sha256": "79132a4c47cccae8689c212782e427a0739f5c18288e5e5ada72fe9eb03e55b8"
+    },
+    {
+      "body_id": 22847,
+      "type": "LC4",
+      "family": "collision",
+      "swc_sha256": "6834b580fecfb8fa311619152b8e69dbdf83c41e7344e09c0983999aebd4f96d"
+    },
+    {
+      "body_id": 518439,
+      "type": "LC4",
+      "family": "collision",
+      "swc_sha256": "22e4a3d298261279bc17178de7f96d9ef07cbebcf167b66946c5bf6b7195a711"
+    },
+    {
+      "body_id": 10228,
+      "type": "DNp06",
+      "family": "body",
+      "swc_sha256": "074529d0f415f98951a72f30e666ef6db35f74f178e995f3f7e9d99a497ca87a"
+    },
+    {
+      "body_id": 10360,
+      "type": "DNa02",
+      "family": "body",
+      "swc_sha256": "50d9a19db9987ce8ac0dc94078def9aa74f9b35e25305003c5e440bf91874a10"
+    },
+    {
+      "body_id": 10442,
+      "type": "DNa01",
+      "family": "body",
+      "swc_sha256": "a43c35e4967bb0da8ce19b19a29857e3aee700e18d70a30ecec4d8a5248bf3d3"
+    },
+    {
+      "body_id": 10584,
+      "type": "DNp06",
+      "family": "body",
+      "swc_sha256": "1c4bd5bcc8cb3832a224b7f7acaa15be7e2879819937c5ed6f06317c3abc5ded"
+    },
+    {
+      "body_id": 10752,
+      "type": "DNp03",
+      "family": "body",
+      "swc_sha256": "09a7947e43d3264c5b003f824fa3d0b258a1bcfcc4e9e3d66c33c0e28dc26dac"
+    },
+    {
+      "body_id": 10763,
+      "type": "MDN",
+      "family": "body",
+      "swc_sha256": "8ca326d084ac5b985c1a51e27ce28d9583d34f258387b3a91d5231f3cf923ec1"
+    },
+    {
+      "body_id": 23975,
+      "type": "AN06B012",
+      "family": "body",
+      "swc_sha256": "9c9a943d3a1318b5cbdc462a92dc56db48d7e6dfcf073d92c7663759b046b251"
+    },
+    {
+      "body_id": 523769,
+      "type": "DNa02",
+      "family": "body",
+      "swc_sha256": "2b605a73b6a015e3b2eb7b6eccf089be6c087374914f7d4c9a7f70983e9036f1"
+    }
+  ],
+  "source": "https://male-cns.janelia.org/download/",
+  "license": "CC BY 4.0"
+}

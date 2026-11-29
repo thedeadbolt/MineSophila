@@ -10,6 +10,7 @@
     "@slidev/theme-default": "0.25.0",
     "@unocss/extractor-mdc": "66.5.9",
     "@unocss/reset": "66.5.9",
+    "playwright-chromium": "^1.65.1",
     "unocss": "66.5.9"
   },
   "overrides": {

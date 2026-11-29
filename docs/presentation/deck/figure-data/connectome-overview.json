@@ -1,0 +1,91 @@
+{
+  "scope": "Union of circuit selections in the perception and earlier staged-action configs",
+  "selected_reconstructed_neurons": 77164,
+  "component_count": 18,
+  "representative_skeletons": 107,
+  "somata_with_coordinates": 63012,
+  "families": [
+    {
+      "key": "vision",
+      "label": "Eye + optic lobe",
+      "colour": "#d3b7ff",
+      "neurons": 73491,
+      "somata_with_coordinates": 59358,
+      "skeletons": 46,
+      "components": [
+        "photoreceptors",
+        "lamina_relays",
+        "medulla_relays",
+        "r7_pathway",
+        "optic_lobe_columns",
+        "visual_projection"
+      ]
+    },
+    {
+      "key": "heading",
+      "label": "Anterior visual + compass",
+      "colour": "#9ed4ec",
+      "neurons": 1507,
+      "somata_with_coordinates": 1494,
+      "skeletons": 18,
+      "components": [
+        "anterior_visual_inputs",
+        "tubercle_bulb",
+        "ring_neurons",
+        "compass"
+      ]
+    },
+    {
+      "key": "goal",
+      "label": "Vector + goal memory",
+      "colour": "#ffc44c",
+      "neurons": 942,
+      "somata_with_coordinates": 941,
+      "skeletons": 15,
+      "components": [
+        "vector_inputs",
+        "goal_circuit"
+      ]
+    },
+    {
+      "key": "steering",
+      "label": "Steering + bridges",
+      "colour": "#b7dbae",
+      "neurons": 553,
+      "somata_with_coordinates": 548,
+      "skeletons": 11,
+      "components": [
+        "steering",
+        "steering_outputs",
+        "steering_bridges"
+      ]
+    },
+    {
+      "key": "collision",
+      "label": "Collision relays",
+      "colour": "#edaa85",
+      "neurons": 657,
+      "somata_with_coordinates": 657,
+      "skeletons": 9,
+      "components": [
+        "collision_relays"
+      ]
+    },
+    {
+      "key": "body",
+      "label": "Descending + touch",
+      "colour": "#cbbdff",
+      "neurons": 14,
+      "somata_with_coordinates": 14,
+      "skeletons": 8,
+      "components": [
+        "descending_steering",
+        "touch_ascending"
+      ]
+    }
+  ],
+  "coverage": "Every selected cell with a curated soma contributes a dot; representative skeletons cover every component. Missing soma coordinates are not imputed. Brain crop.",
+  "overlap": "Component overlaps assigned once, using the family order in the script; looming VPN anchors assigned to collision.",
+  "source": "https://male-cns.janelia.org/download/",
+  "license": "CC BY 4.0"
+}

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="240" viewBox="0 0 1500 240">
+<style>text{font-family:Arial,sans-serif}</style>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7" fill="none" stroke="context-stroke" stroke-width="1.2"/></marker></defs>
+<text x="105.0" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Looming</text>
+<text x="105.0" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="752.5" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Relay</text>
+<text x="752.5" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="1400.0" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Descending</text>
+<text x="1400.0" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="20" y="96" font-size="25" fill="#d5dccb" font-weight="700" text-anchor="middle">R</text>
+<path d="M122.0 89 H730.5" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="428.75" y="76" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">55 synapses</text>
+<path d="M769.5 89 H1378.0" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="1076.25" y="76" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">136 synapses</text>
+<circle cx="105.0" cy="89" r="10" fill="#ffc44c" fill-opacity=".3" stroke="#ffc44c" stroke-width="1.8"/>
+<text x="105.0" y="120" font-size="24" fill="#ffc44c" font-weight="700" text-anchor="middle">LC4_R</text>
+<text x="105.0" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 22847</text>
+<circle cx="752.5" cy="89" r="10" fill="#d3b7ff" fill-opacity=".3" stroke="#d3b7ff" stroke-width="1.8"/>
+<text x="752.5" y="120" font-size="24" fill="#d3b7ff" font-weight="700" text-anchor="middle">PVLP122_R</text>
+<text x="752.5" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 12215</text>
+<circle cx="1400.0" cy="89" r="10" fill="#9ed4ec" fill-opacity=".3" stroke="#9ed4ec" stroke-width="1.8"/>
+<text x="1400.0" y="120" font-size="24" fill="#9ed4ec" font-weight="700" text-anchor="middle">DNp06_R</text>
+<text x="1400.0" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 10584</text>
+<text x="20" y="187" font-size="25" fill="#d5dccb" font-weight="700" text-anchor="middle">L</text>
+<path d="M122.0 180 H730.5" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="428.75" y="167" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">43 synapses</text>
+<path d="M769.5 180 H1378.0" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="1076.25" y="167" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">201 synapses</text>
+<circle cx="105.0" cy="180" r="10" fill="#ffc44c" fill-opacity=".3" stroke="#ffc44c" stroke-width="1.8"/>
+<text x="105.0" y="211" font-size="24" fill="#ffc44c" font-weight="700" text-anchor="middle">LC4_L</text>
+<text x="105.0" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 518439</text>
+<circle cx="752.5" cy="180" r="10" fill="#d3b7ff" fill-opacity=".3" stroke="#d3b7ff" stroke-width="1.8"/>
+<text x="752.5" y="211" font-size="24" fill="#d3b7ff" font-weight="700" text-anchor="middle">PVLP122_L</text>
+<text x="752.5" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 11927</text>
+<circle cx="1400.0" cy="180" r="10" fill="#9ed4ec" fill-opacity=".3" stroke="#9ed4ec" stroke-width="1.8"/>
+<text x="1400.0" y="211" font-size="24" fill="#9ed4ec" font-weight="700" text-anchor="middle">DNp06_L</text>
+<text x="1400.0" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 10228</text>
+</svg>

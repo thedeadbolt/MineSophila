@@ -1,0 +1,557 @@
+{
+  "source": "https://storage.googleapis.com/flyem-male-cns/rois/fullbrain-roi-v4/mesh/",
+  "license": "CC BY 4.0",
+  "projection": "Frontal EM x-z; actual neuropil triangle silhouettes and boundaries",
+  "mesh_native_units": "nm",
+  "swc_units": "8 nm; mesh vertices divided by 8",
+  "extent": [
+    1912.817626953125,
+    94940.9609375,
+    53045.6171875,
+    9130.4677734375
+  ],
+  "fill_opacity": 0.12,
+  "boundary_opacity": 0.2,
+  "regions": [
+    {
+      "region": "AB(L)",
+      "sha256": "89188ed7fe6cb2ff706d581c683b588e97c3cc0cd9697229c50a8fa9e9a1d7dd",
+      "vertices": 599,
+      "triangles": 1194
+    },
+    {
+      "region": "AB(R)",
+      "sha256": "36d074d20598ce8d8b4bbfaa9e88e64039401b566e676f45944ec7ee8d072d1e",
+      "vertices": 1208,
+      "triangles": 2412
+    },
+    {
+      "region": "AL(L)",
+      "sha256": "02c3c529bc6cc4d4e0d120853319c3cd13f78189ddec622473b3b550748f80ce",
+      "vertices": 39984,
+      "triangles": 80032
+    },
+    {
+      "region": "AL(R)",
+      "sha256": "eb847795903d6267517c19e8e75b4a6f98dc4d48afe539a144ae3865a819a83a",
+      "vertices": 40435,
+      "triangles": 80912
+    },
+    {
+      "region": "AME(L)",
+      "sha256": "d92eaf1b5fbf590e67386e13be0874bc328d2fe9de97667b4c5f80f60c2ab7e0",
+      "vertices": 5286,
+      "triangles": 10600
+    },
+    {
+      "region": "AME(R)",
+      "sha256": "65fa91bb1cb18232f40c3968440e1c69461ee244af90c4b51b1ce2b757653059",
+      "vertices": 8876,
+      "triangles": 17752
+    },
+    {
+      "region": "AMMC(L)",
+      "sha256": "d671cb1878c3b697d563a290586abec84d78d8bf8474b7217393f904d1dcdd9e",
+      "vertices": 43493,
+      "triangles": 87086
+    },
+    {
+      "region": "AMMC(R)",
+      "sha256": "97ffb59c97aa81354168adfb040d313846f8a6ab45ec645b3011b0a3b196d942",
+      "vertices": 46977,
+      "triangles": 94050
+    },
+    {
+      "region": "AOTU(L)",
+      "sha256": "b5ab7a1331074bbd22179e8a15f48256ed020c435bf40c4f259cfbc2482d4333",
+      "vertices": 13123,
+      "triangles": 26280
+    },
+    {
+      "region": "AOTU(R)",
+      "sha256": "8dba06050f59b5b4fc4d9fadeaa5d10b480abc4bfceefc12d41b0af9fb17f4cf",
+      "vertices": 16819,
+      "triangles": 33698
+    },
+    {
+      "region": "ATL(L)",
+      "sha256": "30c527cae8ed2ba8bcebea95e3318767de605fabdd53b75fae50540f3d7272c6",
+      "vertices": 9151,
+      "triangles": 18322
+    },
+    {
+      "region": "ATL(R)",
+      "sha256": "4fbb700d9c395ef863219d9284475bf6cc6cd48098fbe0c2ebc56b7b6825bf10",
+      "vertices": 8887,
+      "triangles": 17800
+    },
+    {
+      "region": "AVLP(L)",
+      "sha256": "569cb3b550a25b2a052d650e8839de19857633eb49d7387ee771d146b4a470bf",
+      "vertices": 76514,
+      "triangles": 153344
+    },
+    {
+      "region": "AVLP(R)",
+      "sha256": "2d9f5b52808aa3576301a424c5a36f71bed5c8ad60047fa2265dd74630409cec",
+      "vertices": 69183,
+      "triangles": 138496
+    },
+    {
+      "region": "BU(L)",
+      "sha256": "f4e75d9f9a45d6d08685035b56ef282fd8a8f96dc6f2a4411d1edd23fd2f62f6",
+      "vertices": 7295,
+      "triangles": 14688
+    },
+    {
+      "region": "BU(R)",
+      "sha256": "964051de5d20c09ddbff39cb450d12563615ba974f8289073018b777b0393e61",
+      "vertices": 6684,
+      "triangles": 13380
+    },
+    {
+      "region": "CA(L)",
+      "sha256": "9def9fc7f81442da03b9b86a3bf0ab59ce3d8bbec0c00cd5708610943e24f6e6",
+      "vertices": 16220,
+      "triangles": 32466
+    },
+    {
+      "region": "CA(R)",
+      "sha256": "3a04c836830de9256f76a368bfd7347778fb5dec35a8ecd24551eae2237ef11a",
+      "vertices": 19884,
+      "triangles": 39840
+    },
+    {
+      "region": "CAN(L)",
+      "sha256": "843303d3f1c0e9e6b00bfc92bd1108387d7bd91bbfb3b19bd458a4796fd3d12d",
+      "vertices": 7850,
+      "triangles": 15736
+    },
+    {
+      "region": "CAN(R)",
+      "sha256": "f5b7df03c005d51fdf056c156eb256c5cd5b85db1ef6b1e172ef49d8aff58436",
+      "vertices": 8441,
+      "triangles": 16928
+    },
+    {
+      "region": "CRE(L)",
+      "sha256": "c0cf2722cfb29782bd9a0269aec8b91c3cff2c8cfb9aaea90ddef0eb21cd2d6b",
+      "vertices": 41202,
+      "triangles": 82640
+    },
+    {
+      "region": "CRE(R)",
+      "sha256": "5961dd525b39b840df8668a140dcf92e5a2ff632f5c1220f1b906ae20463ce20",
+      "vertices": 41656,
+      "triangles": 83464
+    },
+    {
+      "region": "CRN",
+      "sha256": "5fa74c81204d23d869ed29ac53b47a58f8f45e66b194f003b4e5e45b17072cb7",
+      "vertices": 24070,
+      "triangles": 48136
+    },
+    {
+      "region": "CV-anterior",
+      "sha256": "7005bb55dfe111a9b2223537a4469c30e655504429af80d10c6c8928430694c8",
+      "vertices": 48305,
+      "triangles": 96606
+    },
+    {
+      "region": "EB",
+      "sha256": "3f3f385ea6a92bbd84720b206e56c20eae6a987375c8f4381005846abb2f3582",
+      "vertices": 18175,
+      "triangles": 36386
+    },
+    {
+      "region": "EPA(L)",
+      "sha256": "1afc1c4c77d62efb5bfe7c0de26ca0bc1d8aeca4d748aed64c3434bc407f25f3",
+      "vertices": 13718,
+      "triangles": 27470
+    },
+    {
+      "region": "EPA(R)",
+      "sha256": "0ed98be4beb2f521bc8f5f2dc35773aebfa444168bee662ce5d518af2d3cec5d",
+      "vertices": 11834,
+      "triangles": 23756
+    },
+    {
+      "region": "FB",
+      "sha256": "f14a159df5c41cf16e2121bfbdff2ca588b29a6c01ded1460993fa5ed2a01141",
+      "vertices": 40413,
+      "triangles": 80926
+    },
+    {
+      "region": "FLA(L)",
+      "sha256": "982b9cbc6864a031db3cbed433fdf823266a7f349f7b9b1d6ad1f81cf691f50d",
+      "vertices": 22128,
+      "triangles": 44324
+    },
+    {
+      "region": "FLA(R)",
+      "sha256": "9249cdb402b989f6581b2dff1a99609e15ac2fb34ef2c98ea4b14d71e9992dba",
+      "vertices": 22443,
+      "triangles": 44942
+    },
+    {
+      "region": "GA(L)",
+      "sha256": "fc9007894ad261a7d10aa641c3e3a92dedeffb15a3152497ceffea7b073d7640",
+      "vertices": 1738,
+      "triangles": 3472
+    },
+    {
+      "region": "GA(R)",
+      "sha256": "479d5a184c3ac6dd2c5bb425f326d1091acce5e39c95fc8798875b214b86c75f",
+      "vertices": 2146,
+      "triangles": 4296
+    },
+    {
+      "region": "GNG",
+      "sha256": "0ca33df0fe19b5d11c83c5e411e2fbcd93a4d62396ff1e3f54fc8a6b9a48e48c",
+      "vertices": 264367,
+      "triangles": 529798
+    },
+    {
+      "region": "GOR(L)",
+      "sha256": "6714619b2a1fcf29cc12fbe64e6907b3cd59a0b7b633a36819862edb671ea601",
+      "vertices": 16181,
+      "triangles": 32438
+    },
+    {
+      "region": "GOR(R)",
+      "sha256": "26ca938d31c8d226c339185b997c367356c7c77bce89f3e6c94cb6abe4c62719",
+      "vertices": 14340,
+      "triangles": 28762
+    },
+    {
+      "region": "IB",
+      "sha256": "599d01c93a71f7b0b05564d988401a52093e1938d101bd36e83d442efcbc3cdc",
+      "vertices": 42798,
+      "triangles": 85738
+    },
+    {
+      "region": "ICL(L)",
+      "sha256": "5c513853ef2659792ebaa8239dcf10e2412ab883372db83f54c2b165ee806d5f",
+      "vertices": 42299,
+      "triangles": 84738
+    },
+    {
+      "region": "ICL(R)",
+      "sha256": "8d8c943b42a91eb4ba7d76db606dcef9fc30bdf76026b5a782de2ea488748d2f",
+      "vertices": 40786,
+      "triangles": 81676
+    },
+    {
+      "region": "IPS(L)",
+      "sha256": "36c04b698680deb81aec5bf9c99177035a3e246be831951d0fbfec06deb12aa4",
+      "vertices": 36107,
+      "triangles": 72328
+    },
+    {
+      "region": "IPS(R)",
+      "sha256": "e858f7064e55e9ef45ed07f46bdbb4ec4f6412ac38105f5255610d0bd6887bbe",
+      "vertices": 38857,
+      "triangles": 77868
+    },
+    {
+      "region": "LA(L)",
+      "sha256": "fc52a2a0274478232f383b00a0607c2c7534dd18390897a291804a8625218208",
+      "vertices": 98790,
+      "triangles": 197594
+    },
+    {
+      "region": "LA(R)",
+      "sha256": "483b9148217e0ff2990bf2aca62738a71f5fb0202fbcd3a1038a0bdfb99104f2",
+      "vertices": 80324,
+      "triangles": 160680
+    },
+    {
+      "region": "LAL(L)",
+      "sha256": "590fef3345c3ad285b5fe93c10353a7cdba4db12f4fea20a279a6e1994788733",
+      "vertices": 40945,
+      "triangles": 82002
+    },
+    {
+      "region": "LAL(R)",
+      "sha256": "66d4bf4b6d5836ea0974f49fc807b4cbc173e0bda0d55af17f5b59eecb7793bb",
+      "vertices": 37585,
+      "triangles": 75348
+    },
+    {
+      "region": "LH(L)",
+      "sha256": "f63dea1c7dfe97a6d2a2fd91888cd6b8e14ab8979a7c6bc0e9ddf06dccaa8158",
+      "vertices": 39983,
+      "triangles": 80046
+    },
+    {
+      "region": "LH(R)",
+      "sha256": "85118c1c26f756b0dcad328a76c4d837c0c9efd2ec042d04d7db70494e08c9c8",
+      "vertices": 39048,
+      "triangles": 78196
+    },
+    {
+      "region": "LO(L)",
+      "sha256": "6d48143de082841ff4c3ba2e8802f51d8622212d162fb6c27b2b43d6c9689424",
+      "vertices": 112479,
+      "triangles": 225388
+    },
+    {
+      "region": "LO(R)",
+      "sha256": "554ff91f89fc81e444ff5f5a8ce5ebc43f80a6440b3701d4f439929a39880171",
+      "vertices": 98541,
+      "triangles": 197082
+    },
+    {
+      "region": "LOP(L)",
+      "sha256": "a2febfd508678d5b373b8b8275d6158c93c80583024b9ed44fb5096ee944047c",
+      "vertices": 108725,
+      "triangles": 217846
+    },
+    {
+      "region": "LOP(R)",
+      "sha256": "dae3ba763760bbf1c4f7e1a23027c3b4463da5b6095a8dd0bb12218051ec8b1c",
+      "vertices": 52726,
+      "triangles": 105450
+    },
+    {
+      "region": "ME(L)",
+      "sha256": "c58dc35e34b52db11caf6a3bf328689acf2233bd2b3987e49d8a32ec5fd6c81a",
+      "vertices": 284407,
+      "triangles": 570948
+    },
+    {
+      "region": "ME(R)",
+      "sha256": "f3996c42a7211915b64ef679e238c727e15792e60ef34917f17b19027f66ac94",
+      "vertices": 208900,
+      "triangles": 417792
+    },
+    {
+      "region": "NO",
+      "sha256": "5b2d88300f5b217abf87dcbf4fcda06f90d8c22fb3ddf9007b1061552dd0b7d6",
+      "vertices": 5994,
+      "triangles": 11992
+    },
+    {
+      "region": "PB",
+      "sha256": "93314b04a52d498f7b60f2f2ea5e91ef9d5c36d9ad7c32a4f52d127299eba0ba",
+      "vertices": 15944,
+      "triangles": 31914
+    },
+    {
+      "region": "PED(L)",
+      "sha256": "fa6bd76349c8dbaed77c74539860c0d4ca435b47c3e941f4aa022bb55dbec18f",
+      "vertices": 12806,
+      "triangles": 25648
+    },
+    {
+      "region": "PED(R)",
+      "sha256": "16472d13861d828aa336538efdaf2816727d8439ca397de8a52997531834a107",
+      "vertices": 12655,
+      "triangles": 25348
+    },
+    {
+      "region": "PLP(L)",
+      "sha256": "4963680bca23d3c7e54efba658831ed101609f61f965f39e795227d1fda58d69",
+      "vertices": 58632,
+      "triangles": 117438
+    },
+    {
+      "region": "PLP(R)",
+      "sha256": "3a57e93e8058826b4cffb0d89517165c7915c907e39c4a6701e30ac693bf25b6",
+      "vertices": 65211,
+      "triangles": 130644
+    },
+    {
+      "region": "PRW",
+      "sha256": "ebad05f31b7e30a4284f9e9a1b9be45c193b411438e8309904d3e07348bcc72b",
+      "vertices": 32952,
+      "triangles": 65998
+    },
+    {
+      "region": "PVLP(L)",
+      "sha256": "e978a41d62dab72040685bd079e3794b129c0167eecab5daad3951b6f01ca899",
+      "vertices": 64229,
+      "triangles": 128704
+    },
+    {
+      "region": "PVLP(R)",
+      "sha256": "d445ebb1342a03d9d7da8c1bea0355c001fb36c9f2fdcbbe34a127cf6579996f",
+      "vertices": 60555,
+      "triangles": 121260
+    },
+    {
+      "region": "ROB(L)",
+      "sha256": "d3b4b766a0f5b0292fd543113798a0a9077864cd4d2b727e3fd950761b830cf4",
+      "vertices": 1237,
+      "triangles": 2474
+    },
+    {
+      "region": "ROB(R)",
+      "sha256": "4181350a47ccf13f5fe1b9c35ce09b17e6c520cb33fa1f31fc3d93e2328d3fca",
+      "vertices": 1076,
+      "triangles": 2150
+    },
+    {
+      "region": "RUB(L)",
+      "sha256": "e592b09cc5c92f1bc7dde172266c5a0251e84e7d58b9792599c1030bc67934a9",
+      "vertices": 1097,
+      "triangles": 2190
+    },
+    {
+      "region": "RUB(R)",
+      "sha256": "de049791cec5542729a9e99458b65a53d453eb6b3b0f51c2222795b1877aa8bf",
+      "vertices": 1074,
+      "triangles": 2144
+    },
+    {
+      "region": "SAD",
+      "sha256": "4a53174d2ea22eb296b6638e1073e5de4e79c173c93c8db4674de70aa1947108",
+      "vertices": 187145,
+      "triangles": 375036
+    },
+    {
+      "region": "SCL(L)",
+      "sha256": "44dccaf21279e32dc6ac6c0f7bf26802823f84b3e697bfe27862adb329d662d3",
+      "vertices": 42575,
+      "triangles": 85268
+    },
+    {
+      "region": "SCL(R)",
+      "sha256": "2b76e5fe1dc1f1f263d396e2d7de52116f0d095e9e4e7932c9c8e04cb30e2d27",
+      "vertices": 44017,
+      "triangles": 88166
+    },
+    {
+      "region": "SIP(L)",
+      "sha256": "a1f5fe2534de80986c16259c9fc1be42d617f4598b4ccdab4b7a3e806cc30258",
+      "vertices": 43667,
+      "triangles": 87496
+    },
+    {
+      "region": "SIP(R)",
+      "sha256": "f6deb94b284a20072255f0fa76053a390ad5b7caedb1d9601168b45ac99ab357",
+      "vertices": 52425,
+      "triangles": 105300
+    },
+    {
+      "region": "SLP(L)",
+      "sha256": "788f764098f0ef6db9a0475c0614cfca56a5531eaa40afbaf23fa8f431591d27",
+      "vertices": 61066,
+      "triangles": 122328
+    },
+    {
+      "region": "SLP(R)",
+      "sha256": "c39cd49d55a38c77933e6de547bd08d17523019bb2db599e45ac267a20eb1e1c",
+      "vertices": 66997,
+      "triangles": 134226
+    },
+    {
+      "region": "SMP(L)",
+      "sha256": "a10680f5d6c9dbd4386019cac1f32c103eac287c80c1d8c51425ae38ba938b24",
+      "vertices": 56442,
+      "triangles": 113022
+    },
+    {
+      "region": "SMP(R)",
+      "sha256": "c452ecee8d8933e6dc14f9428a2c094d6d996768e13b99ff29f5ca613e8da9fd",
+      "vertices": 56738,
+      "triangles": 113702
+    },
+    {
+      "region": "SPS(L)",
+      "sha256": "1127c7ef9490525a25f586e3ce67d2022fb7f33df55c6a7626717459f28555d4",
+      "vertices": 55273,
+      "triangles": 110744
+    },
+    {
+      "region": "SPS(R)",
+      "sha256": "46fa92fc6e9ce025fb8639cb65361e152d1ae978d585227714f177d1e97320d7",
+      "vertices": 59262,
+      "triangles": 118708
+    },
+    {
+      "region": "VES(L)",
+      "sha256": "dbb758a3fbb53a74eeb78753f6256cf2d9c867429b82c8ae95464d3f2bfea785",
+      "vertices": 44421,
+      "triangles": 88990
+    },
+    {
+      "region": "VES(R)",
+      "sha256": "278bbcf67f303c3e76354165ac7facbfab66c42b05637c7ea90342f7f757dee6",
+      "vertices": 47108,
+      "triangles": 94524
+    },
+    {
+      "region": "WED(L)",
+      "sha256": "61989be0eb5d4c1b1c969871bce8df421cece79e703166c3affd5dc5f8bd617a",
+      "vertices": 52844,
+      "triangles": 105958
+    },
+    {
+      "region": "WED(R)",
+      "sha256": "baad40f683a3d801c99d98a1f13e2311376fae9e820eaba6db9a8d13f2596b95",
+      "vertices": 52979,
+      "triangles": 106158
+    },
+    {
+      "region": "a'L(L)",
+      "sha256": "82c45903d45d727683180025c1e05cdb50e1bab95b03147fad395919978d551e",
+      "vertices": 8267,
+      "triangles": 16552
+    },
+    {
+      "region": "a'L(R)",
+      "sha256": "9581ea0c7bee3f38a031b6814bebabd710efefd7a1323cb73b03cd19a42d91f6",
+      "vertices": 12461,
+      "triangles": 25100
+    },
+    {
+      "region": "aL(L)",
+      "sha256": "0d57e4de5b5567b48017ad88776e1bd288f950eeb4a5930fd964131403d11552",
+      "vertices": 14294,
+      "triangles": 28632
+    },
+    {
+      "region": "aL(R)",
+      "sha256": "a075a908386470b30a7e15a1e580e8d5bdada6c83aea199413a13accfe29b2e8",
+      "vertices": 17815,
+      "triangles": 35720
+    },
+    {
+      "region": "b'L(L)",
+      "sha256": "bbf40dbae91d87fd467df09a98233b8c9df2bce95404b61018b0dddf4837e18d",
+      "vertices": 11599,
+      "triangles": 23216
+    },
+    {
+      "region": "b'L(R)",
+      "sha256": "7125223038862085b7c00d9636640f329a8f81cfab7bba15393493570ef51c78",
+      "vertices": 11757,
+      "triangles": 23574
+    },
+    {
+      "region": "bL(L)",
+      "sha256": "4a0dd399a7e77ce0838c0c54c3a012295619b1683fa352bad88257beb327d4ba",
+      "vertices": 9781,
+      "triangles": 19594
+    },
+    {
+      "region": "bL(R)",
+      "sha256": "63f69732c91d8ea8d259f1dd1425523e194aa1e1ab031d2e7e5c7cd09ea040dc",
+      "vertices": 11868,
+      "triangles": 23808
+    },
+    {
+      "region": "gL(L)",
+      "sha256": "d49c6265f25dabd94912ed1d4431c6928d20ad4ef4d16fce1fc254f1b89aba58",
+      "vertices": 31516,
+      "triangles": 63228
+    },
+    {
+      "region": "gL(R)",
+      "sha256": "eda698add18607704dde557839b91f5df0fc03c82f3939ddb860953d2021a4fb",
+      "vertices": 31283,
+      "triangles": 62774
+    }
+  ]
+}

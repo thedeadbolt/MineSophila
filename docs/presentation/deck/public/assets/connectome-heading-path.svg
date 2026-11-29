@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="240" viewBox="0 0 1500 240">
+<style>text{font-family:Arial,sans-serif}</style>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7" fill="none" stroke="context-stroke" stroke-width="1.2"/></marker></defs>
+<text x="105.0" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Visual input</text>
+<text x="105.0" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="536.6666666666667" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Tubercle → bulb</text>
+<text x="536.6666666666667" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="968.3333333333334" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Ring neuron</text>
+<text x="968.3333333333334" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">GRADED</text>
+<text x="1400.0" y="20" font-size="22" fill="#c2c8b8" font-weight="500" text-anchor="middle">Compass</text>
+<text x="1400.0" y="42" font-size="15" fill="#929c89" font-weight="500" text-anchor="middle">THRESHOLD</text>
+<text x="20" y="96" font-size="25" fill="#d5dccb" font-weight="700" text-anchor="middle">R</text>
+<path d="M122.0 89 H514.6666666666667" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="320.83333333333337" y="76" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">45 synapses</text>
+<path d="M553.6666666666667 89 H946.3333333333334" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="752.5" y="76" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">134 synapses</text>
+<path d="M985.3333333333334 89 H1378.0" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="1184.1666666666667" y="76" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">74 synapses</text>
+<circle cx="105.0" cy="89" r="10" fill="#ffc44c" fill-opacity=".3" stroke="#ffc44c" stroke-width="1.8"/>
+<text x="105.0" y="120" font-size="24" fill="#ffc44c" font-weight="700" text-anchor="middle">MeTu2a_R</text>
+<text x="105.0" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 62804</text>
+<circle cx="536.6666666666667" cy="89" r="10" fill="#d3b7ff" fill-opacity=".3" stroke="#d3b7ff" stroke-width="1.8"/>
+<text x="536.6666666666667" y="120" font-size="24" fill="#d3b7ff" font-weight="700" text-anchor="middle">TuBu01_R</text>
+<text x="536.6666666666667" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 47208</text>
+<circle cx="968.3333333333334" cy="89" r="10" fill="#9ed4ec" fill-opacity=".3" stroke="#9ed4ec" stroke-width="1.8"/>
+<text x="968.3333333333334" y="120" font-size="24" fill="#9ed4ec" font-weight="700" text-anchor="middle">ER4m_R</text>
+<text x="968.3333333333334" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 519347</text>
+<circle cx="1400.0" cy="89" r="10" fill="#b7dbae" fill-opacity=".3" stroke="#b7dbae" stroke-width="1.8"/>
+<text x="1400.0" y="120" font-size="24" fill="#b7dbae" font-weight="700" text-anchor="middle">EPG_L</text>
+<text x="1400.0" y="142" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 520818</text>
+<text x="20" y="187" font-size="25" fill="#d5dccb" font-weight="700" text-anchor="middle">L</text>
+<path d="M122.0 180 H514.6666666666667" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="320.83333333333337" y="167" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">54 synapses</text>
+<path d="M553.6666666666667 180 H946.3333333333334" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="752.5" y="167" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">130 synapses</text>
+<path d="M985.3333333333334 180 H1378.0" stroke="#929c89" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="1184.1666666666667" y="167" font-size="18" fill="#aeb6a4" font-weight="500" text-anchor="middle">72 synapses</text>
+<circle cx="105.0" cy="180" r="10" fill="#ffc44c" fill-opacity=".3" stroke="#ffc44c" stroke-width="1.8"/>
+<text x="105.0" y="211" font-size="24" fill="#ffc44c" font-weight="700" text-anchor="middle">MeTu2a_L</text>
+<text x="105.0" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 79514</text>
+<circle cx="536.6666666666667" cy="180" r="10" fill="#d3b7ff" fill-opacity=".3" stroke="#d3b7ff" stroke-width="1.8"/>
+<text x="536.6666666666667" y="211" font-size="24" fill="#d3b7ff" font-weight="700" text-anchor="middle">TuBu01_L</text>
+<text x="536.6666666666667" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 117471</text>
+<circle cx="968.3333333333334" cy="180" r="10" fill="#9ed4ec" fill-opacity=".3" stroke="#9ed4ec" stroke-width="1.8"/>
+<text x="968.3333333333334" y="211" font-size="24" fill="#9ed4ec" font-weight="700" text-anchor="middle">ER4m_L</text>
+<text x="968.3333333333334" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 14308</text>
+<circle cx="1400.0" cy="180" r="10" fill="#b7dbae" fill-opacity=".3" stroke="#b7dbae" stroke-width="1.8"/>
+<text x="1400.0" y="211" font-size="24" fill="#b7dbae" font-weight="700" text-anchor="middle">EPG_R</text>
+<text x="1400.0" y="233" font-size="17" fill="#929c89" font-weight="500" text-anchor="middle">ID 513284</text>
+</svg>

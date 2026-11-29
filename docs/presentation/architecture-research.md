@@ -94,3 +94,101 @@ Use the existing chapter-end rhythm. Each view shows the earlier stages as small
 - Keep **runtime data** and **configuration** visually distinct. A JSON card points into the block it configures. A saved artifact points to an actual consumer such as the offline scorer or viewer. One lightweight legend can mark the different arrow types.
 - The existing scientific slides already carry the camera maths, spectral curves, network architecture and numerical scoring example. Candidate architecture content is the responsibility, boundary and one concrete consequence of changing a component. Candidate speaker notes or backup content are the JSON keys, artifact formats, test names, and full circuit inventory. Decide the final allocation after reviewing the sequence together.
 - The running plan has 34 proposed slots against the earlier 25-slide target, and the current deck still has placeholders. The proposed Act view can share the existing live-loop design or be backed by a dedicated chapter-end view if there is room. Keep the full-system recap short enough to deliver in roughly 30 seconds. [Current slide plan](slide-plan.md)
+
+## Real-cell pathway figures · 2026-11-29
+
+The two connectome slides now use MaleCNS v1.0 neuron skeletons and measured
+neuron-to-neuron connections. Figure generation reads the circuit constants in
+`visual.py`, `central_complex.py` and `pathways.py`, applies their connectivity-share
+selection rules, and chooses a connected example maximizing the product of edge
+counts along each named stage sequence. These are examples within the selected
+families, not the complete model graph or evidence of a learned causal route.
+
+The visual examples cover R1–6, R7 and R8. The decision examples cover the anterior
+visual route into EPG, PFN–hDelta–FC2–PFL3 into descending output, and LC4 through a
+collision relay into DNp06. All plotted morphologies use the same body IDs as their
+adjacent graph. The frontal EM projection preserves shared coordinates. Faint official MaleCNS v4
+neuropil mesh surfaces locate each pathway within the brain; all panels share the same
+camera bounds and scale. Surface vertices in nm are divided by eight to match the SWCs.
+Long descending axons below the brain surface extent are cropped. Raw counts label edges; trained gains do not.
+
+Source: [official MaleCNS downloads](https://male-cns.janelia.org/download/), CC BY 4.0.
+The annotation SHA-256 matches the repository's pinned loader. The weight file is
+sorted by descending count; the downloader retains the prefix through the first
+batch below five synapses. It checks range lengths and the renderer validates the
+ordering and cutoff. This includes all 7,622,864 qualifying edges without the weak
+edge tail. The full-file weight checksum is not computed. Per-batch and per-skeleton
+hashes, body IDs, exact counts and source-code hashes are recorded in
+`deck/public/assets/connectome-pathways-provenance.json`.
+
+Reproduce from the repository root, keeping downloaded sources outside Git:
+
+```sh
+uv run docs/presentation/scripts/download_connectome_sources.py --cache /tmp/minesophila-malecns
+uv run docs/presentation/scripts/render_connectome_context.py --cache /tmp/minesophila-malecns/surfaces
+uv run docs/presentation/scripts/render_connectome_pathways.py \
+  --data /tmp/minesophila-malecns \
+  --batches /tmp/minesophila-malecns/batches \
+  --schema /tmp/minesophila-malecns/schema.arrow \
+  --cache /tmp/minesophila-malecns/skeletons
+```
+
+The scripts declare their Python dependencies. Only the finished figures and evidence
+record belong in the presentation assets. The code assembly diagram remains pending.
+
+
+### Circuit overview and release modes
+
+The combined overview covers the union of the current perception configuration and
+the earlier staged-action configuration: 77,164 unique reconstructed cells across
+18 components. There are 63,012 selected cells with curated soma coordinates; all
+contribute dots. The 107 real representative skeletons cover every component. Missing
+coordinates are not imputed, and template receptors are excluded from these counts.
+`connectome-selection.json` records complete component membership;
+`connectome-overview.json` records coverage, grouping and the skeleton IDs and hashes.
+
+Receptor inputs clamp continuous state; yaw and touch add drive. The shown perception
+configuration uses graded release, `0.5*tanh(2*v)`. The earlier action configuration
+adds continuous softplus-gated release for explicitly thresholded types and all
+types in its goal/steering-output components. Type membership overlaps, so EPG and
+DNa02 in the displayed chains inherit thresholding too. The code also supports hard
+threshold-and-reset spiking with a surrogate gradient; neither shown configuration
+enables it. Each node's mode is generated from its actual type membership.
+
+After regenerating the selection and pathways, render the overview with:
+
+```sh
+uv run docs/presentation/scripts/render_connectome_overview.py \
+  --data /tmp/minesophila-malecns \
+  --skeletons /tmp/minesophila-malecns/skeletons
+```
+
+
+### Laterality and saved figure pipeline
+
+The model keeps both eyes and distinct left/right receptor-to-column maps. Each
+virtual eye has 863 sites; the reconstructed column grids contain 879 left and
+892 right columns. Mirror symmetry is an approximation in generated eye geometry
+and coupled column orientation, not a duplication of the reconstructed wiring.
+Learned cell-type-pair gains and per-type dynamics are shared across sides, while
+actual neuron IDs, anatomical edges and synapse counts remain distinct.
+
+The visual figure script defaults to `--visual-side paired`: actual R and L chains
+through the same cell-type sequence, each constrained to its annotated side. The
+selection is independent within each side; it does not establish matched retinal
+columns or measure bilateral asymmetry. Central decision examples retain measured
+cross-side links. Node names include the release's soma/root side. In the frontal
+x-z view, anatomical R is image left, verified against the official ME(R/L) meshes.
+Both pathway panels and the combined overview carry orientation labels.
+
+The complete saved workflow and its interpretation are in
+[scripts/README.md](scripts/README.md). Build-time figure summaries live in
+`deck/figure-data`, outside the repository's globally ignored `data/` directories.
+
+
+The decision pathway figures also use bilateral paired examples. Pairing matches
+the cell-type sequence and reverses the soma/root-side annotation pattern, while
+retaining actual cross-side connections. Graph suffixes show each cell’s own side;
+R/L lane labels refer to the starting cell. The same stage colours repeat on both
+sides. These examples do not establish matched heading columns or quantify asymmetry.
+Use `--decision-pairing paired` (default), or `single` for one decision example.
