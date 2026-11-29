@@ -160,7 +160,7 @@ not-in-view frames). Mean ± sd over 3 seeds (seed = model initialisation and sc
 
 - **Reading:** level 1 is at the edge of the rule. The CNN reaches 98.7% detection and 1.2%
   false alarms on the eye image at 203 scenes, and 94% at 10–16 blocks. The decision is in the
-  rulings below (ruling 7).
+  rulings below (ruling 8).
 
 **Level 3** (`runs/e2-curve/l3-n*-s{0,1,2}`; test set: 120 scenes, 15,547 in-view and
 35,867 not-in-view frames). Mean ± sd over 3 seeds.
@@ -216,8 +216,8 @@ So it learns from the first steps without saturating. The full budget is decisio
 
 ## Rulings made along the way
 
-All are in `docs/science/fly-brain-decision-log.md`, 2026-11-28, "Endgame E2 rulings", with
-their evidence:
+All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
+2026-11-29 "Endgame E2/E4 rulings, overnight"), with their evidence:
 1. **Curve on the old caches.** It sizes the data; final models use the rebuilt ones.
 2. **The same fixed training budget at every subset size.**
 3. **The stopping rule covers balanced accuracy too,** so false alarms count. Decided after
@@ -225,6 +225,11 @@ their evidence:
 4. **First batches of 300 scenes** for levels 2 and 4.
 5. **The E4 pilot runs before generation,** to measure the connectome's cost per step early.
 6. **The cache rebuild runs all 12 slices at once** (one core and about 1 GB each).
+7. **The E4 batch is 10, not 20** (8 GB of GPU memory); truncation stays at 128 frames.
+8. **Level 1 gets one top-up batch of 300 scenes.** The registered fit's "812" misfits its own
+   last point, so one doubling is measured instead. Level 3: enough.
+9. **E4 full run:** 2,000 steps × 10 clips × 128 frames (2.7× the CNN's frames). It runs
+   before the levels 2/4 curves.
 
 ## Development history (corrected errors)
 
