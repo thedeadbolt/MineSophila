@@ -919,3 +919,15 @@ The user asked Claude to decide these.
       (`work/2026-11-29-e4-chain.sh`).
     - **Level 4 uses its 230 finished scenes** (`--partial`; every slice's last clip was
       checked: video frames match labels). One scene in slice 0 has 3 of its 4 clips.
+- **Decision 11 (17:30, the user): no iteration on the results.**
+  - **The ruling:** E4's connectome is the level-1 model, whatever E5 shows. If it fails the
+    gate, it still goes to E6 and E7, and the gap to the CNN is reported as the result.
+    Nothing is retrained or tuned against the gate or the live runs.
+  - **Why:** the deadline. A gated result reported honestly is a finding either way.
+- **Operational, 2026-11-29 afternoon:**
+  - **Conversions sharded:** the level-1 top-up as 24 shards, after six one-core workers
+    crawled.
+  - **E4 ran alone for memory:** it peaks at about 36 GB of host memory, and deriving level
+    1's merged ports at about 40 GB. Levels 2 and 4 convert after E4.
+  - **One glitch:** the handover's `systemctl stop` failed because one unit was already gone,
+    so level 2 started early and was stopped by hand. E4 started at 15:53.
