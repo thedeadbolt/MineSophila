@@ -931,3 +931,28 @@ The user asked Claude to decide these.
     1's merged ports at about 40 GB. Levels 2 and 4 convert after E4.
   - **One glitch:** the handover's `systemctl stop` failed because one unit was already gone,
     so level 2 started early and was stopped by hand. E4 started at 15:53.
+- **Decision 12 (21:10): E6 and E7 on level 1 run before the extra CNN seeds**
+  (`work/2026-11-29-queue-c.sh`). This is a change to the order in `DEADLINE.md`.
+  - **Evidence:**
+    - The extra seeds only add intervals; E7 on level 1 is a "Must" cell.
+    - The remaining level-1 CNN jobs (seeds 1–2 of both arms, the doubling check) take about
+      2–3 h with the CPU loaded, and the level-3 fly-eye rerun is deferred.
+  - **Consequence:**
+    - After `l1-rgb-s0` and the hold test come E6 and E7: 4 policies × seed 777, then × seeds
+      1001–1003. Each session holds the GPU lock.
+    - Then the remaining CNN runs.
+  - **The frozen E6/E7 policies:**
+    - `connectome-perception-rules-level1-final.json`: honey from `e4-full`; walls and drops
+      from `l1-eye-s0`; smoothing hold 2, bearing keep 0.5.
+    - `cnn-rules-level1-final.json`: `l1-eye-s0`, with the same smoothing.
+    - `oracle-rules.json`;
+    - `end-to-end-cnn-gru-eye-level1.json`.
+  - **Two differences, stated:**
+    - The rule navigator does not read distance, so the connectome's missing distance readout
+      does not matter.
+    - The end-to-end CNN + GRU was trained before E1c (random pale/yellow map), while the live
+      eye now uses this fly's map. It is not retrained (decision 11).
+- **Fix (2ab19fe):** the live path built an action head for the perception-only connectome and
+  failed (`need at least one array to concatenate`). That made the first hold test fail. Live
+  now builds the head only when the run has action components, as training does. The hold
+  test is rerun.
