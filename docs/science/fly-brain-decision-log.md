@@ -853,3 +853,54 @@ The user asked Claude to decide these.
   - **Evidence:** each worker uses one core and about 1 GB, on a 32-core machine.
   - **Consequence:** the rebuild ends with the curve instead of hours later.
 
+
+## 2026-11-29: Endgame E2/E4 rulings, overnight (unattended, under the user's full permission)
+
+- **Decision 7 (04:43):** the E4 pilot's batch drops from 20 to the largest of 10, 8, 6 and 4
+  clips that trains. Truncation stays at 128 frames.
+  - **Evidence:** at batch 20 × 128 frames, the first step asked for a 3.85 GiB block and ran
+    out of the RX 7600's 8 GB (`runs/connectome-perception/pilot-50.log`). The memory the
+    gradient needs grows with batch × truncation × neurons (83,284).
+  - **Why the batch, not the truncation:** 128 frames is the window over which the readout
+    must hold a detection (E5's hold test). A smaller batch only makes the gradient noisier.
+  - **Consequence:** the pilot reruns (`work/2026-11-29-e4-pilot-b.sh`). The batch that fits
+    is the E4 batch.
+- **Decision 8 (05:25): level 1 gets a top-up batch of 300 scenes** (`hybrid-level1-b2-v1`,
+  world seed 2026112911). The connectome trains on level 1's old and new scenes together.
+  - **Evidence:** `runs/e2-curve/summary/learning-curve.md`, seeds 0–2.
+    - The rule as registered stops on detection error (doubling 203 gains 0.83 points). It
+      does not stop on balanced error (2.62 points; about 812 scenes).
+    - That fit predicts 6.2% balanced error at 203 scenes where 1.24 ± 0.2% was measured, so
+      its 812 is not credible.
+    - Other fits on the same numbers split: weighted by the seed spread 0.93 points (stop),
+      in log space 1.27 (more). Without a model, the gain is at most the 1.24 points left.
+  - **The ruling:** the registered rule says "more" and the method adds data in batches, so
+    the top-up is one doubling (about 210 more train scenes). The curve is then re-measured at
+    about 413 against 203, on the same rebuilt caches (`runs/e2-curve-fly`). That replaces
+    the 812 extrapolation with a measurement.
+  - **The split:** the top-up's test scenes become validation scenes, so level 1's 57 test
+    scenes stay the fixed test set for every model. The top-up's IDs are prefixed `b2-`
+    (both batches number scenes from s000000).
+  - **Level 3, from the same report: enough.** Doubling is predicted to gain 2.9 points of
+    balanced accuracy (all three fits agree), below the test set's 4.5-point precision.
+    Detection is flat at about 67%. Level 3 is limited by the task, not by the data.
+- **Decision 9 (05:25): the E4 full run** (`work/2026-11-29-e2-step3b.sh`).
+  - **Budget:** the calibrated visual config at batch 10 × 128 frames, 2,000 steps.
+    - That is 2.56 million frames, 2.7× the CNN's 960,000.
+    - At the pilot's 5.9 s per step, about 3.3 hours. The checkpoint allows extending it if
+      the loss has not plateaued.
+  - **Truncation 128, not the clip length:**
+    - 86% of level-1 clips are 128 frames or shorter, and are trained whole.
+    - The other 14% are 401-frame clips, trained in 128-frame windows with the state carried
+      across.
+    - The whole clip would need batch 3 on 8 GB.
+    - The fade is checked directly by E5's hold test.
+  - **GPU order, changed:**
+    - level-2 generation (already running; it started at 05:21, in the registered order);
+    - the level-1 top-up;
+    - level-4 generation;
+    - **the E4 full run**;
+    - the CNN reference on the rebuilt level-1 caches.
+  - **Why the levels 2/4 curves (about 24 CNN trainings) move after E4:** level 1's
+    connectome depends on neither of them, and it is the main result. The curves are a
+    separate later step.

@@ -130,44 +130,87 @@ signals: 1,726 ommatidia × 3 channels.
 ruling 1 of the decision log, 2026-11-28: the curve sizes the data; final models train on the
 rebuilt caches.
 
-**Level 1** (`runs/e2-curve/l1-n*-s0`; test set: 57 scenes, 8,453 in-view and 17,763
-not-in-view frames). **Seed 0 only so far.**
+**Level 1** (`runs/e2-curve/l1-n*-s{0,1,2}`; test set: 57 scenes, 8,453 in-view and 17,763
+not-in-view frames). Mean ± sd over 3 seeds (seed = model initialisation and scene subset).
 
-| Train scenes (frames) | Detection | False alarms | Balanced accuracy | Azimuth error | Elevation error | Detection at 0–6 / 6–10 / 10–16 blocks |
+| Train scenes | Detection | False alarms | Balanced accuracy | Azimuth error | Elevation error | Detection at 0–6 / 6–10 / 10–16 blocks |
 |---|---|---|---|---|---|---|
-| 25 (10,055) | 84.4% | 42.2% | 71.1% | 4.7° | 3.4° | 87.5 / 84.5 / 75.6% |
-| 50 (15,809) | 93.0% | 41.4% | 75.8% | 2.3° | 1.8° | 96.4 / 93.5 / 82.7% |
-| 100 (36,633) | 95.8% | 3.5% | 96.2% | 1.6° | 1.1° | 98.9 / 98.3 / 84.1% |
-| 203, all (69,880) | 98.9% | 0.7% | 99.1% | 0.9° | 0.8° | 99.8 / 100 / 94.8% |
+| 25 | 85.3 ± 3.2% | 45.5 ± 12.7% | 69.9 ± 4.8% | 3.4 ± 0.9° | 3.3 ± 0.4° | 88.6 / 84.0 / 77.4% |
+| 50 | 92.5 ± 0.8% | 44.2 ± 6.4% | 74.2 ± 3.6% | 2.2 ± 0.5° | 1.7 ± 0.3° | 96.6 / 92.1 / 81.7% |
+| 100 | 96.8 ± 0.7% | 15.0 ± 8.2% | 90.9 ± 3.8% | 1.3 ± 0.2° | 1.1 ± 0.1° | 99.4 / 98.7 / 86.9% |
+| 203, all | 98.7 ± 0.2% | 1.2 ± 0.4% | 98.8 ± 0.2% | 1.1 ± 0.2° | 0.9 ± 0.1° | 99.8 / 99.9 / 94.2% |
 
-- **Test-set precision:** at 203 scenes, detection's scene-bootstrapped 95% interval is
-  98.0–99.6%, a half-width of 0.8 points (the plan asked for ±2).
-- **Reading so far:** still improving at 203 scenes. The last doubling gained about 3 points
-  of balanced accuracy, and detection at 10–16 blocks is still rising.
-- **The fit and the decision come after seeds 1 and 2:** see below.
+- **Test-set precision:** detection's scene-bootstrapped 95% interval at 203 scenes has a
+  half-width of 0.8 points, so the stopping threshold is the 1-point floor.
+- **The stopping rule as registered** (`runs/e2-curve/summary/learning-curve.md`, unweighted
+  least-squares fit):
+  - detection error: doubling from 203 gains 0.83 points, so **stop**;
+  - balanced error: doubling gains 2.62 points, so **more**, about 812 scenes.
+- **That balanced-error fit misses its own last point:** it predicts 6.2% error at 203 scenes,
+  against 1.24 ± 0.2% measured. The unweighted fit is pulled by the 25- and 50-scene points
+  (30% error with sd up to 5 points), and the curve has a sharp drop between 50 and 100 scenes
+  (false alarms 44% → 15%) that a power law does not follow.
+- **Checks on the same numbers:**
 
-**Level 3** (`runs/e2-curve/l3-n*-s0`; test set: 120 scenes, 15,547 in-view and 35,867
-not-in-view frames). **Seed 0 only so far.**
+  | Check | Gain from doubling 203 | Verdict |
+  |---|---|---|
+  | Fit weighted by each size's seed spread | 0.93 points | stop |
+  | Fit in log space | 1.27 points | more |
+  | Bound without a model: the error left at 203 | at most 1.24 points | — |
 
-| Train scenes (frames) | Detection | False alarms | Balanced accuracy | Azimuth error | Elevation error | Detection at 0–6 / 6–10 / 10–16 blocks |
+- **Reading:** level 1 is at the edge of the rule. The CNN reaches 98.7% detection and 1.2%
+  false alarms on the eye image at 203 scenes, and 94% at 10–16 blocks. The decision is in the
+  rulings below (ruling 7).
+
+**Level 3** (`runs/e2-curve/l3-n*-s{0,1,2}`; test set: 120 scenes, 15,547 in-view and
+35,867 not-in-view frames). Mean ± sd over 3 seeds.
+
+| Train scenes | Detection | False alarms | Balanced accuracy | Azimuth error | Elevation error | Detection at 0–6 / 6–10 / 10–16 blocks |
 |---|---|---|---|---|---|---|
-| 25 (7,044) | 64.0% | 48.3% | 57.9% | 19.6° | 9.4° | 67.6 / 59.6 / 57.7% |
-| 50 (15,787) | 74.7% | 60.3% | 57.2% | 16.7° | 8.1° | 78.0 / 71.1 / 67.7% |
-| 100 (41,272) | 67.2% | 41.1% | 63.0% | 13.2° | 6.7° | 73.2 / 62.2 / 52.6% |
-| 200 (83,940) | 68.4% | 32.0% | 68.2% | 12.0° | 5.8° | 77.3 / 61.3 / 46.7% |
-| 420, all (174,232) | 69.4% | 22.1% | 73.7% | 8.6° | 5.0° | 77.0 / 63.6 / 50.5% |
+| 25 | 64.4 ± 0.9% | 52.6 ± 3.7% | 55.9 ± 1.5% | 22.5 ± 2.5° | 9.3 ± 0.1° | 68.8 / 59.1 / 56.5% |
+| 50 | 71.2 ± 2.5% | 54.4 ± 4.4% | 58.4 ± 1.0% | 17.7 ± 0.8° | 8.5 ± 0.5° | 76.2 / 66.6 / 59.5% |
+| 100 | 64.9 ± 1.7% | 39.3 ± 1.4% | 62.8 ± 0.2% | 15.0 ± 1.3° | 7.3 ± 0.4° | 71.1 / 59.5 / 50.2% |
+| 200 | 62.1 ± 5.2% | 27.7 ± 5.0% | 67.2 ± 1.0% | 12.2 ± 0.3° | 6.3 ± 0.4° | 70.2 / 55.7 / 42.2% |
+| 420, all | 67.1 ± 1.7% | 25.4 ± 3.5% | 70.9 ± 2.2% | 11.0 ± 2.6° | 6.7 ± 2.0° | 74.5 / 60.6 / 50.2% |
 
-- **Test-set precision:** at 420 scenes, detection's scene-bootstrapped 95% interval is
-  65.3–73.7%, a half-width of 4.2 points.
-- **Reading so far:** level 3 is far harder than level 1.
-  - Balanced accuracy still rises, about 5.5 points over the last doubling, mainly through
-    fewer false alarms (48% → 22%).
-  - Detection stays near 70%, and only about 50% at 10–16 blocks.
-  - So more scenes help, but this CNN is far from E5's 95% on level 3 at any size measured.
-- **The fit and the decision come after seeds 1 and 2.**
+- **Test-set precision:** half-width 4.5 points (120 test scenes, large scene-to-scene spread).
+- **The stopping rule says enough:**
+  - detection error: flat, at a fitted floor of 34%;
+  - balanced error: doubling to 840 scenes is predicted to gain 2.9 points of balanced
+    accuracy, below the 4.5-point precision of the test set.
+  - The weighted and log-space fits agree (2.9 points).
+- **Reading:**
+  - More level-3 scenes would mainly lower false alarms further. They would not lift detection,
+    which stays at about 67% for this CNN at any size measured.
+  - Level 3 is limited by the task (look-alikes, structures, occlusion), not by data volume.
+  - This CNN does not meet E5's gate on level 3 at any size. That is reported as a limit of the
+    reference model, and level 3 is not the 20/20 target.
 
-**Levels 2 and 4:** pending. First batches of 300 scenes each are generated after the E4
-pilot.
+**Levels 2 and 4:** first batches of 300 scenes each, generation started 2026-11-29 05:21
+(`datasets/hybrid-l2-b1`, `hybrid-l4-b1`). **Level 1 top-up:** 300 scenes
+(`datasets/hybrid-l1-b2`), decision 8.
+
+## E4 pilot: the cost of training the connectome
+
+**Source:** `runs/connectome-perception/pilot-50-b10` (50 steps, level-1 port cache with the
+fly lattice, calibrated visual config, commit 05b6fad).
+
+| | Value |
+|---|---|
+| Batch 20 × 128 frames | out of GPU memory (8 GB): a 3.85 GiB block (`pilot-50.log`) |
+| Batch 10 × 128 frames | trains: **5.9 s per step** |
+| Peak host memory | 34.9 GB |
+| Wall time, 50 steps with compile and evaluation | 36 min |
+| Calibration (ADR 0037) | converged in 7 passes; state spread per component 0.09–0.10 |
+| Saturation after 50 steps (share of saturated cells) | at most 2% (visual projection), others 0–1% |
+| Loss at step 50 | 1.06 |
+
+The pilot's test score after 50 steps, a sanity check and not a result:
+- at 0.5: detection 40.4%, false alarms 2.7%, balanced 68.8%;
+- at the validation-selected threshold, 0.05: detection 81.0%, false alarms 40.0%;
+- azimuth error 18.5°.
+
+So it learns from the first steps without saturating. The full budget is decision 9.
 
 ---
 
