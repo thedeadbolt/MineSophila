@@ -904,3 +904,18 @@ The user asked Claude to decide these.
   - **Why the levels 2/4 curves (about 24 CNN trainings) move after E4:** level 1's
     connectome depends on neither of them, and it is the main result. The curves are a
     separate later step.
+- **Decision 10 (13:20, the user's choices after a crash):** the terminal crashed at about
+  11:05 and took every job with it.
+  - **What was lost:**
+    - level-4 generation, at 230 of 300 scenes;
+    - the level-1 top-up conversion, at about 25%;
+    - five of six level-2 slices, at 60–80% converted.
+  - **What survived:** both generated batches, level 2 (300 scenes) and the level-1 top-up
+    (300 scenes).
+  - **Recovery:** the conversions were re-run (`work/2026-11-29-recover.sh`), now as systemd
+    user units, so a terminal crash can no longer kill them.
+  - **The user's choices:**
+    - **E4 waits for the top-up,** so the connectome trains on level 1's v1 and b2 scenes
+      (`work/2026-11-29-e4-chain.sh`).
+    - **Level 4 uses its 230 finished scenes** (`--partial`; every slice's last clip was
+      checked: video frames match labels). One scene in slice 0 has 3 of its 4 clips.
