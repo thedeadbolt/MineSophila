@@ -1,0 +1,5 @@
+{
+  "policy": "end_to_end",
+  "purpose": "Endgame decision 21: the full fly connectome steering the fly, trained 2,000 steps (full-brain-l1-long) from the same E4-transferred start as full-brain-l1, level 1.",
+  "run_dir": "/mnt/fastvault/minesophila/runs/connectome-perception/full-brain-l1-long"
+}

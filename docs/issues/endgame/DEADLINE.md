@@ -136,3 +136,8 @@ Without E and F, everything is done by about 19:40.
   4. the per-edge ablation (`endgame-ablation2`), about 00:00 → 05:30.
 - **18:30, pulled forward:** the full-brain port parts (`endgame-full-brain-parts`, CPU) run beside the last 3 games. The merge still waits for the games.
 - **19:05, pulled forward:** the full-brain port merge, then the saliency, now run beside the last game (level 3's floor); the full-brain training still waits for it.
+- **Decision 21, the night queue** (`endgame-night`):
+  1. the ablation's saliency and diagnoses, about 02:00–02:30;
+  2. the full brain at 2,000 steps, about 02:30–05:45;
+  3. its gate and live runs, about 05:45–06:30.
+  - Slide videos are done: `runs/slides-videos/index.md`.

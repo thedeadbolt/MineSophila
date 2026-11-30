@@ -1135,3 +1135,18 @@ The user asked Claude to decide these.
     Training began at 21:37; at step 50 the loss is 1.51 at 5.9 s per step.
 - **The full brain's live result (21:33):** 1 of 60 held-out episodes reached, 38 out of the
   arena (results record).
+- **Decision 21 (11-30 22:15, the user: fill the night, done by 08–09).**
+  1. **The ablation's analysis** after its live runs: saliency (`runs/saliency/l1-per-edge`) and
+     floor diagnoses of its held-out runs.
+  2. **The full brain trained 2,000 steps** (`full-brain-l1-long`).
+     - The same E4-transferred start, data (level 1 v1) and batch (6) as `full-brain-l1`, with
+       5× the steps.
+     - It asks whether the full brain's steering (no better than a constant command at 400
+       steps) was only undertrained.
+     - It is a new condition, not a retrain of a reported model (decision 11).
+     - Then its gate and live runs (seeds 777, 1001–1003).
+  3. **Slide videos:** `runs/slides-videos/index.md` (47 clips from the held-out runs).
+     - Per level: a same-scene contrast (CNN reaches, connectome does not).
+     - Per policy: one success (the shortest) and one failure (an arena exit first, else the
+       longest).
+  - **Chain:** `work/2026-11-30-night.sh` (`endgame-night`), from about 02:00 to about 06:30.
