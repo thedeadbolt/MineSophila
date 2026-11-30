@@ -12,7 +12,7 @@ is possible in Minecraft 26.3 through Fabric and the game's GPU abstraction, wit
 raw OpenGL, before later milestones build on it. If it was not viable, a scoped
 ID-buffer pass or a different target block would be compared instead.
 
-The [M0 findings](../packages/honey-factory/docs/m0-rendering-feasibility.md) record
+The [M0 findings](../../packages/honey-factory/docs/m0-rendering-feasibility.md) record
 the hooks inspected, the fixtures and the measurements.
 
 ## Decision
