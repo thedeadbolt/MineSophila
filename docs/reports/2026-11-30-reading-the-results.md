@@ -62,10 +62,16 @@ not honey-free.
 3. **Live only:** the policies smooth their percept and hold "seen" for 2 ticks after a
    detection, which adds false alarms around every exit from view.
 
-**Strict false alarms (pending, computed next):** "yes" on frames where no honey is visible at
-all (0 pixels), with the boundary cases left out of the denominator. This is the fair measure
-of a model inventing honey. The standard rate stays, because it is what the live threshold
-acts on.
+**What the CNNs' false alarms actually are**
+(`runs/perception-benchmark/strict-false-alarms.json`, `work/2026-11-30-strict-fa.py`):
+- Almost all honey-free test frames come from scenes with no honey at all.
+- There, the CNNs still say "honey" on about the same share of frames as overall:
+  - level 1: 0.2% (fly-eye) and 0.0% (RGB);
+  - levels 2–4: 24–33% (fly-eye) and 11–30% (RGB).
+- So the false alarms are real hallucinations, most likely of the look-alike objects. They
+  are not penalties on tiny honey.
+- **The metrics are kept as pre-registered:** the boundary cases are listed above for
+  interpretation only, with no "ignore band" re-scoring.
 
 **Balanced accuracy** is (detection + (1 − false alarms)) / 2.
 - Any classifier that ignores the image scores exactly 50%, whatever its bias: if it says
