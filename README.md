@@ -45,11 +45,13 @@ evaluation, with conventional convolutional networks (CNNs).
 
 | Question | Document |
 |---|---|
-| How the packages fit together, and which modules do what | [Architecture](docs/architecture.md) |
+| What the fly's eye receives, hands on (no game needed) | [Tutorial: see a scene through the fly's eye](docs/tutorials/first-fly-eye-frame.md) |
+| How the packages fit together, and which modules do what | [Architecture](docs/architecture.md), with [C4 views](docs/diagrams/c4/README.md) |
 | The final plan, its gates and their status | [Endgame issue tree](docs/issues/endgame/README.md) |
 | Every final number and where it came from | [Endgame results record](docs/reports/2026-11-29-endgame-results.md) |
 | Why each choice was made | [Decision log](docs/science/fly-brain-decision-log.md) and the [ADRs](docs/adr/README.md) |
-| Everything else in `docs/` | [Documentation index](docs/README.md) |
+| Every command of the three tools | [Command reference](docs/reference/commands.md) |
+| Everything else, sorted into tutorials, how-to guides, reference, explanation and records | [Documentation index](docs/README.md) |
 
 ## Packages
 
