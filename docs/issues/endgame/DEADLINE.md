@@ -92,3 +92,16 @@ runs done tonight, about 20:00; Tuesday is buffer.
 - `endgame-final` stops the after-live chain before its level-1 extra seeds.
 - Every result goes to the results record with its source, and every decision to the decision
   log. Commit locally; push only when the user asks.
+
+**Update, 13:20.** More work moved to run in parallel:
+- **#9–10 done.** `diagnose-perception` on levels 1 and 3 finished at 13:03; the pooled result
+  is in the results record ("brightness shortcut").
+- **The level-2 diagnoses** (`endgame-diagnose-l2`, CPU) run now, while level 2's last live
+  runs and level 4's training go on.
+- **The TP13 saliency** (`endgame-saliency-cpu`, `work/2026-11-30-saliency-cpu.sh`) runs on
+  the CPU during level 4's live runs, not after them. The games hold the GPU then, and about
+  25 GB of RAM is free. It cannot run during level 4's training, which needs most of the RAM.
+- **#6–7 done:** the E2 doubling check and the level-2/4 curves (results record, "E2,
+  closed").
+- **#8 done:** the end-to-end models for levels 2 and 4. Level 2's ran inside its live pair.
+- **Still to come:** the level-4 diagnoses, after its live runs.
