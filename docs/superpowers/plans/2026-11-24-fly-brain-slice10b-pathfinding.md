@@ -1,5 +1,7 @@
 # Fly-brain Slice 10b: Pathfinding (Collision Pathway, Touch, Clearance, Reactive Teacher) Implementation Plan
 
+> **Historical plan (checked 2026-11-30).** The reactive teacher and clearance senses were built ([ADR 0034](../../adr/0034-pathfinding-collision-pathway-and-reactive-teacher.md)); pathfinding through the connectome's collision pathway was replaced by the rule navigator ([ADR 0038](../../adr/0038-modular-navigation.md)).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The fly already finds the honey; this slice teaches it to get there around walls and edges instead of pushing into them or freezing.

@@ -1,5 +1,7 @@
 # M12-1 Fast and Parallel Generation Implementation Plan
 
+> **Implemented (checked 2026-11-30).** M12-1's exit gate passed; see the [M12-1 findings](../../../packages/honey-factory/docs/m12-1-fast-parallel-generation.md) and [ADR 0022](../../adr/0022-fast-parallel-generation.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make still-dataset generation and control-loop captures several times faster on

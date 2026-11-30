@@ -1,5 +1,7 @@
 # M12-1: Fast and parallel generation, design
 
+> **Implemented (checked 2026-11-30).** M12-1's exit gate passed; see the [M12-1 findings](../../../packages/honey-factory/docs/m12-1-fast-parallel-generation.md) and [ADR 0022](../../adr/0022-fast-parallel-generation.md).
+
 - **Date:** 2026-10-25
 - **Status:** Agreed in conversation; written for planning
 - **Package:** `packages/honey-factory` (mod) and `packages/honey-factory-tools` (orchestrator)

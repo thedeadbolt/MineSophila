@@ -1,5 +1,7 @@
 # fly-brain 9i step 2: fan-shaped-body goal memory — Implementation Plan
 
+> **Historical plan (checked 2026-11-30).** Implemented and measured ([ADRs 0030–0032](../../adr/README.md), [clip memory results](../../science/connectome-clip-memory-results.md)); the final design keeps a rule-based goal memory instead ([ADR 0038](../../adr/0038-modular-navigation.md)).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let the connectome remember the honey's direction through occlusion. FC2 holds a goal
