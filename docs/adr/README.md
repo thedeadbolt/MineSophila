@@ -45,3 +45,11 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0038](0038-modular-navigation.md) | Modular navigation: swappable perception and controller | Accepted |
 | [0039](0039-eye-on-the-full-column-grid.md) | The eye on the connectome's full column grid | Accepted |
 | [0040](0040-standard-perception-metrics.md) | One standard set of perception metrics | Accepted |
+
+**Numbering notes.**
+- **0029** (viewer workspaces for the eye and the brain) is accepted on the visualizer branch
+  (PR #31) and is not on this branch yet; ADR 0033 refers to it.
+- **0041** is reserved for the final evaluation (endgame [E7](../issues/endgame/E7.md)).
+- ADRs 0028 and 0030–0034 are still marked Proposed although they were implemented and then, in
+  part, replaced by ADR 0038; their status is open (see the
+  [2026-11-30 audit](../audit/2026-11-30-repo-audit.md#7-adr-index)).
