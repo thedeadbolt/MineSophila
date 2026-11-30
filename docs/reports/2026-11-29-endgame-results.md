@@ -459,6 +459,39 @@ detection, 18.9% false alarms, 7.3° (E4).
   - The RGB CNN reaches 79.1%.
 - **Decision 11:** reported as is. Level 3's live runs use this model.
 
+## P3: live runs, level 3 (development seed 777; held-out seeds 1001–1003)
+
+**Protocol:** E6/E7's.
+- 20 scenes per seed, started turned 90°, at most 200 steps.
+- The frozen level-3 policies: connectome `p2-l3-full`, CNN `l3-eye-s0`, the oracle, and the
+  end-to-end CNN + GRU trained on level 3 before E1c.
+- Two workers, each in its own game folder.
+
+**Source:** `runs/live-final/l3-<policy>-s<seed>`.
+
+**Not run (`RESET:INVALID_REQUEST`):** the game could not set those scenes up, so they are left
+out of the denominators.
+- Seed 1002, scenes 3, 5 and 18, and seed 1003, scene 2, failed for every policy.
+- Seed 777, scene 1, failed for the connectome only.
+
+**Left the arena (`OUT_OF_ARENA`):** a miss, and counted as one.
+
+| Policy | Seed 777 | Held out: reached | 95% Wilson | Per seed (1001 / 1002 / 1003) | Median steps (successes) | Left arena | Not run |
+|---|---|---|---|---|---|---|---|
+| Connectome eyes + CNN walls + rules | 6/20 | **14/56** (25%) | 16–38% | 7/20 / 3/17 / 4/19 | 53.0 | 1 | 4 |
+| Fly-eye CNN + rules | 14/20 | **32/56** (57%) | 44–69% | 14/20 / 8/17 / 10/19 | 53.5 | 0 | 4 |
+| Oracle + rules | 20/20 | **49/56** (88%) | 76–94% | 17/20 / 16/17 / 16/19 | 40 | 0 | 4 |
+| End-to-end CNN + GRU | 6/20 | **19/56** (34%) | 23–47% | 8/20 / 7/17 / 4/19 | 59 | 25 | 4 |
+
+- **Reading:**
+  - Level 3 is hard for every perception. The oracle reaches 88% held out, so the controller
+    alone loses about 12%.
+  - The CNN eyes reach 57%; the connectome eyes 25%. Offline the connectome was at chance
+    (P2), so its live successes likely come from wandering close; the rules approach on any
+    report.
+  - The end-to-end CNN + GRU often walks out of the arena (25 of its level-3 episodes). It was
+    trained before E1c, on the random pale/yellow map.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
