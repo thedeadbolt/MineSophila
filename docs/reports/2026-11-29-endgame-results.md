@@ -775,6 +775,28 @@ every in-view test frame (ADR 0040 `angular_error_deg`).
 **This amends the floors section:** "carries no information beyond ahead" holds for the
 connectome's azimuth, not for its 3D direction on level 1.
 
+## The four learning curves together (for the slides)
+
+**Figure:** `runs/e2-curve-all/report/learning-curve.png`, from `learning-curve` on links to
+every curve run. Balanced error against train scenes, log scale; each level's power-law fit is
+dashed, in its own colour.
+
+| Level | Points (train scenes) | Seeds | Eye map in the caches |
+|---|---|---|---|
+| 1 | 25, 50, 100, 203 | 3 | the old random pale/yellow map (ruling 1) |
+| 2 | 25, 50, 100, 211 | 1 | this fly's map |
+| 3 | 25, 50, 100, 200, 420 | 3 | the old random map (ruling 1) |
+| 4 | 25, 50, 100, 157 | 1 | this fly's map |
+
+**Caveats to state with the figure:**
+- **Level 1:** the fit's "more, about 812 scenes" is the registered fit's artefact. The doubling
+  check (203 → 414 scenes, this fly's map) gained 0.6 points: level 1 is on its plateau (E2,
+  closed).
+- **Level 2's 100-scene point (balanced error 0.47)** is a single-seed outlier. Levels 2 and 4
+  have one seed per point.
+- **Levels 1 and 3 used the old eye map; levels 2 and 4 the current one.** The map changes the
+  R7/R8 subtype of 374 of 1,726 ommatidia, not the scenes.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and

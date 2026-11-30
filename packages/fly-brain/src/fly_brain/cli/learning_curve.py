@@ -142,10 +142,11 @@ def learning_curve_command(args: argparse.Namespace) -> int:
         n = np.asarray(summary["sizes"], np.float64)
         balanced = summary["by_metric"]["balanced_error"]
         means: NDArray[np.float64] = np.asarray(balanced["mean"], np.float64)
-        axis.errorbar(n, means, yerr=balanced["sd"], marker="o", capsize=3, label=level)
+        drawn = axis.errorbar(n, means, yerr=balanced["sd"], marker="o", capsize=3, label=level)
         fit = fit_power_law(n, means)
         grid = np.geomspace(n[0], n[-1] * 4, 50)
-        axis.plot(grid, [fit.predict(float(g)) for g in grid], "--", alpha=0.6)
+        colour = drawn.lines[0].get_color()  # the fit in its level's colour
+        axis.plot(grid, [fit.predict(float(g)) for g in grid], "--", color=colour, alpha=0.6)
     axis.set_xscale("log")
     axis.set_xlabel("train scenes")
     axis.set_ylabel("balanced error (1 - balanced accuracy)")
