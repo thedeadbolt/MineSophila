@@ -681,6 +681,45 @@ level 3.
   most frames (62% false alarms), and an always-on approach with the rule controller still
   reaches honey that is in reach.
 
+## Floors: what a model that ignores the image scores (offline)
+
+**Detection (balanced accuracy): 50%, for any classifier that ignores its input.** If it says
+"honey" with a fixed probability q whatever it sees, then detection = q, false alarms = q, and
+balanced accuracy = (q + 1 − q) / 2 = 0.5. That is why balanced accuracy, not accuracy, is
+reported.
+
+**Bearing (median azimuth error, in-view test frames): the best constant guess.** It is
+computed from the labels only (`dataset.direction`, the standard in-view rule), with no model.
+
+| Level | In-view test frames | "Always straight ahead" (0°) | Best constant | Uniform random |
+|---|---|---|---|---|
+| 1 | 8,453 | **4.2°** | 0°: 4.2° | 90° |
+| 2 | 8,995 | **4.3°** | 0°: 4.3° | 90° |
+| 3 | 15,547 | **11.3°** | −1°: 11.2° | 90° |
+| 4 | 7,788 | **20.9°** | +9°: 19.5° | 90° |
+
+**Against the floor:**
+
+| Level | Fly-eye CNN | Connectome (all in view) | Connectome (detected only) | Blind "ahead" |
+|---|---|---|---|---|
+| 1 | 1.0° | 7.3° | 4.2° | 4.2° |
+| 2 | 10.1° | 13.8° | 13.4° | 4.3° |
+| 3 | 8.5° | 12.5° | 12.6° | 11.3° |
+
+- **A correction to earlier statements in this record:**
+  - The connectome's bearing does not beat the blind "always ahead" guess on any level. On
+    level 1 its detected-frame 4.2° equals the blind floor exactly.
+  - Earlier readings called its bearing "usable" (E4, E5, E6). That is withdrawn: it carries no
+    information beyond "ahead".
+- **The E5 azimuth check (median ≤ 10°) is too weak.** The blind guess passes it on levels 1
+  and 2. The connectome's only E5 "pass" (7.3° on level 1) is therefore not evidence of
+  bearing.
+- **The CNN's bearing is real:** 1.0° against 4.2° on level 1, 8.5° against 11.3° on level 3.
+  On level 2 its median (10.1°) is worse than the blind guess; its errors come from frames where
+  the honey is off-axis or the frame is cluttered.
+- **Why the floor is low:** on in-view frames the honey is usually ahead, because approach clips
+  steer toward it. Any bearing metric must be read against this floor.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
