@@ -1,6 +1,6 @@
 # 0030: Fan-shaped-body goal memory with a learned egocentric vector input
 
-- **Status:** Proposed
+- **Status:** Superseded by [0038](0038-modular-navigation.md). Implemented and measured; the final design does not use the fan-shaped-body goal memory.
 - **Date:** 2026-11-23
 
 ## Context
