@@ -492,6 +492,39 @@ out of the denominators.
   - The end-to-end CNN + GRU often walks out of the arena (25 of its level-3 episodes). It was
     trained before E1c, on the random pale/yellow map.
 
+## Distance: perception and success by how far the honey is
+
+**Offline detection by distance** (test, standard metrics, each model at its own threshold):
+- connectome: `e4-full`, `p2-l3-full`;
+- CNNs: `l<level>-{eye,rgb}-s0`.
+
+| Level | Distance (blocks) | In-view frames | Connectome | Fly-eye CNN | RGB CNN |
+|---|---|---|---|---|---|
+| 1 | 0–6 | 4,728 | 75.7% | 99.8% | 99.9% |
+| 1 | 6–10 | 2,054 | 58.3% | 100% | 100% |
+| 1 | 10–16 | 1,671 | 41.9% | 95.1% | 100% |
+| 3 | 0–6 | 9,148 | 47.4% | 77.9% | 81.7% |
+| 3 | 6–10 | 3,978 | 50.5% | 58.7% | 60.8% |
+| 3 | 10–16 | 2,421 | 43.1% | 52.7% | 49.3% |
+
+**Live: honey reached by start distance,** on the held-out seeds 1001–1003. The scenes the game
+could not set up are excluded; there were no starts beyond 16 blocks.
+
+| Level | Start distance | Connectome | CNN | Oracle | End-to-end |
+|---|---|---|---|---|---|
+| 1 | 0–6 | 18/23 (78%) | 23/23 | 23/23 | 23/23 |
+| 1 | 6–10 | 10/16 (62%) | 16/16 | 16/16 | 13/16 |
+| 1 | 10–16 | 10/21 (48%) | 21/21 | 21/21 | 21/21 |
+| 3 | 0–6 | 8/20 (40%) | 15/20 (75%) | 17/20 | 5/20 |
+| 3 | 6–10 | 2/13 (15%) | 7/13 (54%) | 12/13 | 8/13 |
+| 3 | 10–16 | 4/23 (17%) | 10/23 (43%) | 20/23 | 6/23 |
+
+**Reading:**
+- On level 1, the fly-eye CNN detects 95% at 10–16 blocks and reaches every far honey. So the
+  fly's eye input resolves a distant honey, and the limit is the connectome model.
+- On level 3, every learned perception fades with distance, while the oracle holds at 85–92%.
+  Level 3's difficulty is perception.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
