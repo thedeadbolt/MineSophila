@@ -720,6 +720,41 @@ computed from the labels only (`dataset.direction`, the standard in-view rule), 
 - **Why the floor is low:** on in-view frames the honey is usually ahead, because approach clips
   steer toward it. Any bearing metric must be read against this floor.
 
+## Direction in 3D against the blind baseline (the headline bearing metric)
+
+**The metric:** the median 3D angle between the predicted and the true honey direction, over
+every in-view test frame (ADR 0040 `angular_error_deg`).
+- **The blind baselines** come from the labels only:
+  - "ahead, level" is the direction (1, 0, 0);
+  - "best constant" is the single direction that minimises the median error.
+- **Skill** = 1 − model error / best-constant error: 0 is no better than blind, 1 is perfect.
+
+**Why 3D and not azimuth:**
+- The honey is somewhere in 3D: 0–2 blocks high, against the eye's 1.62.
+- In 3D the blind floor is 15–32°, far from zero, so the metric discriminates.
+- Azimuth alone has a near-zero floor on this benchmark: in-view honey is mostly ahead.
+- Azimuth is still what the navigator turns by, so it is reported separately and judged
+  off-axis.
+
+| Level | In-view frames | Blind "ahead, level" | Blind best constant | Connectome | Fly-eye CNN | RGB CNN |
+|---|---|---|---|---|---|---|
+| 1 | 8,453 | 19.3° | 19.3° | 10.0° (skill +0.48) | 1.6° (+0.92) | 1.2° (+0.94) |
+| 2 | 8,995 | 20.4° | 15.0° | 16.7° (−0.12) | 11.2° (+0.25) | 5.0° (+0.66) |
+| 3 | 15,547 | 25.1° | 24.5° | 20.4° (+0.17) | 11.7° (+0.52) | 8.2° (+0.66) |
+| 4 | 7,788 | 34.5° | 32.4° | pending (P2 level 4) | 14.0° (+0.57) | 8.5° (+0.74) |
+
+**Reading:**
+- **Level 1:** the connectome carries real 3D direction (+0.48). Its azimuth adds nothing
+  beyond "ahead" (floors section), so that information is mostly vertical: where the honey
+  sits against the floor.
+- **Level 2:** no better than blind (−0.12).
+- **Level 3:** slightly better than blind (+0.17).
+- **The CNNs:** well above blind on every level. The RGB input leads, and its margin grows with
+  clutter (levels 2–4).
+
+**This amends the floors section:** "carries no information beyond ahead" holds for the
+connectome's azimuth, not for its 3D direction on level 1.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
