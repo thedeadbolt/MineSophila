@@ -583,6 +583,26 @@ could not set up are excluded; there were no starts beyond 16 blocks.
 | F6 (164,86,140) | 90% of 196 | 80% of 127 | 81% of 59 | 46% of 41 |
 | F7 (169,102,169) | 95% of 62 | 90% of 68 | 85% of 140 | 60% of 72 |
 
+**Level 2** (diagnosed 13:43; same method):
+
+| Floor (darkest first) | Connectome: detected | Connectome: false alarms | CNN: detected | CNN: false alarms |
+|---|---|---|---|---|
+| F0 (11,7,11) | 99% of 813 | 96% of 118 | 59% of 532 | 60% of 104 |
+| F1 (32,9,30) | 96% of 1,870 | 96% of 360 | 54% of 1,829 | 52% of 272 |
+| F2 (49,23,43) | 59% of 304 | 43% of 103 | 61% of 85 | 0% of 1 |
+| F3 (52,29,52) | 78% of 942 | 76% of 206 | 59% of 654 | 21% of 63 |
+| F4 (62,35,60) | 88% of 322 | 69% of 132 | 86% of 290 | 69% of 13 |
+| F5 (82,46,77) | 95% of 59 | 100% of 7 | 35% of 37 | 0% of 3 |
+| F6 (95,51,85) | 88% of 132 | 78% of 41 | 46% of 147 | 33% of 43 |
+| F7 (167,98,163) | 37% of 547 | 24% of 80 | 80% of 388 | 57% of 51 |
+
+Level 2's reading:
+- On the dark floors (F0, F1) the connectome says "honey" on 96–99% of ticks, honey or not.
+- **The fly-eye CNN also loses its discrimination there, live:** detection 54–59% against false
+  alarms 52–60% on F0 and F1. Level 2's clutter breaks the CNN's live perception on dark
+  floors too, consistent with its 59% live success and 32.9% offline false alarms.
+- So the floor shortcut is strongest in the connectome, but on level 2 it is not exclusive to it.
+
 **Reading: a brightness shortcut.**
 - On every floor of both levels, the connectome's rate of saying "honey" is about the same
   whether or not honey is in view: detection and false alarms move together.
