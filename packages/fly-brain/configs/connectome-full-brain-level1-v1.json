@@ -6574,7 +6574,7 @@
   },
   "training": {
     "steps": 400,
-    "batch_size": 10,
+    "batch_size": 6,
     "learning_rate": 0.001,
     "weight_decay": 1e-05,
     "truncation_steps": 128,
@@ -6588,5 +6588,5 @@
     "central": "staged-vision stage2-r2 components and settings",
     "compass": "fit-compass-integrator cap 4 on hybrid-l1-v1 labels (runs/compass-refit/cap4.json), 2026-11-26"
   },
-  "purpose": "Endgame decision 20: the full fly connectome steering the fly on the current eye (E1-E1c): E4's calibrated visual system (frozen) plus stage 2's central circuits, descending-neuron action head and clearance readout; level 1, 400 steps, batch 10, seed 0."
+  "purpose": "Endgame decision 20: the full fly connectome steering the fly on the current eye (E1-E1c): E4's calibrated visual system (frozen) plus stage 2's central circuits, descending-neuron action head and clearance readout; level 1, 400 steps, batch 10, seed 0. [batch 6: the largest that fits the 8 GB GPU]"
 }

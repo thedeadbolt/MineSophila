@@ -1098,3 +1098,24 @@ The user asked Claude to decide these.
        seeds 777 and 1001–1003 (`end-to-end-full-connectome-level1.json`).
   - **The new GPU order:** saliency, then the full brain, then the per-edge ablation.
   - **Reported as an additional condition** next to the frozen results.
+- **Decision 20, what it took to run (19:37–20:00).**
+  1. **19:37, attempt 1: killed by systemd-oomd** (39 GB plus 34 GB swap). The run loaded
+     the 232k-frame merged ports and built both the old and the new graph in one process, to
+     transfer E4.
+     - **Fix:** `work/2026-11-30-full-brain-transfer.py` transfers E4 in its own process with no
+       data loaded. All 9,253 E4 pairs, all 83,284 visual neurons and all 410 types' resting
+       potentials and time constants carry over. The result is saved with the full graph's
+       sha256 (`full-brain-l1-initial.npz`).
+  2. **19:49, attempt 2: killed by oomd while loading** the merged 232k-frame cache beside the
+     larger graph.
+     - **Fix:** train on level 1's v1 batch only (203 train scenes, 112,923 frames, the same 57
+       test scenes). The doubling check put level 1 on its data plateau at 203 scenes, and
+       stage 2 also trained on v1.
+  3. **19:54, attempt 3: out of GPU memory** at batch 10 × 128. A retry was refused because
+     the failed attempt had left a run folder that counts as finished. Its "done" line started
+     the ablation early.
+     - **Fix:** the ablation was stopped (after 3 minutes) and requeued after the full brain.
+       A batch probe (6, 4, 3) moves failed folders aside between tries.
+  4. **19:58, attempt 4: batch 6 fits** (5.9 GB GPU, 5.8 s per step). 400 steps of central
+     circuits on frozen E4 vision; saturation 0% at step 50.
+  - **Config:** `configs/connectome-full-brain-level1-v1.json` is updated to batch 6.
