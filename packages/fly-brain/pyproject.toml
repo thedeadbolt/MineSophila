@@ -5,7 +5,7 @@ description = "Learn from fly-vision observations with modular connectome-constr
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
-authors = [{ name = "João Moutinho" }]
+authors = [{ name = "Rafael Correia" }]
 dependencies = [
     "fly-vision>=0.0.1",
     "honey-factory-tools>=0.0.0",
