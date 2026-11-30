@@ -525,6 +525,30 @@ could not set up are excluded; there were no starts beyond 16 blocks.
 - On level 3, every learned perception fades with distance, while the oracle holds at 85–92%.
   Level 3's difficulty is perception.
 
+## P2: the connectome perception on level 2
+
+**Source:** `runs/connectome-perception/p2-l2-full`, gate `p2-l2-gate.md`.
+- **Training:** the calibrated visual config, batch 10 × 128 frames, 1,500 steps (decision 14).
+- **Data:** level 2's 211 train scenes; tested on its 60 test scenes (8,995 in-view and 14,586
+  not-in-view frames).
+- **Cost:** 3.1 h in total; peak host memory 37 GB.
+- **Training:** loss 1.51 at step 50, about 0.8–1.0 later. Saturation at most 5% early,
+  then 1–2%.
+
+| Test, standard metrics | At the validation threshold (0.41) | At 0.5 | Gate |
+|---|---|---|---|
+| Detection | 91.0% | 86.5% | |
+| Detection 0–6 / 6–10 / 10–16 blocks | 94.2 / 89.3 / 85.1% | | FAIL (≥ 95% each) |
+| False alarms | 61.8% | 54.2% | FAIL |
+| Balanced accuracy | **64.6%** | 66.2% | |
+| Median azimuth error, all in view / detected only | 13.8° / 13.4° | | FAIL (≤ 10°) |
+
+- **Reading:** the readout answers "honey" most of the time. Detection is high only because
+  false alarms are too: 62%. Balanced accuracy is 64.6%.
+- **For comparison, on the same level:** the fly-eye CNN reaches 72.7% balanced (78.3%
+  detection, 32.9% false alarms) and the RGB CNN 79.8%.
+- **Decision 11:** reported as is.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
