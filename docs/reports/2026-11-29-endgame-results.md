@@ -316,6 +316,32 @@ The failure examples are the three collapsed clips. Their frames are in
 `datasets/hybrid-l1-v1/slices/*/clips/test/*/<clip>/rgb.mkv`.
 
 
+## E6: live development runs, level 1, seed 777
+
+**Protocol:**
+- 20 scenes, started turned 90°, every episode filmed;
+- the #52 reach rule (the eye within 1.5 blocks of the honey block, honey in view);
+- at most 200 steps;
+- `--no-inputs`.
+
+**Frozen policies** (decision 12). Each session ran in its own game folder (fix of 00:48).
+
+| Policy | Reached | 95% Wilson | Median steps (successes) | Left arena | Source |
+|---|---|---|---|---|---|
+| Connectome eyes + CNN walls + rules | 10/20 | 30–70% | 38.5 | 0 | `live-final/l1-connectome-s777` |
+| Fly-eye CNN + rules | 20/20 | 84–100% | 42.5 | 0 | `live-final/l1-cnn-s777` |
+| Oracle + rules | 20/20 | 84–100% | 41.5 | 0 | `live-final/l1-oracle-s777` |
+| End-to-end CNN + GRU | 19/20 | 76–99% | 48.0 | 0 | `live-final/l1-end-to-end-s777` |
+
+- **E6 gate (≥ 19/20):** the CNN, the oracle and end-to-end pass; **the connectome fails at
+  10/20.**
+- **The connectome's 10 misses** all ran out the 200 steps without leaving the arena. Their
+  start distances range from 4.6 to 15.9 blocks, so misses are not only far ones.
+  - The user, watching live: on some floors (dirt) it goes straight for the honey; on others
+    it seems blind.
+  - `diagnose-perception` (detection by floor, distance and size) follows on the finished runs.
+- **Decision 11:** nothing changes. E7 runs the same policies on seeds 1001–1003.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
