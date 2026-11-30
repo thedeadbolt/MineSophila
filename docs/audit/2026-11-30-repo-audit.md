@@ -140,6 +140,24 @@ tests:
 | K1 | `docs/presentation/deck/scripts/{render_fly_false_colour,render_sampled_rgb,render_pigment_remap}.py` | `just check` fails at `lint` on the base commit too: two `I001` unsorted imports (`ruff check`) and one file `ruff format` would reformat. Nothing else in the tree fails lint. | `uv run ruff check . --exclude docs/presentation`: all checks passed; `ruff format --check .`: 1 file of 436. | Run `uv run ruff check --fix docs/presentation && uv run ruff format docs/presentation` when the deck is free (out of scope here). | Low | **left** |
 | K2 | `justfile` (`typecheck`) | In a fresh worktree, `just typecheck` reports 87 pyright errors (no `pyarrow` stubs) until `just setup` (`uv sync --all-packages`) has run: `pyarrow-stubs` is only in fly-brain's dev group, which plain `uv run` in the root does not install. After the sync: 0 errors. | Both runs on this branch. | None needed; the README's quick start runs `just setup` first. Optionally add `pyarrow-stubs` to the root dev group. | Low | **left** |
 
+## 10. Diátaxis layout and architecture views (second pass)
+
+Every document was sorted into one [Diátaxis](https://diataxis.fr/) quadrant (tutorial, how-to,
+reference, explanation) or into the project records (decisions, results, reports, issue
+trees, plans), which Diátaxis does not cover. The sorting is in the
+[documentation index](../README.md).
+
+| # | Path | Problem | Evidence | Proposed action | Risk | Status |
+|---|---|---|---|---|---|---|
+| DX1 | `docs/` | The index was sorted by folder, so a reader could not tell learning material from reference from records. | Previous `docs/README.md`. | Sort the index by quadrant, with records separate. | Low | **done** |
+| DX2 | `docs/` folder tree | The folders (`science/`, `reports/`, `issues/`, `superpowers/`) are by origin, not by quadrant. | — | Not moved: about 170 links point into these folders from files that must not change (endgame, results record, decision log, presentation). The index carries the layout; new documents go into `tutorials/`, `reference/`, `how-to/` or `explanation/`. | Moving: High (broken links in off-limits files) | **left** |
+| DX3 | Tutorials | None existed that runs without Minecraft and the data drive; the operator guide needs both. | — | Add [a first tutorial](../tutorials/first-fly-eye-frame.md): setup, checks, a hand-drawn panorama through `fly-vision convert`. Every step was run on this branch (prints `(1726, 3)` and `110 ommatidia see some honey`). | Low | **done** |
+| DX4 | Reference | No list of the 60 commands of `fly-brain` (49), `honey-factory-tools` (10) and `fly-vision` (1); 13 fly-brain commands have no help text. | Parsers, listed on this branch. | Add the [command reference](../reference/commands.md); this page's own descriptions of the 13 are in italics. Adding help text to the parsers is a code change, left. | Low | **done** (page); **left** (help text) |
+| DX5 | `docs/presentation/deck/components/architecture-data.ts` | The C4 architecture maps (system, packages and five component views) existed only inside the slide deck. | `ArchitectureDiagram.vue` (annex slide). | Export them as SVG into [`docs/diagrams/c4/`](../diagrams/c4/README.md) with a renderer that reads the deck's data, embed them in `architecture.md`. The deck was not edited. Every class named in the views was found in the code. | Low | **done** |
+| DX6 | `packages/fly-brain/README.md` | Mixes explanation (what it does), reference (modules), how-to (main commands) and records (earlier experiments). | — | Left: each part is short and labelled; the index links each part from its quadrant. | — | **left** |
+| DX7 | `docs/architecture.md` | Mixes explanation with module reference tables. | — | Left: AGENTS.md makes it the home of planned APIs; the index lists it under both. | — | **left** |
+| DX8 | `packages/honey-factory/docs/operating.md` | Both a tutorial (sections 1–6 as one walk-through) and a set of how-to sections. | — | Left; listed under both. | — | **left** |
+
 ## Proposed removals and decisions (needs the user's yes)
 
 Nothing was deleted, and no removal is proposed before the hand-in: the unreferenced configs
