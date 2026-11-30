@@ -1,17 +1,16 @@
 <script setup lang="ts">
 const props = defineProps<{
-  section: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'learned' | 'annex'
+  section: 'biology' | 'world' | 'see' | 'process' | 'act' | 'inspect' | 'annex'
 }>()
 
 const sections = [
-  ['biology', '01', 'Foundation'],
-  ['world', '02', 'Build the world'],
-  ['see', '03', 'Encode the view'],
-  ['process', '04', 'Transform the signal'],
-  ['act', '05', 'Close the loop'],
-  ['inspect', '06', 'Open the black box'],
-  ['learned', '07', 'What we learned'],
-  ['annex', '08', 'Architecture reference'],
+  ['biology', '01', 'The compound eye and the connectome'],
+  ['world', '02', 'Scene generation and ground truth'],
+  ['see', '03', 'From camera pixels to receptor signals'],
+  ['process', '04', 'Predicting honey visibility and direction'],
+  ['act', '05', 'Testing the predictions in navigation'],
+  ['inspect', '06', 'Comparing recorded runs'],
+  ['annex', '07', 'Architecture and technical details'],
 ] as const
 
 const current = sections.find(([id]) => id === props.section)!
@@ -30,7 +29,7 @@ const current = sections.find(([id]) => id === props.section)!
     <div class="divider-route">
       <ProjectPath :active="section" />
     </div>
-    <span v-if="section === 'biology'" class="foundation-note">PRIOR RESEARCH · THE CONSTRAINTS WE STARTED FROM</span>
+    <span v-if="section === 'biology'" class="foundation-note">BIOLOGY USED TO DESIGN THE MODEL</span>
     <span v-else class="project-note">PROJECT PATH</span>
     <b class="divider-index" aria-hidden="true">{{ current[1] }}</b>
   </main>
@@ -163,12 +162,10 @@ const current = sections.find(([id]) => id === props.section)!
 .is-process .divider-motif i,
 .is-act .divider-motif i,
 .is-inspect .divider-motif i,
-.is-learned .divider-motif i,
 .is-annex .divider-motif i { box-shadow: 0 0 1rem rgba(224,161,0,.08); }
 .is-process .divider-motif::before,
 .is-act .divider-motif::before,
 .is-inspect .divider-motif::before,
-.is-learned .divider-motif::before,
 .is-annex .divider-motif::before {
   content: '';
   position: absolute;

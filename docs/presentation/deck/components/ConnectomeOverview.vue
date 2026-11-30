@@ -18,7 +18,7 @@ const thresholded = curve(true)
   <main class="eye-encoding-slide connectome-overview">
     <header class="eye-encoding-heading">
       <span class="section-kicker">04 · Process / selected circuits + dynamics</span>
-      <h2>Selected circuits. <em>One anatomical view.</em></h2>
+      <h2>The circuits we selected <em>from MaleCNS</em></h2>
     </header>
 
     <section class="overview-body">
@@ -29,18 +29,18 @@ const thresholded = curve(true)
       </figure>
 
       <aside class="neuron-dynamics" aria-label="Input and neuron dynamics in the shown configurations">
-        <h3>How does a cell send a signal?</h3>
+        <h3>How cell activity becomes an output signal</h3>
         <article class="dynamics-input">
           <span class="rule-letter">IN</span>
-          <div><strong>Continuous inputs</strong><p>R1–6 / R7 / R8 clamp receptor state.<br>Yaw and touch add drive.</p></div>
+          <div><strong>Continuous inputs</strong><p>Receptor values set input-cell activity. The action model also uses yaw and touch.</p></div>
         </article>
         <article>
           <svg viewBox="0 0 110 60" aria-label="Graded tanh release curve"><path class="axis" d="M5 30 H105 M55 4 V56" /><path :d="graded" /></svg>
-          <div><strong>Graded release</strong><p>r(v) = ½ tanh(2v)<br>Vision model; ungated action cells.</p></div>
+          <div><strong>Graded release</strong><p>r(v) = ½ tanh(2v)<br>The visual model uses this rule to convert activity into release.</p></div>
         </article>
         <article class="threshold-rule">
           <svg viewBox="0 0 110 60" aria-label="Continuous release behind a smooth threshold"><path class="axis" d="M5 52 H105 M55 4 V56" /><path :d="thresholded" /></svg>
-          <div><strong>Smooth threshold</strong><p>Softplus gate → graded release.<br>Goal / steering types + explicit gates.</p></div>
+          <div><strong>Smooth threshold</strong><p>A smooth gate suppresses release below threshold in selected action cells.</p></div>
         </article>
         <div class="spiking-option"><strong>Spiking is an implemented option</strong><span>Hard threshold + reset, with surrogate gradients.<br>The two shown configurations do not enable it.</span></div>
       </aside>
@@ -48,7 +48,7 @@ const thresholded = curve(true)
 
     <footer class="overview-footer">
       <div class="circuit-key"><span v-for="family in stats.families" :key="family.key"><i :style="{ background: family.colour }"></i>{{ family.label }}</span></div>
-      <p>Perception + earlier action selections · leaky state updates before release · grey = neuropil context · MaleCNS / FlyEM · CC BY 4.0</p>
+      <p>Visual model and earlier action experiments shown together. Grey outlines locate the circuits in the brain. · MaleCNS / FlyEM · CC BY 4.0</p>
     </footer>
   </main>
 </template>

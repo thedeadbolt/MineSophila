@@ -18,10 +18,10 @@ const policies: {
   colour: string
   results: readonly (LiveResult | null)[]
 }[] = [
-  { name: 'Oracle + rules', detail: 'Controller reference', colour: '#a9d9e9', results: [null, null, null, null] },
-  { name: 'Fly-eye CNN + rules', detail: 'Learned perception', colour: '#ffc44c', results: [null, null, null, null] },
-  { name: 'MaleCNS + rules', detail: 'Connectome honey readout', colour: '#d3b7ff', results: [null, null, null, null] },
-  { name: 'End-to-end CNN + GRU', detail: 'Direct-action reference', colour: '#b7dbae', results: [null, null, null, null] },
+  { name: 'Oracle + rules', detail: 'Simulator labels', colour: '#a9d9e9', results: [null, null, null, null] },
+  { name: 'Fly-eye CNN + rules', detail: 'CNN honey and clearance', colour: '#ffc44c', results: [null, null, null, null] },
+  { name: 'MaleCNS + rules', detail: 'MaleCNS honey and CNN clearance', colour: '#d3b7ff', results: [null, null, null, null] },
+  { name: 'End-to-end CNN + GRU', detail: 'Predicts commands directly', colour: '#b7dbae', results: [null, null, null, null] },
 ]
 </script>
 
@@ -29,14 +29,14 @@ const policies: {
   <main class="eye-encoding-slide live-benchmark">
     <header class="eye-encoding-heading">
       <span class="section-kicker">05 · Act / benchmark</span>
-      <h2>How often does it <em>reach the honey?</em></h2>
+      <h2>Honey reached on <em>held-out runs</em></h2>
     </header>
 
     <section class="live-results" aria-label="Final held-out navigation benchmark">
       <table>
         <thead>
           <tr>
-            <th scope="col"><strong>Successful episodes</strong><small>Planned: 60 per policy per level</small></th>
+            <th scope="col"><strong>Successful episodes</strong><small>Reached / episodes run</small></th>
             <th v-for="level in levels" :key="level.name" scope="col">
               <img :src="`/assets/${level.image}`" alt="" />
               <span>{{ level.name }}</span>

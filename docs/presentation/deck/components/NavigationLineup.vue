@@ -2,7 +2,7 @@
   <main class="eye-encoding-slide navigation-lineup">
     <header class="eye-encoding-heading">
       <span class="section-kicker">05 · Act / live navigation</span>
-      <h2>Can it <em>reach the honey?</em></h2>
+      <h2>Four policies tested on <em>the same scenes</em></h2>
     </header>
 
     <section class="navigation-experiment">
@@ -11,16 +11,16 @@
           <div class="navigation-sources">
             <header>Perception</header>
             <div class="oracle-source"><strong>Oracle</strong><span>Simulator ground truth</span></div>
-            <div class="cnn-source"><strong>Fly-eye CNN</strong><span>Learned perception</span></div>
-            <div class="connectome-source"><strong>MaleCNS vision</strong><span>Honey readout + CNN clearance</span></div>
+            <div class="cnn-source"><strong>Fly-eye CNN</strong><span>Honey and clearance from the CNN</span></div>
+            <div class="connectome-source"><strong>MaleCNS vision</strong><span>Honey from MaleCNS, clearance from the CNN</span></div>
           </div>
           <div class="policy-join" aria-hidden="true"><i></i><i></i><i></i><span>→</span></div>
           <div class="navigator">
             <header>Control</header>
             <div>
               <strong>Same rule navigator</strong>
-              <span>Avoid walls and drops.<br>Approach honey, remember its bearing, or explore.</span>
-              <small>Output · forward speed and turn rate</small>
+              <span>Avoid walls and drops first. When the path is clear, use the honey bearing or search.</span>
+              <small>Commands: forward speed and turn rate</small>
             </div>
           </div>
         </div>
@@ -46,7 +46,7 @@
       </figure>
     </section>
 
-    <footer class="navigation-note"><b>Levels 1–4</b><span>Same scenes, starting poses, tick budget and reach criterion for all four policies.</span></footer>
+    <footer class="navigation-note"><b>Matched tests</b><span>Within each level, give all four policies the same scenes, starting poses, tick limit and reach criterion.</span></footer>
   </main>
 </template>
 

@@ -8,11 +8,11 @@ const arrow = `seed-branch-${useId()}`
 <template>
   <section class="seed-story" aria-label="One recipe branches into three illustrated scenes with different seeds">
     <section class="fixed-recipe">
-      <span class="eyebrow">KEEP THE EXPERIMENT FIXED</span>
-      <h3>One recipe.</h3>
+      <span class="eyebrow">FIXED SCENE SETTINGS</span>
+      <h3>Level 3 recipe</h3>
       <code class="spec-name">SceneSpec · Level 3 + 1 part</code>
       <ul><li>Occluding structures</li><li>Background structures</li><li>Scattered blocks</li><li>Honey look-alikes</li><li>Decoy structures</li><li class="added">Nearby geometry</li></ul>
-      <div class="fixed-setup"><strong>Same configuration</strong><span>Pin the software and render setup<br>when repeating an experiment.</span></div>
+      <div class="fixed-setup"><strong>To repeat a scene</strong><span>Use the recorded seed, configuration and render setup.</span></div>
     </section>
     <svg class="seed-branches" viewBox="0 0 1100 450" aria-hidden="true">
       <defs><marker :id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 L9 5 L1 9" /></marker></defs>

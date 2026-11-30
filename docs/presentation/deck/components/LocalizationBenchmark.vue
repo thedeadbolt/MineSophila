@@ -10,11 +10,11 @@ const models = [
   <main class="eye-encoding-slide vision-benchmark">
     <header class="eye-encoding-heading">
       <span class="section-kicker">04 · Process / offline benchmark</span>
-      <h2>How well can each model <em>find honey?</em></h2>
+      <h2>Vision performance on <em>held-out scenes</em></h2>
     </header>
 
     <section class="benchmark-grid">
-      <header><strong>Held-out clips</strong><span>Same frames and ground-truth labels within each level</span></header>
+      <header><strong>Held-out clips</strong><span>Compare models on the same labelled frames within each level.</span></header>
       <table aria-label="Offline perception benchmark status for all models and levels">
         <thead>
           <tr><th scope="col">Vision model</th><th v-for="level in 4" :key="level" scope="col">Level {{ level }}</th></tr>
@@ -30,7 +30,7 @@ const models = [
 
     <div class="benchmark-questions">
       <div><strong>Detection by distance</strong><small>0–6 / 6–10 / 10–16 blocks</small></div>
-      <div><strong>False alarms</strong><small>Calls of “visible” on negative frames</small></div>
+      <div><strong>False alarms</strong><small>Share of negative frames called visible</small></div>
       <div><strong>Median direction errors</strong><small>3D angle, azimuth and elevation on all in-view frames</small></div>
     </div>
   </main>

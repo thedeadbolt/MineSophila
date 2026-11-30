@@ -62,8 +62,8 @@ const config = computed(() => {
   </section>
 
   <aside class="world-seed-note">
-    <span><strong>Choose what goes in the arena.</strong> Pick the floor blocks, add walls, and place clutter near or away from the honey.</span>
-    <span><strong>Replay a scene.</strong> Use the same seed and configuration on the pinned setup.</span>
+    <span><strong>Vary the visual challenge.</strong> Choose floor blocks, add walls, and place distractors around the target.</span>
+    <span><strong>Replay a scene.</strong> Use the same seed, settings, and software version to regenerate the layout.</span>
     <span><strong>Set time and weather.</strong> The rain demo uses a plains biome.</span>
   </aside>
 </template>

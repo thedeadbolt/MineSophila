@@ -11,7 +11,7 @@ const layers = [
   <main class="eye-encoding-slide vision-models">
     <header class="eye-encoding-heading">
       <span class="section-kicker">04 · Process / vision models</span>
-      <h2>Three models for <em>finding honey.</em></h2>
+      <h2>Three ways to estimate <em>where the honey is</em></h2>
     </header>
 
     <section class="cnn-comparison" aria-label="RGB and fly-eye rasters use the same CNN architecture">
@@ -22,7 +22,7 @@ const layers = [
             <img src="/assets/level4-premise-s000015-c00-f000.png" alt="RGB panorama with the selected patch marked" />
             <i aria-hidden="true"></i>
           </figure>
-          <div><strong>64 × 124 × 3 · RGB</strong><small>Area-average panorama ÷ 20.<br>No ommatidial sampling.</small></div>
+          <div><strong>64 × 124 × 3 · RGB</strong><small>Average 20 × 20 blocks of panorama pixels to form the RGB input.</small></div>
         </article>
         <article class="fly-input">
           <h3>Fly-eye CNN</h3>
@@ -74,8 +74,8 @@ const layers = [
     </section>
 
     <aside class="model-comparisons" aria-label="The two experimental comparisons">
-      <div><strong>RGB CNN ↔ Fly-eye CNN</strong><span>What changes with the encoding?</span></div>
-      <div><strong>Fly-eye CNN ↔ MaleCNS</strong><span>What can two readers recover from the same receptor samples?</span></div>
+      <div><strong>RGB CNN ↔ Fly-eye CNN</strong><span>Keep the CNN design and change the input representation.</span></div>
+      <div><strong>Fly-eye CNN ↔ MaleCNS</strong><span>Put the same receptor samples on an image grid or feed them to the anatomical columns.</span></div>
     </aside>
   </main>
 </template>

@@ -35,7 +35,7 @@ function blurMouse(event: MouseEvent) { if(event.detail>0) (event.currentTarget 
 
     <section v-if="mode === 'camera'" class="eye-object" aria-label="FlyEye composes an interchangeable Projection with a fixed lattice and spectral model">
       <header><span class="eyebrow">PYTHON OBJECT</span><h3>FlyEye</h3></header>
-      <div class="projection-slot"><strong>Projection</strong><small>structural protocol</small><code>{{ projection }}</code></div>
+      <div class="projection-slot"><strong>Projection</strong><small>maps pixels to viewing rays</small><code>{{ projection }}</code></div>
       <div class="fixed-slot"><strong>Lattice</strong><small>same receptor directions</small></div>
       <div class="fixed-slot"><strong>SpectralModel</strong><small>same receptor sensitivities</small></div>
     </section>
@@ -48,10 +48,10 @@ function blurMouse(event: MouseEvent) { if(event.detail>0) (event.currentTarget 
     </section>
 
     <section class="eye-output" aria-label="Actual FlyFrame activations and valid sampling directions">
-      <header><div><span class="eyebrow">SAME OUTPUT CONTRACT</span><h3>FlyFrame</h3></div><code>{{ evidence.receptor_count }} × 3</code></header>
+      <header><div><span class="eyebrow">RECEPTOR RESPONSES</span><h3>FlyFrame</h3></div><code>{{ evidence.receptor_count }} × 3</code></header>
       <div class="channel-switch" aria-label="Choose receptor channel"><button v-for="choice in channels" :key="choice.id" type="button" :style="{ '--channel':choice.colour }" :class="{ active: channel===choice.id }" :aria-pressed="channel===choice.id" @click.stop="chooseChannel(choice.id,$event)">{{ choice.label }}</button></div>
       <img class="eye-plot" :src="`/assets/${result.outputs[channel]}`" :alt="`Computed ${channel} activations in both eyes for ${sourceLabel}; valid directions are filled and unavailable directions are outlined`"/>
-      <div class="coverage"><strong>{{ result.valid_count.toLocaleString() }}<small> / {{ evidence.receptor_count.toLocaleString() }}</small></strong><span>valid directions</span><i></i><small>Outline = outside camera coverage</small></div>
+      <div class="coverage"><strong>{{ result.valid_count.toLocaleString() }}<small> / {{ evidence.receptor_count.toLocaleString() }}</small></strong><span>directions in view</span><i></i><small>Outlined facets fall outside the camera view.</small></div>
     </section>
   </section>
 </template>

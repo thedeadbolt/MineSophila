@@ -12,7 +12,7 @@ canvasWidth: 1200
   <section class="title-lockup">
     <h1>Mine<span>Sophila</span></h1>
     <div class="authors">
-      <span class="authors-label">Work done by</span>
+      <span class="authors-label">Authors</span>
       <div class="author-names">
         <span>Rafael Correia</span>
         <span>João Moutinho</span>
@@ -40,17 +40,17 @@ title: The Premise
 
   <section class="premise-copy">
     <span class="premise-kicker">The premise</span>
-    <h2>Putting a <em>fly</em><br>in Minecraft was<br>the easy part.</h2>
-    <p>Could it <strong>see</strong> — and <strong>act</strong> — like a fly?</p>
+    <h2>Can a <em>fly</em> find<br>honey in Minecraft?</h2>
+    <p>We model the fly’s eye and test how much two vision models can recover from it.</p>
   </section>
 
   <div v-click="1" class="target-callout" aria-label="The generated scene's honey target">
     <span class="target-ring"></span>
     <span class="target-line"></span>
-    <span class="target-label"><small>OBJECTIVE</small>Reach the honey</span>
+    <span class="target-label"><small>TARGET</small>Honey block</span>
   </div>
 
-  <section v-click="2" class="premise-system" aria-label="Presentation map from biological grounding to conclusions">
+  <section v-click="2" class="premise-system" aria-label="Presentation sections">
     <header>
       <small>PROJECT PATH</small>
     </header>
@@ -58,7 +58,7 @@ title: The Premise
       <div class="premise-stage is-biology">
         <span class="stage-dot"></span>
         <small>BIOLOGY</small>
-        <strong>Starting constraints</strong>
+        <strong>Eye and wiring</strong>
       </div>
       <div class="premise-stage is-world">
         <span class="stage-dot"></span>
@@ -73,22 +73,22 @@ title: The Premise
       <div class="premise-stage">
         <span class="stage-dot"></span>
         <small>PROCESS</small>
-        <strong>Models + connectome</strong>
+        <strong>CNN and MaleCNS</strong>
       </div>
       <div class="premise-stage">
         <span class="stage-dot"></span>
         <small>ACT</small>
-        <strong>Closed-loop results</strong>
+        <strong>Navigation tests</strong>
       </div>
       <div class="premise-stage">
         <span class="stage-dot"></span>
         <small>INSPECT</small>
-        <strong>Visualizer</strong>
+        <strong>Matched replay</strong>
       </div>
       <div class="premise-stage">
         <span class="stage-dot"></span>
-        <small>LEARNED</small>
-        <strong>Conclusions</strong>
+        <small>ANNEX</small>
+        <strong>Reference slides</strong>
       </div>
     </div>
   </section>
@@ -97,12 +97,9 @@ title: The Premise
 </main>
 
 <!--
-MineSophila began with a fairly unserious idea: put a fly in Minecraft and teach it to find
-honey. But we did not want a conventional vision agent wearing a fly skin. First click: reveal
-the target. Second click: the question becomes the project — biological grounding, a controllable
-world, a fly-inspired eye, neural circuits, and finally behaviour. The map establishes
-the order of the presentation and will return as section navigation. This generated Level 4 scene
-shows the task in its intended form: reaching the honey requires the complete system.
+Reveal the honey block in the Level 4 scene. We ask how much the fly-eye image
+tells us about the target, then compare a CNN and a model built from the fly’s
+visual wiring. The replay at the end shows how the predictions affect movement.
 -->
 
 ---
@@ -118,7 +115,7 @@ title: The Compound Eye
 <main class="biology-slide">
   <header class="biology-heading">
     <span class="section-kicker">01 · Biology</span>
-    <h2>A fly sees through hundreds<br>of small <em>directional lenses.</em></h2>
+    <h2>Each facet samples light<br>from a <em>different direction</em></h2>
   </header>
   <section class="eye-anatomy" aria-label="Compound-eye field of view and ommatidium anatomy">
     <article class="field-card">
@@ -146,8 +143,8 @@ title: The Compound Eye
       </div>
       <div class="field-copy">
         <small>THE COMPOUND EYE</small>
-        <strong>Hundreds of repeated optical units</strong>
-        <span>Each visible facet is the lens of one ommatidium.</span>
+        <strong>The lens is the visible facet</strong>
+        <span>Together the two eyes cover a wide field with a gap behind the fly.</span>
       </div>
     </article>
     <span class="facet-zoom" aria-hidden="true"><i></i></span>
@@ -224,7 +221,7 @@ title: The Fly Connectome
 <main class="eye-encoding-slide connectome-intro">
   <header class="eye-encoding-heading">
     <span class="section-kicker">01 · Biology</span>
-    <h2>What does a <em>connectome</em> tell us?</h2>
+    <h2>How we represent <em>the fly’s wiring</em></h2>
   </header>
   <section class="connectome-intro-body">
     <figure class="connectome-anatomy">
@@ -249,14 +246,14 @@ title: The Fly Connectome
         <span>Source neuron</span><span><small>synapse count</small><b>⟶</b></span><span>Target neuron</span>
       </div>
       <div>
-        <h3>What we load</h3>
+        <h3>Data used by our model</h3>
         <p>Neuron IDs, cell types, neurotransmitter predictions and synapse counts for directed connections.</p>
       </div>
     </div>
   </section>
   <aside class="connectome-boundary">
-    <strong>The wiring constrains our model.</strong>
-    <span>Synapse counts describe anatomy. We supply the activity dynamics separately.</span>
+    <strong>Wiring and activity</strong>
+    <span>MaleCNS tells us which cells connect. Our model specifies how their activity changes over time.</span>
   </aside>
 </main>
 
@@ -287,7 +284,7 @@ title: Why Minecraft?
 <main class="eye-encoding-slide world-story-slide">
   <header class="eye-encoding-heading">
     <span class="section-kicker">02 · World</span>
-    <h2>Minecraft gives us <em>a world the fly can act in.</em></h2>
+    <h2>Why we use <em>Minecraft</em></h2>
   </header>
   <section class="world-control-loop" aria-label="Tick-by-tick demo and why we chose Minecraft">
     <figure>
@@ -297,8 +294,8 @@ title: Why Minecraft?
       <figcaption><strong>Level 4 · recorded rollout</strong><span>One frame per tick · slowed 4×</span></figcaption>
     </figure>
     <div class="world-engine">
-      <div><h3>Minecraft provides the world</h3><p>Block geometry, lighting, rendering and collision physics.</p></div>
-      <div><h3>Fabric lets us control it</h3><p>Honey Factory places the camera, applies motor inputs and steps the simulation.</p></div>
+      <div><h3>Controlled scenes</h3><p>Vary obstacles and lighting, then use the same renderer and collision rules for each policy.</p></div>
+      <div><h3>One observation per tick</h3><p>Honey Factory sends a command, advances the game one tick, then captures the settled view.</p></div>
       <div class="world-action-cycle">
         <strong>Send motor input</strong><span aria-hidden="true">↓</span>
         <strong>Advance one Minecraft tick</strong><span aria-hidden="true">↓</span>
@@ -326,7 +323,7 @@ title: How We Generate Difficulty Levels
 <main class="eye-encoding-slide world-story-slide world-level-slide">
   <header class="eye-encoding-heading">
     <span class="section-kicker">02 · World</span>
-    <h2>We can set up <em>the arena we want to test.</em></h2>
+    <h2>Four levels test <em>different visual challenges</em></h2>
   </header>
   <WorldLevelPicker />
 </main>
@@ -356,28 +353,28 @@ title: How We Capture and Label a View
 <main class="eye-encoding-slide world-story-slide world-data-slide">
   <header class="eye-encoding-heading">
     <span class="section-kicker">02 · World</span>
-    <h2>How do we capture <em>what the fly can see?</em></h2>
+    <h2>From six views to <em>a panorama and a mask</em></h2>
   </header>
   <section class="world-data-flow" aria-label="Check the viewpoint, render six faces, and export a panorama and visibility mask">
     <article class="world-rays">
-      <h3>Screen the viewpoint</h3>
+      <h3>Check line of sight</h3>
       <div class="world-ray-demo" aria-hidden="true">
         <i class="world-ray-origin"></i><i class="world-ray-wall"></i><i class="world-ray-target"></i>
         <i class="world-ray-clear"></i><i class="world-ray-blocked"></i>
         <span class="world-ray-camera-label">Camera</span><span class="world-ray-wall-label">Wall</span><span class="world-ray-honey-label">Honey</span>
       </div>
-      <p><b>Ray casts</b> test line of sight before rendering.</p>
+      <p><b>Ray casts</b> check whether a wall blocks the path from camera to honey.</p>
     </article>
     <span class="world-data-arrow" aria-hidden="true">→</span>
     <article class="world-faces">
-      <h3>Take six square screenshots</h3>
+      <h3>Render six cube faces</h3>
       <div class="world-cube-net" role="img" aria-label="Six cube face previews with hatching to mark the areas omitted during stitching">
         <img src="/assets/world-cube-illustration.webp" alt="" loading="eager" decoding="sync" />
         <span>Up</span><span>Left</span><span>Front</span><span>Right</span><span>Back</span><span>Down</span>
       </div>
       <p><b>90° per face</b><br><span class="world-face-key">Hatched areas are left out when stitching.</span></p>
     </article>
-    <div class="world-data-arrow world-data-reproject"><span>Reproject<br>and stitch</span><b aria-hidden="true">→</b><small>Apply the fly’s field of view here</small></div>
+    <div class="world-data-arrow world-data-reproject"><span>Reproject<br>and stitch</span><b aria-hidden="true">→</b><small>Cover both eyes on one angular grid</small></div>
     <article class="world-data-output">
       <div>
         <h3>310° × 160° panorama</h3>
@@ -391,13 +388,13 @@ title: How We Capture and Label a View
         <div>
           <strong>88% of the honey is visible</strong>
           <small>3,735 visible pixels ÷ 4,254 pixels with occluders ignored</small>
-          <small>GPU masks · gold shows the visible pixels</small>
+          <small>Gold marks pixels that survive the depth test</small>
         </div>
       </div>
     </article>
   </section>
   <aside class="world-capture-note">
-    <b>Label from the pixel counts</b>
+    <b>Visible fraction</b>
     <span>100% · fully visible</span><span>Between 0 and 100% · partly hidden</span><span>0% with target pixels behind an obstacle · fully occluded</span>
   </aside>
 </main>
@@ -423,42 +420,6 @@ m8-inspector-and-replay.md, m11-animal-like-control.md and spec.md.
 -->
 
 ---
-title: Compose a Scene Recipe
----
-
-<CapabilitySlide view="recipe" />
-
-<!--
-For this first reveal, three capabilities:
-
-- Configurable levels: a level is a starting recipe whose parts and settings we can change.
-- Composition and reuse: parts share the LayoutPart interface, so we can combine them across presets—like adding nearby geometry to Level 3.
-- Extensibility: implement and register a new LayoutPart to introduce a new kind of scene content.
-
-The main message is: we can construct the visual challenges we want to test.
--->
-
----
-title: Reuse a Scene Part
----
-
-<CapabilitySlide view="part" />
-
-<!--
-This adds NearAimBlocksPart from the Level 4 preset to a Level 3 recipe. The same LayoutPart interface lets RecipeGenerator use it.
--->
-
----
-title: Generate Seeded Scenes
----
-
-<CapabilitySlide view="seed" />
-
-<!--
-One fixed recipe branches into three illustrated scene variants. SceneSeeds derives layout, target and viewpoint streams from the dataset seed, scene index and attempt index. The labels contain actual seed-v1 values. Voxel previews use a deterministic presentation schematic driven by layout/target seeds; they do not reproduce Minecraft's RecipeGenerator. The message is different seeds produce different scenes from the same recipe. Repeatability also requires fixed configuration and software/render setup. Seed derivation and rejected-attempt isolation can be explained aloud if useful. No browser seed-check controls are shown.
--->
-
----
 title: Section · See
 ---
 
@@ -480,7 +441,7 @@ title: Spatial Encoding
         <img src="/assets/level4-premise-s000015-c00-f000.png" alt="Level 4 panorama with the centre of the sampled region marked in gold" />
         <i class="eye-sample-ring" aria-hidden="true"></i>
       </div>
-      <p>Decode sRGB to <b>linear light</b> before averaging. Map each pixel to a viewing ray.</p>
+      <p>Decode sRGB to <b>linear light</b> so the average reflects light intensity. Map each pixel to a viewing ray.</p>
     </figure>
     <div class="eye-sampling-link" aria-hidden="true"><span>Gaussian<br>weights</span><b>→</b><span>5° FWHM</span></div>
     <figure class="eye-sampling-output">
@@ -496,12 +457,12 @@ title: Spatial Encoding
     <div>
       <strong>Weight nearby rays</strong>
       <span class="eye-equation">W<sub>ij</sub> ∝ e<sup>−θ<sub>ij</sub>² / (2σ²)</sup> ΔΩ<sub>j</sub></span>
-      <p>θ is angular offset, ΔΩ is pixel solid angle. Normalize each valid row.</p>
+      <p>Give more weight to rays near the facet’s direction. ΔΩ accounts for the angular area of each pixel.</p>
     </div>
     <div>
-      <strong>Reuse the same geometry</strong>
+      <strong>Average the input pixels</strong>
       <span class="eye-equation">X<sub>eye</sub> = W X<sub>linear RGB</sub></span>
-      <p>Cache W in compressed sparse row (CSR) format. Reuse it across frames and for mask coverage.</p>
+      <p>Each facet in view gets a weighted average. Reuse the weights for frames with the same camera and eye geometry.</p>
     </div>
   </aside>
 </main>
@@ -521,7 +482,7 @@ title: The Spectral Approximation
 <main class="eye-encoding-slide eye-receptor-slide">
   <header class="eye-encoding-heading">
     <span class="section-kicker">03 · See / spectral encoding</span>
-    <h2>What do its <em>photoreceptors</em> respond to?</h2>
+    <h2>From linear RGB to <em>photoreceptor responses</em></h2>
   </header>
   <section class="eye-receptor-flow" aria-label="One linear RGB sample, its spectral calculation and three stored receptor responses">
     <article class="eye-triplet">
@@ -534,16 +495,16 @@ title: The Spectral Approximation
     </article>
     <span class="eye-flow-arrow" aria-hidden="true">→</span>
     <article class="eye-spectral-model">
-      <h3>Calculate spectral overlap</h3>
+      <h3>Estimate how much light each pigment absorbs</h3>
       <p>Model RGB as three Gaussian spectra, peaking at <b>610 / 545 / 465 nm</b>.</p>
       <div class="eye-equation">C<sub>kb</sub> ∝ ∫ S<sub>k</sub>(λ) P<sub>b</sub>(λ) dλ</div>
       <p>Multiply each pigment sensitivity <b>S</b> by each primary spectrum <b>P</b> and integrate.</p>
       <div class="eye-equation">a = C<sub>yellow</sub> x<sub>linear RGB</sub></div>
-      <p>Precompute the weights. Select three rows for this yellow subtype.</p>
+      <p>Use three rows of C for the pigments in this yellow facet.</p>
     </article>
     <span class="eye-flow-arrow" aria-hidden="true">→</span>
     <article class="eye-receptor-results">
-      <h3>Three stored values</h3>
+      <h3>Three receptor responses</h3>
       <p>Yellow ommatidium</p>
       <dl>
         <div><dt>R1–6 <small>one Rh1 catch</small></dt><dd>0.090</dd></div>
@@ -567,7 +528,7 @@ title: The Spectral Approximation
     <div>
       <strong>Minecraft RGB contains no UV band</strong>
       <p>We remap the pigment axis from <b>300–600 nm</b> to <b>420–650 nm</b>. The RGB primaries stay fixed.</p>
-      <p>At this facet, R7 goes from <b>0.00005 → 0.021</b>, driven by visible light.</p>
+      <p>The remap changes this facet’s R7 response from <b>0.00005 to 0.021</b>.</p>
     </div>
     <figure class="eye-remap-plots">
       <div class="eye-remap-headings"><strong>Physical pigments</strong><strong>Visible remap</strong></div>
@@ -600,16 +561,6 @@ title: One Fly Eye, Two Camera Formats
 
 <!--
 Switch panorama and perspective. The perspective view is ray-reprojected in linear light from the same source capture, not cropped. Both inputs go through the actual FlyEye with identical lattice and spectral settings. Panorama covers 1,724 of 1,726 sample directions; the 100-degree perspective covers 360. FlyFrame remains (1726, 3). Hollow hexagons are invalid directions. These are precomputed encoder outputs, not a browser reimplementation.
--->
-
----
-title: Reuse the Eye Sampling Matrix
----
-
-<CapabilitySlide view="cache" />
-
-<!--
-Choose captured frames A and B. They are different recorded scenes, not a temporal sequence. Both were encoded with the same FlyEye SamplingMatrix object; the generation script asserts reuse. The matrix glyph bins actual nonzero positions. Changing camera format selects different geometry and a different matrix key. No speed benchmark or GPU acceleration is claimed for this NumPy/SciPy encoder. Keep GPU execution for fly-brain.
 -->
 
 ---
@@ -646,12 +597,75 @@ three values per facet.
 -->
 
 ---
-title: Selected Connectome Circuits and Neuron Dynamics
+title: How the CNN Finds Honey
+clicks: 1
 ---
 
-<ConnectomeOverview />
+<HoneyCnn :advanced="$clicks > 0" />
 
 <!--
+Point to the yellow box. It covers nine pixels, each with three receptor values.
+The filter multiplies those 27 values by 27 learned weights, adds them up with
+the bias, and applies ReLU. The blue cell marks where that result goes. Click
+to move the box two pixels. That distance is the stride, and the next result
+goes in the neighbouring cell. We reuse all 27 weights, so we look for the
+same pattern at both positions. The highlights mark positions in the calculation.
+
+The benchmark CNN stacks four of these layers. Each layer takes the previous
+layer's maps as input. After the fourth layer we flatten the 4 × 8 maps, which
+lets the dense layer weight the same feature differently at different locations.
+We train the visibility output with binary cross-entropy on every frame. We
+train the direction output only when the target is in view, using one minus
+the dot product of the predicted and true unit vectors. This gives a smaller
+loss when the two directions line up.
+
+The benchmark perception CNN takes one image at a time. Video means applying
+it independently to each frame. The end-to-end CNN + GRU shown later is a
+different policy and does carry state across frames.
+
+Convolution reference: https://cs231n.stanford.edu/slides/2025/lecture_5.pdf
+Benchmark model: packages/fly-brain/src/fly_brain/models/perception_cnn.py
+-->
+
+---
+title: Selected Connectome Circuits and Neuron Dynamics
+clicks: 1
+---
+
+<ConnectomeVisionModel :training="$clicks > 0" />
+
+<!--
+Start with the benchmark's visual model. Each of the 863 ommatidia per eye maps
+to a unique optic-lobe column, a group of visual cells that processes input from
+one direction. A receptor template is a simulated cell that takes the place of
+a missing reconstructed receptor. Its connections use synapse counts measured
+for that receptor type elsewhere in MaleCNS.
+The image shows representative reconstructed cells. The benchmark population
+of 83,284 includes the templates. The two eyes together drive 5,178 distinct
+receptor values per frame.
+The compiled model has 46,881 trainable parameters. The slide after the
+offline benchmark breaks down that count.
+
+The rate model computes a bounded, signed output from each cell's old activity v
+using ½ tanh(2v). For each target, sum the outgoing signals of the connected
+cells, using signed, synapse-count-based weights scaled by learned gains.
+The update is v′ = v + (Δt / τ)(summed input + bias − v). The input cells receive
+the frame's receptor values directly. Training shares a gain across each
+directed pair of cell types, so one gain scales every L2 → Tm1 connection.
+Cells of the same type share a bias and time constant. The graph and the signs
+estimated from neurotransmitter predictions stay fixed.
+After four updates the projection cells supply release values to a linear readout
+for visibility and direction. A standalone image is a one-frame sequence from
+zero cell activity. For video, keep the activity and hand it to the next frame,
+so earlier frames can affect later predictions. The benchmark evaluates the
+connectome on clips. Click to show that training takes gradients back through the updates
+inside 128-frame windows. Activity carries forward at window boundaries while
+the gradient stops there. Source: configs/connectome-perception-visual-v1.json,
+connectome/compiler.py and models/connectome_clips.py. Counts: E3 results record.
+
+The All selected circuits button opens the atlas for questions.
+
+ATLAS NOTES
 One registered anatomical view of every selected circuit family across the two shown
 configurations: current perception and earlier staged action. This is their UNION,
 not a claim that a single benchmark run uses all these components simultaneously.
@@ -742,6 +756,323 @@ Object assembly and JAX compilation belong on the Process implementation slide.
 -->
 
 ---
+title: Visibility and 3D Direction
+---
+
+<LocalizationOutputs />
+
+<!--
+The revised perception CNN defaults to a 3D direction head. Older CNN checkpoints
+predict forward and right only. MaleCNS decodes the 3D direction from visual projection
+neuron activity. Azimuth is atan2(right, forward). Elevation is
+atan2(up, sqrt(forward² + right²)). The rule navigator steers by azimuth.
+The score and predicted direction are illustrative. The current standard scorer
+defaults to a cutoff of 0.50. Earlier localization runs selected a cutoff on validation
+by balanced accuracy, the average of the detection and correct rejection rates.
+-->
+
+---
+title: Ground Truth and Vision Scoring
+---
+
+<main class="eye-encoding-slide vision-example-slide ground-truth-slide">
+  <header class="eye-encoding-heading">
+    <span class="section-kicker">04 · Process / ground truth</span>
+    <h2>How we score <em>the prediction</em></h2>
+  </header>
+  <section class="vision-example" aria-label="Compare the worked prediction with the real visible mask and 3D direction">
+    <LocalizationExampleFrame truth />
+    <dl class="vision-example-readout">
+      <div>
+        <dt>Ground-truth visibility</dt>
+        <dd><strong>Visible</strong> <span>→ correct detection</span></dd>
+        <small>3,735 visible pixels · target spans at least 2.5°</small>
+      </div>
+      <div>
+        <dt>Ground-truth 3D direction</dt>
+        <dd><strong>15.1° right · 7.4° down</strong></dd>
+        <small>From the fly’s eye to the honey block’s centre</small>
+        <div class="vision-bearing-gap"><b>9.5°</b> angle between the two direction vectors</div>
+      </div>
+    </dl>
+  </section>
+  <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
+    <div class="direction-scoring-rule"><strong>Score direction on every in-view frame, including missed detections.</strong><span>In view = visible honey spanning at least 2.5°.</span></div>
+    <section><h3>Detection by distance</h3><div>Share of in-view frames detected in each distance band.</div></section>
+    <section><h3>False alarms</h3><div>Share of negative frames called visible.</div></section>
+    <section><h3>Direction errors</h3><div>Azimuth · elevation · 3D angle<br>3D: acos(û<sub>pred</sub> · û<sub>true</sub>)</div></section>
+  </aside>
+</main>
+
+<!--
+The frame and mask come from Level 4 clip s000015-c00, frame 0. The mask supplies
+visibility, while the clip's recorded bearing points to the centre of the honey block
+(azimuth 15.1432°, elevation −7.4238°). Cyan marks the illustrative prediction from the
+previous slide. The 3D angular difference is 9.4532° before rounding. The target counts
+as in view when visible and at least 2.5° across by the project's sighting rule.
+Score directions on the same in-view frames for every model, including missed detections.
+The standard scorer reports 3D angular error, azimuth error and elevation error.
+E5 uses standard all-in-view median azimuth (at most 10°), detection of at least 95%
+in each of the 0–6, 6–10 and 10–16 block bands, and at most 5% false alarms.
+Detected-only yaw is a separate diagnostic, not the E5 direction gate. The panorama spans
+310° horizontally and 160° vertically.
+-->
+
+
+---
+title: Does It Generalize? · TP7
+routeAlias: vision-generalization
+---
+
+<VisionGeneralization />
+
+<!--
+Explain the partition before the curve. Adjacent video frames or different
+clips from the same scene can share the geometry, floor and target placement.
+Keeping a whole scene in one partition means test scores reflect new scenes.
+We fit the model on training data and choose the connectome visibility cutoff
+on validation. The benchmark CNN uses a cutoff of 0.5. Score both on held-out
+scenes. Balanced accuracy gives equal weight to the in-view and negative cases.
+
+E2 trains the fly-eye CNN on nested whole-scene subsets and tests on the same
+scenes within each level. Balanced error is one minus balanced accuracy.
+Levels 1 and 3 use three seeds per size and the older random pale/yellow map.
+Their bars show the standard deviation across runs. Levels 2 and 4 use one seed
+per size and this fly’s map. The map changes the R7/R8 subtype of 374 out of
+1,726 ommatidia. The scenes stay the same. The horizontal scale is logarithmic.
+
+We fit a power law for each error rate to project the gain from doubling the
+number of training scenes. Stop when both projected gains are below the
+larger of one percentage point and the half-width of the 95% detection
+interval from resampling held-out scenes. Detection error is the miss rate
+on in-view frames.
+
+The registered Level 1 power-law fit projected about 812 scenes and missed the
+observed endpoint. The top-up check on this fly’s map gained 0.6 points from
+203 to 414 training scenes, supporting the plateau. E2 is closed for Level 1.
+Level 2’s 46.7% error at 100 scenes is a single-seed outlier. The reported
+Level 3 projection was a gain of 2.9 points from doubling, below the
+4.5-point test-set uncertainty used in the stopping rule.
+
+Source: the supplied E2 four-level export, saved as
+figure-data/tp7-learning-curves.json. The chart uses its reported means and
+seed variation. Level 1’s follow-up doubling check is reported separately
+because it used this fly’s eye map.
+-->
+
+---
+title: Offline Vision Benchmark
+---
+
+<LocalizationBenchmark />
+
+<!--
+This is the planned matched held-out study. Populate each level from the final reports
+for RGB CNN, fly-eye CNN and revised MaleCNS vision. Use identical scene splits and
+frame labels within each level. E5 also calls for a Level 1 fixed-frame hold test.
+The earlier static benchmark and seed-777 live development runs are separate experiments.
+Bridge to Act: use the visual predictions to guide movement in Minecraft.
+-->
+
+
+---
+title: How Much Could the Connectome Learn?
+routeAlias: connectome-learning-limits
+---
+
+<ConnectomeLearningLimits />
+
+<!--
+Both models take receptor samples from the same fly-eye encoder, represented
+as a raster for the CNN and mapped to anatomical columns for MaleCNS.
+A convolutional filter ties its coefficients across image locations. Within
+the filter, each coefficient is free to change, including its sign. The
+diagram shows one of the three input channels of a first-layer filter. There
+are 325,751 trainable parameters in the benchmark CNN: 60,512 convolution
+parameters, 262,272 in the dense feature layer, and 2,967 across all outputs.
+The MaleCNS vision model has 46,881 trainable parameters: 9,253 directed
+cell-type-pair gains, 410 cell-type baselines, 410 cell-type time constants,
+and 36,808 readout parameters (9,201 cells × 4 outputs, plus four biases).
+The fixed per-neuron bias array does not count toward the trainable total.
+These counts come from the initialized parameter arrays of the benchmark CNN
+and the compiled visual-only configuration on the checksum-verified MaleCNS
+v1.0 release. The compiled model matches E3's recorded cell, edge, and readout
+counts. No training is needed to measure the sizes of these arrays.
+Counting parameters alone would miss how the models use them. In the CNN,
+different coefficients can shape a filter's response to spatial contrast
+independently. The diagram illustrates a possible update.
+
+In the MaleCNS benchmark, we chose to scale the fixed signed, count-based weight of each
+connection by one positive gain for its directed pair of cell types. This keeps
+the same signs and relative strengths within that group. Learning can also
+change cell-type baselines and time constants, the rest of the circuit can
+change its activity, and the linear readout fits the selected projection-cell
+outputs. The pictured lines are schematic. The same increase in gain scales
+every connection in that cell-type pair, preserving their relative strengths.
+The compiler also supports one gain per connection or one gain for the
+entire network. We used the middle setting to limit how much each repeated
+connection pattern could change while retaining more flexibility than a
+single global gain. More flexible gain sharing remains a follow-up experiment.
+
+The CNN backpropagates each frame's loss through the layers for that frame.
+MaleCNS backpropagates through recurrent updates, so earlier activity can
+affect the prediction and how a parameter is trained. Recurrence can retain
+useful temporal evidence. The training procedures and objectives also differ.
+The Level 1 balanced accuracies compare the frozen
+models on the same 57 test scenes at their benchmark cutoffs. They do not
+isolate gain sharing, recurrence or the readout as the cause of the gap.
+Compare a model with fewer restrictions to test each constraint.
+
+Sources: E5 in docs/reports/2026-11-29-endgame-results.md, perception_cnn.py,
+and configs/connectome-perception-visual-v1.json. See also Stanford CS231n
+Lecture 5 (https://cs231n.stanford.edu/slides/2025/lecture_5.pdf) and
+Lappalainen et al. 2024 (https://pmc.ncbi.nlm.nih.gov/articles/PMC11525180/).
+That study used related anatomical constraints to learn optic flow.
+-->
+
+---
+title: Section · Act
+---
+
+<SectionDivider section="act" />
+
+---
+title: Four Live Navigation Policies
+---
+
+<NavigationLineup />
+
+<!--
+The oracle is an Act control: give the same rules simulator target and clearance
+information to see what the controller can do with privileged perception. In the
+learned modular comparison the MaleCNS readout supplies honey estimates and shares
+the fly-eye CNN's wall/drop clearance. Keep other controller inputs, including
+distance handling, matched where possible and record differences. The CNN + GRU
+policy uses its own learned actions. The RGB CNN stays in the offline vision study.
+Run all four policies on matched held-out Level 1–4 scenes. Reach requires visible
+honey and a three-dimensional eye-to-block distance of at most 1.5 blocks.
+The two frames show ticks 109 and 110 from the recorded Level 4 rollout used in
+World. The tick-109 command is forward 1.0 and turn −8.4 degrees.
+-->
+
+---
+title: Live Navigation Benchmark
+---
+
+<NavigationBenchmark />
+
+<!--
+List the oracle first because it measures the shared navigator under privileged
+perception. The cells are for final held-out runs at seeds 1001, 1002 and 1003,
+20 scenes per seed and level. Report reaches out of all episodes with a 95% Wilson
+interval. Keep seed-777 development scores separate. Under the current reach rule
+the target must be visible and the eye within 1.5 blocks of the nearest point on
+the honey block. Use the same starting poses and tick budget across policies.
+The Level 3 thumbnail is the nighttime demo from World. The benchmark uses its own held-out scenes.
+Source: docs/issues/endgame/E7.md and packages/fly-brain/src/fly_brain/live/reach.py.
+-->
+
+---
+title: Close the Control Loop
+---
+
+<CapabilitySlide view="loop" />
+
+<!--
+These are adjacent frames from a recorded Level 4 rollout. The learned fly-eye path encodes the RGB observation before the controller selects a command. The policy can also use body senses. In the pictured transition, the command moves forward and turns left. Minecraft returns tick 110 as the next observation. The ≈110 ms callout is a separate local estimate for FlyEye.sample_arrays on cached 2,480 × 1,280 panoramas. The median was 106.41 ms across 20 warm calls on an Intel Core i7-13700H, using the two Level 4 panoramas from the See reveal and a zero mask. Model inference, command handling and simulator capture are outside this timing.
+-->
+
+---
+title: Section · Inspect
+---
+
+<SectionDivider section="inspect" />
+
+---
+title: Inspect · Paired Replay
+---
+
+<main class="inspect-plan">
+  <span class="section-kicker">06 · Inspect / paired replay</span>
+  <h2>Two policies from the <em>same starting pose</em></h2>
+  <div class="inspect-pair-grid">
+    <article><h3>Policy A</h3><p>First replay pending</p></article>
+    <article><h3>Policy B</h3><p>Matched replay pending</p></article>
+  </div>
+  <p class="inspect-trace-note">Align the replays by tick to see where the predictions or commands first differ.</p>
+</main>
+
+<!--
+Choose one pair from the Act comparisons once the clips are available. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
+-->
+
+---
+title: Section · Annex
+---
+
+<SectionDivider section="annex" />
+
+---
+title: Annex · Architecture Maps
+---
+
+<ArchitectureDiagram />
+
+<!--
+Select a module card to zoom into its architecture. The × button returns to the running system. Packages shows the Java mod and the three Python packages, including their dependencies and local TCP link.
+
+The running-system view shows the Python application expanded into modules. Local control uses TCP with framed JSON headers and binary image payloads. Browser inspection uses HTTP. Dataset inspection and CLI evaluation are separate tools. Run artifacts retain configuration, code revision and input hashes.
+
+Sources: honey_factory_tools/{control,catalog,inspector,reviews}.py; fly_brain/live/episode.py, tasks/perception_score.py, and experiments/runs.py. Package dependencies are declared in the package manifests. Diagram notation follows https://c4model.com/diagrams/notation .
+-->
+
+---
+title: Compose a Scene Recipe
+---
+
+<CapabilitySlide view="recipe" />
+
+<!--
+For this first reveal, three capabilities:
+
+- Configurable levels: a level is a starting recipe whose parts and settings we can change.
+- Composition and reuse: parts share the LayoutPart interface, so we can combine them across presets—like adding nearby geometry to Level 3.
+- Extensibility: implement and register a new LayoutPart to introduce a new kind of scene content.
+
+The main message is: we can construct the visual challenges we want to test.
+-->
+
+---
+title: Reuse a Scene Part
+---
+
+<CapabilitySlide view="part" />
+
+<!--
+This adds NearAimBlocksPart from the Level 4 preset to a Level 3 recipe. The same LayoutPart interface lets RecipeGenerator use it.
+-->
+
+---
+title: Generate Seeded Scenes
+---
+
+<CapabilitySlide view="seed" />
+
+<!--
+One fixed recipe branches into three illustrated scene variants. SceneSeeds derives layout, target and viewpoint streams from the dataset seed, scene index and attempt index. The labels contain actual seed-v1 values. Voxel previews use a deterministic presentation schematic driven by layout/target seeds; they do not reproduce Minecraft's RecipeGenerator. The message is different seeds produce different scenes from the same recipe. Repeatability also requires fixed configuration and software/render setup. Seed derivation and rejected-attempt isolation can be explained aloud if useful. No browser seed-check controls are shown.
+-->
+
+---
+title: Reuse the Eye Sampling Matrix
+---
+
+<CapabilitySlide view="cache" />
+
+<!--
+Choose captured frames A and B. They are different recorded scenes, not a temporal sequence. Both were encoded with the same FlyEye SamplingMatrix object; the generation script asserts reuse. The matrix glyph bins actual nonzero positions. Changing camera format selects different geometry and a different matrix key. No speed benchmark or GPU acceleration is claimed for this NumPy/SciPy encoder. Keep GPU execution for fly-brain.
+-->
+
+---
 title: Connectome Heading Goal and Action Pathways
 ---
 
@@ -791,83 +1122,6 @@ public/assets/connectome-pathways-provenance.json. Same data license as precedin
 -->
 
 ---
-title: Visibility and 3D Direction
----
-
-<LocalizationOutputs />
-
-<!--
-The revised perception CNN defaults to a 3D direction head. Older CNN checkpoints
-predict forward and right only. MaleCNS decodes the 3D direction from visual projection
-neuron activity. Azimuth is atan2(right, forward). Elevation is
-atan2(up, sqrt(forward² + right²)). The rule navigator steers by azimuth.
-The score and predicted direction are illustrative. The current standard scorer
-defaults to a cutoff of 0.50. Earlier localization runs selected a cutoff on validation
-by balanced accuracy, the average of the detection and correct rejection rates.
--->
-
----
-title: Ground Truth and Vision Scoring
----
-
-<main class="eye-encoding-slide vision-example-slide ground-truth-slide">
-  <header class="eye-encoding-heading">
-    <span class="section-kicker">04 · Process / ground truth</span>
-    <h2>Where was the <em>honey?</em></h2>
-  </header>
-  <section class="vision-example" aria-label="Compare the worked prediction with the real visible mask and 3D direction">
-    <LocalizationExampleFrame truth />
-    <dl class="vision-example-readout">
-      <div>
-        <dt>Ground-truth visibility</dt>
-        <dd><strong>Visible</strong> <span>→ correct detection</span></dd>
-        <small>3,735 visible pixels · target spans at least 2.5°</small>
-      </div>
-      <div>
-        <dt>Ground-truth 3D direction</dt>
-        <dd><strong>15.1° right · 7.4° down</strong></dd>
-        <small>From the fly’s eye to the honey block’s centre</small>
-        <div class="vision-bearing-gap"><b>9.5°</b> angle between the two direction vectors</div>
-      </div>
-    </dl>
-  </section>
-  <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
-    <div class="direction-scoring-rule"><strong>Direction: every in-view frame counts — including misses.</strong><span>In view = visible honey spanning at least 2.5°.</span></div>
-    <section><h3>Detection by distance</h3><div>Correct visible calls ÷ positive frames in each band.</div></section>
-    <section><h3>False alarms</h3><div>Incorrect visible calls ÷ negative frames.</div></section>
-    <section><h3>Direction errors</h3><div>Azimuth · elevation · 3D angle<br>3D: acos(û<sub>pred</sub> · û<sub>true</sub>)</div></section>
-  </aside>
-</main>
-
-<!--
-The frame and mask come from Level 4 clip s000015-c00, frame 0. The mask supplies
-visibility, while the clip's recorded bearing points to the centre of the honey block
-(azimuth 15.1432°, elevation −7.4238°). Cyan marks the illustrative prediction from the
-previous slide. The 3D angular difference is 9.4532° before rounding. The target counts
-as in view when visible and at least 2.5° across by the project's sighting rule.
-Score directions on the same in-view frames for every model, including missed detections.
-The standard scorer reports 3D angular error, azimuth error and elevation error.
-E5 uses standard all-in-view median azimuth (at most 10°), detection of at least 95%
-in each of the 0–6, 6–10 and 10–16 block bands, and at most 5% false alarms.
-Detected-only yaw is a separate diagnostic, not the E5 direction gate. The panorama spans
-310° horizontally and 160° vertically.
--->
-
----
-title: Offline Vision Benchmark
----
-
-<LocalizationBenchmark />
-
-<!--
-This is the planned matched held-out study. Populate each level from the final reports
-for RGB CNN, fly-eye CNN and revised MaleCNS vision. Use identical scene splits and
-frame labels within each level. E5 also calls for a Level 1 fixed-frame hold test.
-The earlier static benchmark and seed-777 live development runs are separate experiments.
-Bridge to Act: use the visual predictions to guide movement in Minecraft.
--->
-
----
 title: Assemble Connectome Circuits
 ---
 
@@ -898,48 +1152,6 @@ Execution. BrainCompiler converts graph IDs and ports to indexed arrays. JAX JIT
 -->
 
 ---
-title: Section · Act
----
-
-<SectionDivider section="act" />
-
----
-title: Four Live Navigation Policies
----
-
-<NavigationLineup />
-
-<!--
-The oracle is an Act control: give the same rules simulator target and clearance
-information to see what the controller can do with privileged perception. In the
-learned modular comparison the MaleCNS readout supplies honey estimates and shares
-the fly-eye CNN's wall/drop clearance. Keep other controller inputs, including
-distance handling, matched where possible and record differences. The CNN + GRU
-policy uses its own learned actions. The RGB CNN stays in the offline vision study.
-Run all four policies on matched held-out Level 1–4 scenes. Reach requires visible
-honey and a three-dimensional eye-to-block distance of at most 1.5 blocks.
-The two frames show ticks 109 and 110 from the recorded Level 4 rollout used in
-World. The tick-109 command is forward 1.0 and turn −8.4 degrees.
--->
-
----
-title: Live Navigation Benchmark
----
-
-<NavigationBenchmark />
-
-<!--
-List the oracle first because it measures the shared navigator under privileged
-perception. The cells are for final held-out runs at seeds 1001, 1002 and 1003,
-20 scenes per seed and level. Report reaches out of all episodes with a 95% Wilson
-interval. Keep seed-777 development scores separate. Under the current reach rule
-the target must be visible and the eye within 1.5 blocks of the nearest point on
-the honey block. Use the same starting poses and tick budget across policies.
-The Level 3 thumbnail is the nighttime demo from World. The benchmark uses its own held-out scenes.
-Source: docs/issues/endgame/E7.md and packages/fly-brain/src/fly_brain/live/reach.py.
--->
-
----
 title: Choose a Rule by Priority
 ---
 
@@ -950,80 +1162,21 @@ The Act highlight opens on RuleNavigator's default behaviour order. Compare the 
 -->
 
 ---
-title: Close the Control Loop
----
-
-<CapabilitySlide view="loop" />
-
-<!--
-These are adjacent frames from a recorded Level 4 rollout. The learned fly-eye path encodes the RGB observation before the controller selects a command. The policy can also use body senses. In the pictured transition, the command moves forward and turns left. Minecraft returns tick 110 as the next observation. The ≈110 ms callout is a separate local estimate for FlyEye.sample_arrays on cached 2,480 × 1,280 panoramas. The median was 106.41 ms across 20 warm calls on an Intel Core i7-13700H, using the two Level 4 panoramas from the See reveal and a zero mask. Model inference, command handling and simulator capture are outside this timing.
--->
-
----
-title: Section · Inspect
----
-
-<SectionDivider section="inspect" />
-
----
 title: Inspect · Four Views of a Run
 ---
 
 <main class="inspect-plan">
   <span class="section-kicker">06 · Inspect / replay gallery</span>
-  <h2>Four views of an experiment</h2>
+  <h2>Four recordings of <em>a run</em></h2>
   <div class="inspect-clip-grid">
-    <article><h3>Scene</h3><p>Video placeholder · panorama and ground-truth mask</p></article>
-    <article><h3>Fly Eye</h3><p>Video placeholder · receptor view and predicted bearing</p></article>
-    <article><h3>Brain</h3><p>Video placeholder · activity in the visual pathway</p></article>
-    <article><h3>Live run</h3><p>Video placeholder · movement and controller commands</p></article>
+    <article><h3>Scene</h3><p>Panorama with the visible honey mask</p></article>
+    <article><h3>Fly Eye</h3><p>Receptor responses and predicted bearing</p></article>
+    <article><h3>Brain</h3><p>Activity in the visual pathway</p></article>
+    <article><h3>Live run</h3><p>Movement and the commands that produced it</p></article>
   </div>
+  <p class="inspect-trace-note">Replay clips pending.</p>
 </main>
 
 <!--
 Add four short, muted loops. Use the same scene, clip and frame IDs for the Scene, Fly Eye and Brain views where matching artifacts are available. Label the Live run separately if it comes from another episode. Allow a tile to enlarge for discussion.
--->
-
----
-title: Inspect · Paired Replay
----
-
-<main class="inspect-plan">
-  <span class="section-kicker">06 · Inspect / paired replay</span>
-  <h2>Same start. Where do the runs diverge?</h2>
-  <div class="inspect-pair-grid">
-    <article><h3>Policy A</h3><p>Video placeholder · first recorded run</p></article>
-    <article><h3>Policy B</h3><p>Video placeholder · matched starting pose</p></article>
-  </div>
-  <p class="inspect-trace-note">Replay highlight · Match the scene and starting pose. Use the trace to locate the first different command.</p>
-</main>
-
-<!--
-Choose one pair from the Act comparisons once the clips are available. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
--->
-
----
-title: Section · Learned
----
-
-<SectionDivider section="learned" />
-
----
-title: Section · Annex
----
-
-<SectionDivider section="annex" />
-
----
-title: Annex · Architecture Maps
----
-
-<ArchitectureDiagram />
-
-<!--
-Select a module card to zoom into its architecture. The × button returns to the running system. Packages shows the Java mod and the three Python packages, including their dependencies and local TCP link.
-
-The running-system view shows the Python application expanded into modules. Local control uses TCP with framed JSON headers and binary image payloads. Browser inspection uses HTTP. Dataset inspection and CLI evaluation are separate tools. Run artifacts retain configuration, code revision and input hashes.
-
-Sources: honey_factory_tools/{control,catalog,inspector,reviews}.py; fly_brain/live/episode.py, tasks/perception_score.py, and experiments/runs.py. Package dependencies are declared in the package manifests. Diagram notation follows https://c4model.com/diagrams/notation .
 -->

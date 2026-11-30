@@ -17,8 +17,8 @@ const rows = computed(() => props.decision ? [
   <main class="eye-encoding-slide connectome-figures" :class="{ 'is-decision': decision }">
     <header class="eye-encoding-heading">
       <span class="section-kicker">04 · Process / MaleCNS {{ decision ? 'decision circuits' : 'visual circuits' }}</span>
-      <h2 v-if="decision">From heading and goal <em>to action.</em></h2>
-      <h2 v-else>Real cells. <em>Connected visual pathways.</em></h2>
+      <h2 v-if="decision">How heading and goal signals <em>reach motor pathways</em></h2>
+      <h2 v-else>From photoreceptors <em>to visual output cells</em></h2>
       <div class="figure-legend"><span>MaleCNS · matched cell types on both sides</span><span><i></i> Circuit colours preserved across R / L</span><span>Front view: R at left</span><span>Arrows = measured synapses</span></div>
     </header>
 
@@ -35,9 +35,9 @@ const rows = computed(() => props.decision ? [
     <footer class="circuit-footer">
       <div v-if="decision" class="readout action-readout"><b>Learned action readout</b><span>Descending activity → forward speed + turn rate</span></div>
       <div v-else class="readout"><b>Learned perception readout</b><span>VPN activity → honey visibility + 3D direction</span></div>
-      <p v-if="decision" class="model-note">R/L mark the starting side; cell suffixes preserve measured crossings. Also modelled: yaw, touch, compass recurrence and synaptic goal memory.</p>
-      <p v-else class="model-note">Receptor state is clamped, then released as a graded signal. Missing receptors use templates based on measured connections.</p>
-      <small>Connected examples, not the entire circuit · ≥5 synapses per edge · FlyEM and collaborators · CC BY 4.0</small>
+      <p v-if="decision" class="model-note">R/L marks the side where each example starts. Some connections cross to the other side.</p>
+      <p v-else class="model-note">Receptor values set the input cells’ activity. Where the reconstruction misses receptors, we use templates based on measured wiring.</p>
+      <small>Example paths through the selected circuits · ≥5 synapses per edge · FlyEM and collaborators · CC BY 4.0</small>
     </footer>
   </main>
 </template>
