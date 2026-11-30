@@ -1,0 +1,17 @@
+{
+  "policy": "modular",
+  "purpose": "Endgame floor control (frozen 2026-11-30): level 4. No honey information (blind perception), walls and drops from the level-4 fly-eye CNN (as the other policies), the rule navigator: how often searching alone reaches the honey.",
+  "perception": {
+    "kind": "composite",
+    "honey": {
+      "kind": "blind"
+    },
+    "space": {
+      "kind": "cnn",
+      "run_dir": "/mnt/fastvault/minesophila/runs/perception-benchmark/l4-eye-s0"
+    }
+  },
+  "controller": {
+    "kind": "rules"
+  }
+}

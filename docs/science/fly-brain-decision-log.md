@@ -1039,3 +1039,15 @@ The user asked Claude to decide these.
       on its own matched map during development.
   - **Scripts:** `work/2026-11-30-e2e-l2-l4.sh` (CPU, running) and `work/2026-11-30-final.sh`.
     The final script stops the after-live chain before its level-1 extra seeds.
+- **Decision 16 (11-30 13:40, the user): a floor control for the live runs, "blind + rules".**
+  - **Why:** the oracle bounds the live results from above; nothing bounds them from below. The
+    connectome's 25–44% on levels 2 and 3 cannot be read without knowing what searching alone
+    reaches.
+  - **The control:** a blind perception that never reports honey (no bearing, no distance),
+    composed with each level's CNN for walls and drops, and the same rule navigator. Policies
+    `blind-rules-level{1..4}-final.json`; `BlindPerception` registered as kind `blind`.
+  - **Runs:** levels 1–4, seeds 777 and 1001–1003, 20 scenes each (`work/2026-11-30-floor.sh`).
+    They start after level 4's live runs; two workers with their own game folders, about an
+    hour.
+  - **Offline floors, analytic:** a classifier that knows only the base rate has 50% balanced
+    accuracy; a uniformly random bearing has a median azimuth error of 90°.

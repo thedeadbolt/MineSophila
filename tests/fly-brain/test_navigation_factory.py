@@ -104,3 +104,29 @@ def _needs_run_live(perception: dict[str, object]) -> bool:
         isinstance(part, dict) and _needs_run_live(part)  # pyright: ignore[reportUnknownArgumentType]
         for part in perception.values()
     )
+
+
+def test_a_blind_perception_never_reports_honey_and_plugs_into_a_composite() -> None:
+    """The floor control (endgame, 2026-11-30): no honey information at all, so the rule
+    navigator only searches; walls and drops can still come from another perception."""
+    from fly_brain.navigation.perception import BlindPerception, CompositePerception
+
+    policy = default_factory().build(
+        {
+            "policy": "modular",
+            "perception": {
+                "kind": "composite",
+                "honey": {"kind": "blind"},
+                "space": {"kind": "blind"},
+            },
+            "controller": {"kind": "rules"},
+        }
+    )
+    assert isinstance(policy, ModularPolicy)
+    assert isinstance(policy.perception, CompositePerception)
+    assert isinstance(policy.perception.honey, BlindPerception)
+    frame = np.full((8, 8, 3), 200, np.uint8)
+    percept = policy.perception.perceive(Observation(frame, {}, {"anything": 1}))
+    assert percept.honey_seen == 0.0
+    assert percept.honey_distance is None
+    assert percept.clearance_blocks.shape == (18,)

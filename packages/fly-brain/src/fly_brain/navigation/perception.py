@@ -18,6 +18,20 @@ PANORAMA_SPAN_DEG = 310.0
 
 
 @dataclass
+class BlindPerception:
+    """The floor control: no honey information at all (never seen, no bearing, no distance)
+    and clear space, so a controller behind it only searches. In a composite it supplies the
+    honey while another perception supplies the walls and drops."""
+
+    def reset(self) -> None:
+        return None
+
+    def perceive(self, observation: Observation) -> Percept:
+        del observation
+        return Percept(0.0, 0.0, None, np.full(2 * RAYS, CLEARANCE_MAX_BLOCKS, dtype=np.float32))
+
+
+@dataclass
 class OraclePerception:
     """The privileged truth as a percept: what perfect sight would report. It measures a
     controller apart from any learned perception; it is never a model of the fly. A visible

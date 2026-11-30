@@ -105,3 +105,5 @@ runs done tonight, about 20:00; Tuesday is buffer.
   closed").
 - **#8 done:** the end-to-end models for levels 2 and 4. Level 2's ran inside its live pair.
 - **Still to come:** the level-4 diagnoses, after its live runs.
+- **Decision 16, floor control:** blind + rules on levels 1–4 (`endgame-floor`), after level 4's
+  live runs, about 19:30–20:30.

@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from fly_brain.navigation.interfaces import Controller, Perception, Policy
 from fly_brain.navigation.perception import (
+    BlindPerception,
     CompositePerception,
     OraclePerception,
     SmoothedPerception,
@@ -81,6 +82,7 @@ def default_factory() -> PolicyFactory:
     factory.register_perception(
         "oracle", lambda config, context: OraclePerception(**_settings(config))
     )
+    factory.register_perception("blind", lambda config, context: BlindPerception())
     factory.register_controller("rules", lambda config, context: RuleNavigator(**_settings(config)))
     factory.register_perception(
         "composite",
