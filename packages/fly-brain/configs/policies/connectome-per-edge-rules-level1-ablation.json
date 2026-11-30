@@ -1,0 +1,10 @@
+{
+  "policy": "modular",
+  "purpose": "Endgame ablation (decision 19): honey from the per-edge MaleCNS visual system (ablation-per-edge-l1), walls and drops from the level-1 fly-eye CNN (l1-eye-s0), rule navigator; same smoothing as the frozen policies.",
+  "perception": {
+    "kind": "composite",
+    "honey": {"kind": "connectome", "run_dir": "/mnt/fastvault/minesophila/runs/connectome-perception/ablation-per-edge-l1", "smooth": {"hold_ticks": 2, "bearing_keep": 0.5}},
+    "space": {"kind": "cnn", "run_dir": "/mnt/fastvault/minesophila/runs/perception-benchmark/l1-eye-s0"}
+  },
+  "controller": {"kind": "rules"}
+}

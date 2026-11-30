@@ -1060,3 +1060,19 @@ The user asked Claude to decide these.
   - **Level 4's floor diagnoses** run on the CPU beside the saliency.
   - Each live worker keeps its own game folder (`floor-{a,b}-l<level>`).
   - The slot table is in `DEADLINE.md`.
+- **Decision 19 (11-30 14:20, the user): the per-edge MaleCNS ablation on level 1.**
+  - **The question:** is the connectome limited by the type-level constraint (9,253 pathway
+    gains for 1.18 M synapses) or by the wiring and its linear readout?
+  - **The run:** E4 exactly, with one change: `edge_gain_mode: per_edge`, one gain per synapse
+    (about 1.18 M).
+    - The same calibrated model, data (level 1, v1 + b2), batch, truncation, 2,000 steps and
+      seed.
+    - At initialisation it is identical to E4: every gain is 1.
+  - **The test:** `test_per_edge_gains.py`, a five-neuron brain (each synapse its own trainable
+    gain, identical start, finite gradients).
+  - **The chain:** `work/2026-11-30-ablation.sh`.
+    - It runs after the saliency, under the GPU lock.
+    - Then the E5 gate against `l1-eye-s0`, and live runs on seeds 777 and 1001–1003 on two
+      workers (policy `connectome-per-edge-rules-level1-ablation.json`).
+  - **Reported as a labelled ablation next to the frozen results.** It replaces nothing
+    (decision 11).

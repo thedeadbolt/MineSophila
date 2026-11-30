@@ -125,3 +125,5 @@ runs done tonight, about 20:00; Tuesday is buffer.
 | F: ~00:00 → ~01:00 (optional) | per-edge gate and its live runs, level 1 | — | to be queued |
 
 Without E and F, everything is done by about 19:40.
+- **Slots E–F queued (decision 19, the user said go):** the per-edge ablation
+  (`endgame-ablation`), about 19:40 → about 01:00.
