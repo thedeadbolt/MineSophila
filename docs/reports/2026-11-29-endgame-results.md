@@ -549,6 +549,54 @@ could not set up are excluded; there were no starts beyond 16 blocks.
   detection, 32.9% false alarms) and the RGB CNN 79.8%.
 - **Decision 11:** reported as is.
 
+## Why the connectome misses: floor brightness (held-out live runs, pooled)
+
+**Source:** `runs/live-final/l<level>-<policy>-s100<1,2,3>/diagnosis/diagnosis.json`
+(`diagnose-perception`), pooled over seeds 1001–1003.
+- The percepts are each run's own reports, at its live threshold.
+- The floor groups are k-means clusters of the floor's colour in the fly-eye image (R1–6, R7,
+  R8), fit on that level's training frames, so the groups are the same across seeds.
+- Counts are ticks, not episodes.
+
+**Level 1:**
+
+| Floor (darkest first) | Connectome: detected | Connectome: false alarms | CNN: detected | CNN: false alarms |
+|---|---|---|---|---|
+| F0 (11,7,11) | 100% of 657 | 100% of 60 | 100% of 281 | — |
+| F1 (32,9,29) | 22% of 1,525 | 0% of 157 | 99% of 650 | — |
+| F2 (33,9,38) | 82% of 356 | — | 100% of 335 | — |
+| F3 (55,30,54) | 22% of 1,910 | 0% of 322 | 100% of 873 | — |
+| F4 (93,50,82) | 25% of 255 | 0% of 21 | 100% of 113 | — |
+| F5 (99,58,98) | 63% of 19 | — | 100% of 19 | — |
+| F7 (169,102,170) | 3% of 784 | 0% of 88 | 97% of 229 | — |
+
+**Level 3:**
+
+| Floor (darkest first) | Connectome: detected | Connectome: false alarms | CNN: detected | CNN: false alarms |
+|---|---|---|---|---|
+| F0 (11,7,11) | 0% of 498 | 0% of 773 | 71% of 417 | 36% of 773 |
+| F1 (32,9,32) | 3% of 2,175 | 5% of 1,500 | 61% of 1,120 | 27% of 1,154 |
+| F2 (51,27,50) | 50% of 1,163 | 49% of 1,151 | 72% of 936 | 32% of 1,015 |
+| F3 (63,36,60) | 69% of 402 | 62% of 430 | 76% of 412 | 33% of 246 |
+| F4 (90,49,82) | 88% of 147 | 82% of 535 | 81% of 169 | 41% of 361 |
+| F5 (129,73,121) | 87% of 119 | 71% of 78 | 76% of 21 | 50% of 10 |
+| F6 (164,86,140) | 90% of 196 | 80% of 127 | 81% of 59 | 46% of 41 |
+| F7 (169,102,169) | 95% of 62 | 90% of 68 | 85% of 140 | 60% of 72 |
+
+**Reading: a brightness shortcut.**
+- On every floor of both levels, the connectome's rate of saying "honey" is about the same
+  whether or not honey is in view: detection and false alarms move together.
+- What its output follows is the floor's brightness:
+  - on level 1 it says "honey" on the darkest floor and almost never on the brightest;
+  - on level 3 the dependence reverses, rising from 0% on the darkest floor to about 90% on
+    the brightest.
+- The CNN on the same eye image detects on every floor: 97–100% on level 1 and 61–85% on
+  level 3, with false alarms independent of the floor on level 1.
+- So the trained connectome readout learned a scene-brightness cue that happens to correlate
+  with honey in each level's training data, not the honey as an object. This is the
+  pre-model, exploratory explanation (k-means; TP13). The gradient saliency
+  (`runs/saliency`, tonight) is the post-model one.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
