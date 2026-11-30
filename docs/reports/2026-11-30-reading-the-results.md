@@ -1,0 +1,136 @@
+# Reading the endgame results: what each number means
+
+**Written** 2026-11-30, for the presentation and the report. Every number is in
+[the results record](2026-11-29-endgame-results.md), with its source.
+
+## 1. Two separate questions, two tables
+
+The two tables measure different things, so they are kept apart.
+
+**Table 1: perception, offline.** Does the model see the honey on test frames? Each cell is
+detection / false alarms.
+
+| Model | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|
+| Fly-eye CNN | 99% / 0.2% | 78% / 33% | 69% / 26% | 69% / 31% |
+| RGB CNN | 100% / 0.0% | 87% / 28% | 71% / 13% | 82% / 27% |
+| Connectome (MaleCNS) | 65% / 19% | 91% / 62% | 47% / 48% | pending |
+
+**Table 2: navigation, live.** Does the fly reach the honey? Held-out episodes reached
+(seeds 1001–1003).
+
+| Policy | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|
+| Oracle + rules (perfect perception: the ceiling) | 100% | 100% | 88% | pending |
+| Fly-eye CNN + rules | 100% | 59% | 57% | pending |
+| End-to-end CNN + GRU | 95% | 44% | 34% | pending |
+| Connectome + rules | 63% | 44% | 25% | pending |
+| Blind + rules (no honey information: the floor) | pending | pending | pending | pending |
+
+**How the tables are bounded:**
+- **The oracle and the blind policy appear only in Table 2.** They bound navigation from above
+  and below; they are not detectors.
+- **The oracle's misses are control failures,** for example getting stuck behind level 3's
+  structures, since its perception is perfect.
+
+## 2. What the perception metrics mean
+
+**The models do not segment.** Every perception model (both CNNs and the connectome readout)
+is a frame-level classifier with a direction regressor. Per frame it outputs:
+- a probability that the honey is in view;
+- a direction, in 3D.
+
+It never receives or outputs a pixel mask. The generator does produce masks, but they are not
+a training target.
+
+**Honey in view** (the standard rule, ADR 0040): the honey is visible in the frame and appears
+at least 2.5° across, the teacher's sighting rule.
+
+**Detection** is the share of in-view frames where the model says "honey".
+
+**A false alarm** is the model saying "honey" on a frame where the honey is not in view.
+- It is a frame-level yes/no. It is never about pixels: a model is never wrong for being
+  "1 pixel off".
+- Where the model thinks the honey is, is scored separately, as direction error.
+
+**Where the false-alarm definition is unfair:** "not in view" also contains frames that are
+not honey-free.
+1. **Honey visible but smaller than 2.5°:** a few pixels at a distance. A model that really sees
+   it is penalised.
+2. **Honey just leaving or entering view:** at the image edge, or behind an occluder. A
+   "yes" one frame late counts as a false alarm.
+3. **Live only:** the policies smooth their percept and hold "seen" for 2 ticks after a
+   detection, which adds false alarms around every exit from view.
+
+**Strict false alarms (pending, computed next):** "yes" on frames where no honey is visible at
+all (0 pixels), with the boundary cases left out of the denominator. This is the fair measure
+of a model inventing honey. The standard rate stays, because it is what the live threshold
+acts on.
+
+**Balanced accuracy** is (detection + (1 − false alarms)) / 2.
+- Any classifier that ignores the image scores exactly 50%, whatever its bias: if it says
+  "honey" with probability q, then detection = false alarms = q.
+- 50% is therefore the perception floor. Plain accuracy would reward "always no" on mostly
+  honey-free data.
+
+## 3. Direction: score it in 3D, against a blind baseline
+
+**The bearing is scored on every in-view frame, detected or not.** It is the angle between the
+predicted and the true honey direction.
+
+**Azimuth alone is nearly trivial on this benchmark.**
+- In-view honey is mostly near straight ahead, because the approach clips (60% of clips) steer
+  toward it.
+- A blind "always ahead" guess gets a median azimuth error of 4.2° on level 1.
+- The E5 gate's azimuth check (median ≤ 10°) was therefore too weak.
+
+**The 3D angle is the headline metric.**
+- The honey sits 0–2 blocks high against an eye at 1.62 blocks, so elevation varies a lot.
+- The blind floor is 15–32°.
+- Skill = 1 − (model error / blind error): 0 is blind, 1 is perfect.
+
+| Level | Blind best constant | Connectome | Fly-eye CNN | RGB CNN |
+|---|---|---|---|---|
+| 1 | 19.3° | 10.0° (+0.48) | 1.6° (+0.92) | 1.2° (+0.94) |
+| 2 | 15.0° | 16.7° (−0.12) | 11.2° (+0.25) | 5.0° (+0.66) |
+| 3 | 24.5° | 20.4° (+0.17) | 11.7° (+0.52) | 8.2° (+0.66) |
+| 4 | 32.4° | pending | 14.0° (+0.57) | 8.5° (+0.74) |
+
+**Azimuth must be judged off-axis,** where the blind guess fails: 59–78° error on frames with
+\|azimuth\| ≥ 20–30°. That breakdown is pending.
+
+## 4. What the models learned (and did not)
+
+**Level 1 is solved by the CNNs.** With no confusers, the CNN detects 99% and almost never
+raises a false alarm. It can find the honey.
+
+**Levels 2–4 add look-alikes and clutter by design.**
+- At the fly-eye resolution (64 × 128 pixels for 320°, about 2.5° per pixel), a distant honey
+  and a look-alike are each a few pixels.
+- With only frame-level labels, nothing forces the model to learn the honey itself rather than
+  "honey-like texture somewhere". So it raises false alarms on look-alikes.
+- The RGB input halves false alarms on level 3 (13% against 26%): colour separates honey from
+  look-alikes better than the fly's three receptor channels.
+
+**The connectome learned a scene-brightness shortcut.**
+- On each floor, its "honey" rate is about the same whether or not honey is in view. What it
+  follows is how bright the floor is, and the direction flips between levels.
+- Source: the pooled `diagnose-perception` floor tables.
+- On level 2's dark floors the CNN also loses its discrimination live; the shortcut is
+  strongest in the connectome but not unique to it.
+
+**The CV lesson:** weak frame-level supervision on a few-pixel object yields a detector that
+confuses look-alikes and can latch onto scene statistics. The standard remedies:
+- **stronger supervision:** the masks exist and could train a detection or segmentation head;
+- **higher input resolution;**
+- **contrast normalisation of the input,** for the brightness shortcut.
+
+**The saliency maps** (gradient and Grad-CAM for the CNN, the input gradient for the
+connectome; `runs/saliency`, tonight) show directly what each model attends to.
+
+## 5. How the course topics map onto this
+
+| Lecture | Where it appears |
+|---|---|
+| TP7, statistical classifiers | splits by scene (no leakage); held-out seeds; threshold chosen on validation; learning curves (generalisation against data size); balanced accuracy and its 50% floor; blind baselines; k-means floor clusters |
+| TP13, explainable AI | pre-model: k-means floor analysis (the brightness shortcut); post-model: gradient saliency and Grad-CAM (CNN), input-gradient saliency (connectome) |
