@@ -1,5 +1,11 @@
 # Roadmap
 
+> **Status (2026-11-30):** this is the original phase plan of 2026-10-22, kept as written.
+> Phase 1 was delivered by honey-factory milestones M0–M9 and M11–M12 and the fly-vision v0 eye;
+> phases 2–4 by fly-brain, ending in the [endgame](issues/endgame/README.md): the connectome's
+> visual system against a CNN as the perception of a navigating fly. The current design is in
+> [architecture.md](architecture.md); "Next milestone" below is historical.
+
 Updated 2026-10-22. All phases are planned; the packages are currently scaffolds.
 
 The project succeeds if the model can locate honey blocks in unseen Minecraft
@@ -44,8 +50,9 @@ agree on any extra capture requirements with the collaborator.
 
 ## Phase 2 — Dataset integration and network design
 
-The proposed package boundaries, major classes and implementation slices are in the
-[fly-brain foundation plan](superpowers/plans/2026-11-19-fly-brain-foundation.md).
+The proposed package boundaries, major classes and implementation slices were in the
+[fly-brain foundation plan](superpowers/plans/2026-11-19-fly-brain-foundation.md); what was
+built is in [architecture.md](architecture.md#fly-brain).
 
 - Convert captures into a Minecraft fly-vision dataset, keeping labels aligned.
 - Agree on sensory channels, sampling rates and the adapter between packages.
