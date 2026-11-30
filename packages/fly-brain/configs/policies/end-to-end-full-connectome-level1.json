@@ -1,0 +1,5 @@
+{
+  "policy": "end_to_end",
+  "purpose": "Endgame decision 20: the full fly connectome steering the fly on the current eye (E1-E1c): E4's visual system (frozen) plus central circuits, descending-neuron action head and clearance readout (full-brain-l1), level 1.",
+  "run_dir": "/mnt/fastvault/minesophila/runs/connectome-perception/full-brain-l1"
+}

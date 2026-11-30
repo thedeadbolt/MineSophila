@@ -127,3 +127,10 @@ runs done tonight, about 20:00; Tuesday is buffer.
 Without E and F, everything is done by about 19:40.
 - **Slots E–F queued (decision 19, the user said go):** the per-edge ablation
   (`endgame-ablation`), about 19:40 → about 01:00.
+- **Decision 20, the full fly connectome steering the fly** (`endgame-full-brain`). The GPU
+  order after the games:
+  1. its ports (CPU), about 19:45;
+  2. saliency (`endgame-saliency-gpu2`), about 20:05–20:45;
+  3. the full brain: training (400 steps, about 1.5–2.5 h), gate and live runs, until about
+     00:00;
+  4. the per-edge ablation (`endgame-ablation2`), about 00:00 → 05:30.

@@ -118,3 +118,19 @@ def test_per_edge_mode_gives_every_synapse_its_own_trainable_gain() -> None:
     gradient = np.asarray(jax.grad(loss)(jnp.asarray(edge_parameters.edge_gain)))
     assert np.all(np.isfinite(gradient))
     assert np.count_nonzero(gradient) >= 3  # the synapses feeding the readout each get a gradient
+
+
+def test_type_parameters_transfer_by_cell_type_name() -> None:
+    """Decision 20: a checkpoint moved onto a bigger graph keeps each cell type's resting
+    potential and time constant (ADR 0037 calibration); new types keep their fresh values."""
+    from fly_brain.cli.build import transfer_by_name
+
+    old_names = np.array(["L1", "Mi1", "R7"])
+    old_values = np.array([0.5, -0.2, 1.5], np.float32)
+    new_names = np.array(["DNa02", "L1", "Mi1", "R7", "ring"])
+    default = np.array([9.0, 9.0, 9.0, 9.0, 9.0], np.float32)
+
+    values, matched = transfer_by_name(old_names, old_values, new_names, default)
+
+    np.testing.assert_allclose(values, [9.0, 0.5, -0.2, 1.5, 9.0])
+    assert matched == 3

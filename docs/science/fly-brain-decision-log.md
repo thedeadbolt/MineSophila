@@ -1076,3 +1076,25 @@ The user asked Claude to decide these.
       workers (policy `connectome-per-edge-rules-level1-ablation.json`).
   - **Reported as a labelled ablation next to the frozen results.** It replaces nothing
     (decision 11).
+- **Decision 20 (11-30 18:20, the user): the full fly connectome steering the fly, on the
+  current eye (E1–E1c), one seed.**
+  - **The model** (`configs/connectome-full-brain-level1-v1.json`):
+    - **Vision:** E4's six visual components (photoreceptors through VPNs, column-template eye,
+      R7 pathway), carried over from `e4-full` and frozen.
+    - **Central circuits from stage 2** (`staged-vision/stage2-r2`): anterior visual inputs,
+      tubercle–bulb, ring neurons, compass, steering, vector inputs, goal circuit, steering
+      outputs, collision relays, descending steering, steering bridges, touch ascending.
+    - **Readouts:** the descending-neuron action head and the clearance readout. No CNN and no
+      rule navigator: the connectome both perceives and steers.
+  - **Training:** stage 2's recipe (teacher actions, clearance and honey losses), 400 steps,
+    batch 10 (20 does not fit in 8 GB), the "visible" honey label, seed 0, level 1 (v1 + b2).
+  - **A fix it needed (test first):** `transfer_checkpoint` now moves per-cell-type resting
+    potentials and time constants by name (`transfer_by_name`). Before, they reset to fresh
+    values whenever the type list grew, which would have dropped E4's calibration (ADR 0037)
+    from the frozen vision.
+  - **The chain:** `work/2026-11-30-full-brain.sh`.
+    1. Its ports (self-motion and touch added), part by part, once the games end.
+    2. After the saliency: training under the GPU lock, then the E5 gate, then live runs on
+       seeds 777 and 1001–1003 (`end-to-end-full-connectome-level1.json`).
+  - **The new GPU order:** saliency, then the full brain, then the per-edge ablation.
+  - **Reported as an additional condition** next to the frozen results.

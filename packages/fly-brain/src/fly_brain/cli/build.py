@@ -420,13 +420,43 @@ def transfer_checkpoint(
         "pairs": len(new_pairs),
         "matched_neurons": int(np.isin(brain.neuron_ids, old_brain.neuron_ids).sum()),
     }
-    return (
-        loaded._replace(
-            edge_gain=jnp.asarray(raw),  # pyright: ignore[reportUnknownMemberType]
-            neuron_bias=jnp.asarray(bias),  # pyright: ignore[reportUnknownMemberType]
-        ),
-        report,
+    moved = loaded._replace(
+        edge_gain=jnp.asarray(raw),  # pyright: ignore[reportUnknownMemberType]
+        neuron_bias=jnp.asarray(bias),  # pyright: ignore[reportUnknownMemberType]
     )
+    # ADR 0037 per-type parameters, indexed by sorted unique cell-type name: move them by name
+    # (decision 20), so a calibrated circuit keeps its resting potentials and time constants.
+    fresh = model.initialize(0)
+    old_type_names = np.unique(old_types)  # the compiled neurons' types, as the compiler
+    new_type_names = np.unique(types)  # indexes them (sorted unique names)
+    for name in ("type_bias", "type_time_constant"):
+        old_values = np.asarray(getattr(loaded, name))
+        default = np.asarray(getattr(fresh, name))
+        if old_values.size == old_type_names.size and default.size == new_type_names.size:
+            values, type_matches = transfer_by_name(
+                old_type_names, old_values, new_type_names, default
+            )
+            moved = moved._replace(**{name: jnp.asarray(values)})  # pyright: ignore[reportUnknownMemberType]
+            report[f"{name}_matched"] = type_matches
+    return moved, report
+
+
+def transfer_by_name(
+    old_names: NDArray[np.str_],
+    old_values: NDArray[np.floating],
+    new_names: NDArray[np.str_],
+    default: NDArray[np.floating],
+) -> tuple[NDArray[np.float32], int]:
+    """Per-name values (e.g. each cell type's resting potential) moved onto a new name list;
+    names the old list lacks keep ``default``. Returns the values and how many matched."""
+    lookup = dict(zip(np.asarray(old_names).tolist(), np.asarray(old_values).tolist(), strict=True))
+    values = np.asarray(default, dtype=np.float32).copy()
+    matched = 0
+    for index, name in enumerate(np.asarray(new_names).tolist()):
+        if name in lookup:
+            values[index] = lookup[name]
+            matched += 1
+    return values, matched
 
 
 def _transfer_gains(
