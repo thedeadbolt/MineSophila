@@ -39,7 +39,7 @@ how much was implemented, so it must be easy to navigate.
 | R4 | `packages/honey-factory-tools/README.md` | Five CLI commands are undocumented here: `acceptance-report`, `merge-slices`, `clip-report`, `generate`, `control-demo`. The Python control client (`control.py`) is not mentioned. | `honey-factory-tools --help` against `grep` of the README; the commands are documented in `packages/honey-factory/docs/operating.md`. | Add a short "Other commands" list that links to the operator guide. | Low || **done** |
 | R5 | `packages/honey-factory/README.md` | Accurate up to M8; M9, M11 and M12 (acceptance, lock-step control, parallel generation, motion clips) are not in the "implemented so far" paragraph. | Roadmap table, `packages/honey-factory/docs/roadmap.md` lines 55–59. | Add one sentence for M9, M11, M12-1 and M12-2 with links to their findings. | Low || **done** |
 | R6 | `packages/fly-vision/README.md` | Accurate for the eye model. The package belongs to a collaborator (fly-vision is not this team's work). | `docs/roadmap.md` "The collaborator owns `fly-vision`". | None. | — || **left** |
-| R8 | `AGENTS.md` (read by `CLAUDE.md`) | Lists only `fly-vision` and `honey-factory` as packages; `fly-brain` and `honey-factory-tools` are missing. | First bullet list. | Add the two packages. Left to the user: it is the agents' instruction file. | Low | **proposed** |
+| R8 | `AGENTS.md` (read by `CLAUDE.md`) | Lists only `fly-vision` and `honey-factory` as packages; `fly-brain` and `honey-factory-tools` are missing. | First bullet list. | Add the two packages. Left to the user: it is the agents' instruction file. | Low | **done** (after the user's yes) |
 | R7 | `tests/README.md` | Suite table omits `tests/fly-brain/` (`just test fly-brain`), the largest Python suite (80 files). | Table at the top. | Add the row. | Low || **done** |
 
 ## 2. `docs/architecture.md` against the code
@@ -72,7 +72,7 @@ how much was implemented, so it must be easy to navigate.
 | D11 | `docs/science/*.md` | Result notes from earlier stages (first connectome model, ablations, clip memory, slice 9/10 live). Dated and accurate for their time. | — | Listed in the docs index by stage. | — || **left** |
 | D12 | `docs/` | No docs index; a reader cannot tell which of 150+ Markdown files matter. | `ls docs`. | Add `docs/README.md`: reading order, then every folder. | Low || **done** |
 | D13 | `packages/fly-vision/docs/fly-vision-agent-brief.md:303` | Only TODO in the docs: a heading "Later (document as TODO, do not block v0)" in the collaborator's brief. Intentional. | `git grep`. | None. | — || **left** |
-| D14 | `packages/honey-factory/docs/roadmap.md` | M12-2 "In progress: pilot to rerun with the edge-aware teacher"; M10, M13, M14 "Planned". The motion-clip generator was used for every fly-brain dataset since (hybrid-teacher clips); M13/M14 were replaced by fly-brain's live loop. | `configs/hybrid-level*.json`; `fly_brain.live`. | Unsure whether M12-2's exit gate was formally passed; left for the user. | — || **left** |
+| D14 | `packages/honey-factory/docs/roadmap.md` | M12-2 "In progress: pilot to rerun with the edge-aware teacher"; M10, M13, M14 "Planned". The motion-clip generator was used for every fly-brain dataset since (hybrid-teacher clips); M13/M14 were replaced by fly-brain's live loop. | `configs/hybrid-level*.json`; `fly_brain.live`. | Unsure whether M12-2's exit gate was formally passed; left for the user. | — || **done** (after the user's yes) |
 
 ## 4. Scripts outside packages
 
@@ -119,8 +119,8 @@ tests:
 | # | Path | Problem | Evidence | Proposed action | Risk | Status |
 |---|---|---|---|---|---|---|
 | ADR1 | `docs/adr/0029` | Numbering gap: 0029 (visualizer workspaces) exists only on `feat/honey-factory-tools-visualizer` / `feat/visualizer-live-episodes` (PR #31), not on this branch. ADR 0033 links to "ADR 0029" in prose. | `git log --all -- 'docs/adr/0029*'` → d43a5ab. | Note the gap in the ADR index; it closes when PR #31 merges. | Low || **done** |
-| ADR2 | `docs/adr/0028`, `0030`, `0031`, `0032` | Still "Proposed". Their code was built and measured (compass integrator, goal memory, whole-connectome fractions, synaptic goal store), then the endgame dropped the central-complex controller for the rule navigator (ADR 0038). | `connectome/{compass,integrator,goal}.py`; ADR 0038. | Decide per ADR: Accepted then Superseded by 0038, or Rejected. A status is a decision, so it is left to the user. | Medium (changes the record of a decision) || **proposed** |
-| ADR3 | `docs/adr/0033`, `0034` | "Proposed", but implemented and used: student clips (`drive-student`, `honey_factory_tools.student`) and the reactive teacher (`reactive-level3-*.json`). 0034's collision-pathway part was superseded by ADR 0038's rule navigator. | Code and configs. | Same: the user decides the status. | Medium || **proposed** |
+| ADR2 | `docs/adr/0028`, `0030`, `0031`, `0032` | Still "Proposed". Their code was built and measured (compass integrator, goal memory, whole-connectome fractions, synaptic goal store), then the endgame dropped the central-complex controller for the rule navigator (ADR 0038). | `connectome/{compass,integrator,goal}.py`; ADR 0038. | Decide per ADR: Accepted then Superseded by 0038, or Rejected. A status is a decision, so it is left to the user. | Medium (changes the record of a decision) || **done** (after the user's yes) |
+| ADR3 | `docs/adr/0033`, `0034` | "Proposed", but implemented and used: student clips (`drive-student`, `honey_factory_tools.student`) and the reactive teacher (`reactive-level3-*.json`). 0034's collision-pathway part was superseded by ADR 0038's rule navigator. | Code and configs. | Same: the user decides the status. | Medium || **done** (after the user's yes) |
 | ADR4 | `docs/adr/README.md` | Index does not say where the next decision goes (0041 is reserved by endgame E7). | `docs/issues/endgame/README.md` E7 row. | Add a note on 0029 and 0041. | Low || **done** |
 
 ## 8. Private data
@@ -128,10 +128,10 @@ tests:
 | # | Path | Problem | Evidence | Proposed action | Risk | Status |
 |---|---|---|---|---|---|---|
 | P1 | whole tree | No e-mail addresses, `/home/<user>` paths, user names or tokens are tracked. | `git grep` checks above (the only `@` hits are Java annotations). | None. | — || **left** |
-| P2 | `docs/reports/2026-11-27-run-plan-and-decisions.md:137` | `cd ~/Documents/GitHub/personal/MineSophila`: reveals the local checkout layout. Harmless, but personal. | `git grep '~/'`. | Optional: replace with "from the repository root". | Low || **proposed** |
+| P2 | `docs/reports/2026-11-27-run-plan-and-decisions.md:137` | `cd ~/Documents/GitHub/personal/MineSophila`: reveals the local checkout layout. Harmless, but personal. | `git grep '~/'`. | Optional: replace with "from the repository root". | Low || **done** (after the user's yes) |
 | P3 | 34 files (configs, reports, docs, `fly_brain/cli/common.py`) | Absolute paths on the author's data drive, `/mnt/fastvault/minesophila/...`. Not secret; the storage root is an ADR 0025 decision, and `cli/common.py` uses it to refuse archived inputs. | `git grep -l /mnt/`. | None; documented in the configs README. | — || **left** |
 | P4 | `docs/hardware-and-capacity.md` | Describes the author's machine (CPU, RAM, GPU, drives). Deliberate; capacity planning. | — | None. | — || **left** |
-| P5 | `packages/fly-brain/pyproject.toml` | `authors = [{ name = "João Moutinho" }]` while the package was written by this repository's owner (Claude-assisted). Not a leak, possibly a wrong attribution. | `pyproject.toml`. | The user to check. Not changed: package metadata is release-please's area. | Low || **proposed** |
+| P5 | `packages/fly-brain/pyproject.toml`, `packages/honey-factory-tools/pyproject.toml` | `authors = [{ name = "João Moutinho" }]` while the package was written by this repository's owner (Claude-assisted). Not a leak, possibly a wrong attribution. | `pyproject.toml`. | The user to check. Not changed: package metadata is release-please's area. | Low || **done** (after the user's yes) |
 
 ## 9. Checks
 
@@ -142,27 +142,25 @@ tests:
 
 ## Proposed removals and decisions (needs the user's yes)
 
-Nothing was deleted. These need a decision:
+Nothing was deleted, and no removal is proposed before the hand-in: the unreferenced configs
+(C1–C7) and early commands (X2, X3) are the provenance of reported results. After the hand-in,
+the fb-threshold v2 configs (C1) and the central-complex probes (X3) could move to an `archive/`
+folder rather than be deleted.
 
-1. **ADR statuses** (ADR2, ADR3): 0028, 0030, 0031, 0032, 0033, 0034 are "Proposed" but
-   were implemented. Suggested: 0033 Accepted; 0028, 0030–0032 and 0034's collision part
-   "Superseded by 0038".
-2. **No removals are proposed before the hand-in.** The unreferenced configs (C1–C7) and early
-   commands (X2, X3) are the provenance of reported results. After the hand-in, the
-   fb-threshold v2 configs (C1) and the central-complex probes (X3) could move to an `archive/`
-   folder rather than be deleted.
-3. **Presentation scripts** (S1): if they should become part of a package, move them after the
-   presentation is final.
-4. **`AGENTS.md`** (R8): add `fly-brain` and `honey-factory-tools` to the package list.
-5. **Lint in the deck scripts** (K1): `ruff check --fix` and `ruff format` on
-   `docs/presentation/deck/scripts/`, so `just check` passes again.
-6. **`docs/issues/endgame/DEADLINE.md`** (D2): fix `../presentation/` to `../../presentation/`
-   once the endgame folder is free.
-7. **Personal path in a report** (P2): replace `cd ~/Documents/GitHub/personal/MineSophila` in
-   `docs/reports/2026-11-27-run-plan-and-decisions.md` with "from the repository root".
-8. **`fly-brain` author metadata** (P5): check `authors` in `packages/fly-brain/pyproject.toml`.
-9. **honey-factory roadmap** (D14): decide whether M12-2's exit gate counts as passed, and
-   whether M10, M13 and M14 should be marked as replaced by fly-brain's live loop.
+Decisions asked for, and the answers (2026-11-30):
+
+1. **ADR statuses** (ADR2, ADR3): done. 0028 and 0030–0032 are "Superseded by 0038"; 0033 is
+   Accepted; 0034 is Accepted with its circuit and trainer layers superseded by 0038.
+2. **Presentation scripts** (S1): left; the deck is being changed on another branch.
+3. **`AGENTS.md`** (R8): done; `fly-brain` and `honey-factory-tools` added.
+4. **Lint in the deck scripts** (K1): left; the deck is being changed on another branch, so
+   `just check` keeps failing at `lint` until that branch fixes it.
+5. **`docs/issues/endgame/DEADLINE.md`** (D2): left; the endgame folder stays off limits.
+6. **Personal path in a report** (P2): done; replaced with the repository root.
+7. **Author metadata** (P5): done; `fly-brain` and `honey-factory-tools` now name Rafael Correia.
+   `fly-vision` keeps its author.
+8. **honey-factory roadmap** (D14): done. M12-2 is "built and used" with its five-level gate
+   pilot recorded as not run; M10 and M13 as not done; M14 as covered by fly-brain's live loop.
 
 ## fly-brain coverage
 
