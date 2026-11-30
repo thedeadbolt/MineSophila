@@ -68,7 +68,8 @@ maps and fisheye lenses remain deferred.
 
 ### Proposed
 
-The vision-mode interface below remains a proposal; add modules when implementing it.
+The vision-mode interface below remains a proposal; add modules when implementing it. The
+project did not need it: fly-brain samples every frame through `FlyEye` directly.
 
 | Proposed component | Responsibility |
 |---|---|
