@@ -1,25 +1,41 @@
 # Architecture
 
-This document describes the overall design. `fly-vision` implements a v0 virtual eye
-(panorama in, per-ommatidium activations out; see below), and
-`honey-factory` implements its roadmap through M5, a dataset runner for levels 1–3 in perspective and 310-degree panorama modes
-(see its [roadmap](../packages/honey-factory/docs/roadmap.md)). A perspective projection
-(`PerspectiveSpec`, with optional placement from a field of view or object size and distance;
-[ADR 0020](adr/0020-image-placement.md)) is implemented. The adapter and further vision modes
-are proposed.
+This document describes how the four packages fit together and what each one contains. It
+was last checked against the code on 2026-11-30.
+
+- `honey-factory` (Java, Fabric mod) generates labelled scenes and motion clips and runs the
+  lock-step control loop: milestones M0–M9, M11 and M12-1 passed, M12-2 clips in use (see its
+  [roadmap](../packages/honey-factory/docs/roadmap.md)).
+- `fly-vision` implements the v0 virtual eye (panorama in, per-ommatidium activations out) and
+  the perspective projection ([ADR 0020](adr/0020-image-placement.md)). Its vision-mode
+  interface remains a proposal.
+- `fly-brain` turns fly-vision signals into perception and movement, with connectome-constrained
+  and conventional models, and drives the game live.
+- `honey-factory-tools` validates, inspects and orchestrates datasets outside Minecraft and is
+  the Python client of the control protocol.
 
 ## Overview
 
 ```
-                ┌─────────────────┐     scenes + labels     ┌──────────┐
- Minecraft ───▶ │  honey-factory  │ ──────────────────────▶ │ adapter  │ (future)
-                │  (Fabric mod)   │   image + metadata      └────┬─────┘
-                └─────────────────┘                              │ Scene
-                                                                 ▼
-  plain images ─────────────────────── Scene ─────────────▶ ┌────────────┐
-                                                            │ fly-vision │ ──▶ fly-eye views
-                                                            └────────────┘
+                ┌─────────────────┐  datasets: RGB panorama, honey mask,  ┌──────────────────────┐
+ Minecraft ───▶ │  honey-factory  │  scene/camera metadata, clips with    │ honey-factory-tools  │
+   26.3         │  (Fabric mod)   │  teacher labels (JSON Schema contract)│ validate · inspect · │
+                └────────┬────────┘ ─────────────────────────────────────▶│ generate · clips     │
+                         │  ▲                                             └──────────┬───────────┘
+          control server │  │ commands                                               │ clips, records
+          (loopback TCP, │  │ (forward speed, turn, look)                            ▼
+          one tick per   │  │                    ┌────────────┐   receptor   ┌──────────────────────┐
+          command)       │  └────────────────────│  fly-brain │◀─────────────│      fly-vision      │
+                         └──── frame + senses ──▶│ perception │   signals    │ compound eye, 1,726  │
+                              (control client in │ → navigator│              │ ommatidia, R1_6/R7/R8│
+                               honey-factory-    └────────────┘              └──────────────────────┘
+                               tools)
 ```
+
+Offline, fly-brain reads clip datasets through honey-factory-tools, samples every frame
+through fly-vision's eye and caches the receptor values; models train on those caches. Live,
+fly-brain connects to the mod's control server through `honey_factory_tools.control`, samples
+each new frame through the same eye and sends back one command per tick.
 
 ## fly-vision
 
@@ -95,12 +111,12 @@ exports images and projection metadata without choosing the receptor layout.
 The Fabric mod:
 
 - Generates scenes containing honey blocks with varying amounts of occlusion, using common
-  code. Levels 1–3 (open platform, clutter, partial hiding) are implemented; levels 4–5 are
-  planned.
-- Captures RGB frames, visible-target masks and scene/camera metadata on the client.
-  The initial dataset excludes depth images. Additional channels such as block IDs
-  and sky buffers remain future options, subject to the collaborator's input needs.
-
+  code. Levels 1–5 (open platform, clutter, partial hiding, constructed settings, natural
+  terrain) are built from scene recipes (ADRs 0011–0012).
+- Captures RGB frames, visible-target masks and scene/camera metadata on the client, in
+  perspective or as a 310-degree panorama (ADR 0010). Datasets exclude depth images.
+- Records motion clips: the player driven by a teacher (scripted, reactive or hybrid with A*;
+  ADRs 0023, 0034) or by a trained student (ADR 0033), with per-tick labels.
 - Runs a lock-step control loop (M11): `EnvironmentRuntime.controlReset` and
   `controlStep` advance one frozen tick per motor command and return the frame, the body's
   senses and the true state. A loopback server (`ControlServer`) exposes the loop to
@@ -111,21 +127,62 @@ The Fabric mod:
 See the [package specification](../packages/honey-factory/docs/spec.md) for agreed
 capture requirements.
 
-Define the dataset format and storage in [#1](https://github.com/thedeadbolt/MineSophila/issues/1).
+The dataset format is the JSON Schema contract in [`schemas/honey-factory/`](../schemas/honey-factory/)
+([ADR 0006](adr/0006-dataset-contract-and-algorithms.md)); storage outside git is
+[ADR 0025](adr/0025-local-dataset-and-artifact-storage.md) (both settle
+[#1](https://github.com/thedeadbolt/MineSophila/issues/1)).
 
-## Adapter (future)
+The mod's own package layout (`contract`, `config`, `scene`, `world`, `environment`,
+`capture`, `dataset`, `generation`, `clip`, `teacher`, `control`, `replay`, client `runtime`) is described in its
+[README](../packages/honey-factory/README.md#layout) and
+[roadmap](../packages/honey-factory/docs/roadmap.md).
 
-The proposed adapter would convert honey-factory output into `Scene` objects and labels
-for training and evaluation. A third Python workspace package is one option.
+## honey-factory-tools
+
+Python tools that never load Minecraft:
+
+| Module | Responsibility |
+|---|---|
+| `schemas`, `records`, `dataset`, `canonical`, `ids`, `images`, `patch` | JSON Schema and single-record validation, whole-dataset validation, PNG and mask checks, and independent implementations of the contract's canonical JSON, seed, ID and scene-slot algorithms |
+| `catalog`, `inspector`, `selection`, `reviews`, `static/` | Browser inspector over a read-only dataset index, reproducible sample selection, sidecar reviews |
+| `orchestrate`, `merge`, `report` | Generation on several game instances, slice merging, M9 acceptance reports |
+| `clips`, `clip_dataset`, `clip_report`, `student` | Reading clip datasets and their per-tick labels; clip metrics; the student link of student-driven clips (ADR 0033) |
+| `control` | Client of the [control protocol](../packages/honey-factory/docs/control-protocol.md) (`ControlClient`, `Command`, `Observation`) |
+| `cli` | `honey-factory-tools` command |
+
+## Adapters between the packages
+
+The adapter once planned here as a separate package exists inside fly-brain,
+`fly_brain.adapters`: `fly_vision.py` reads cached fly-vision receptor frames and labels,
+`honey_factory.py` derives causal egocentric movement context and teacher-action targets from
+honey-factory frame records, and `examples.py` joins them into examples. The caches themselves
+are built in `fly_brain.datasets` and the live encoder, which call `FlyEye` directly; the
+proposed fly-vision `Scene` type was not needed.
 
 ## fly-brain
 
-`fly-brain` is a Python workspace package downstream of `fly-vision`. Its foundation defines
-time-major image/video observations and separates permitted egocentric context from targets,
-privileged state and provenance. Later slices add connectome loading and named component assembly,
-conventional baselines, connectome-constrained models, training, evaluation and live inference.
-Biological structure is a measured prior rather than a hard restriction; shortcuts remain explicit
-and are retained when they improve held-out results.
+`fly-brain` is a Python (JAX) workspace package downstream of `fly-vision` and
+`honey-factory-tools` ([ADR 0024](adr/0024-fly-brain-package-and-experiment-boundaries.md),
+[ADR 0026](adr/0026-jax-first-learning-backend.md)). Observations are time-major; permitted
+egocentric context is kept apart from targets, privileged state and provenance, so world truth
+never reaches a model input.
 
-The proposed object model and incremental implementation slices are in the
-[fly-brain foundation plan](superpowers/plans/2026-11-19-fly-brain-foundation.md).
+| Subpackage | Responsibility |
+|---|---|
+| `contracts/` | Observation, feature, sensor-layout and example types |
+| `adapters/` | fly-vision and honey-factory data to fly-brain examples |
+| `datasets/` | Still, frame, clip, receptor and eye-image caches; label audit |
+| `connectome/` | MaleCNS v1.0 loader (`male_cns.py`), immutable neuron and synapse tables, selectors and named components, the sparse JAX compiler and neuron dynamics (ADRs 0027, 0037), eye-to-photoreceptor maps (`retinotopy.py`) and the full column grid with template photoreceptors (`column_inputs.py`, ADR 0039), optic-lobe columns (ADR 0036), pathways, central-complex compass and goal memory (ADRs 0028–0032), tracing |
+| `models/` | Baselines (linear, MLP, CNN, CNN + GRU, spatial coverage, heatmap), the perception CNN, and the connectome models for stills and clips |
+| `tasks/` | Training and evaluation: localisation, action imitation, memory, standard perception metrics (`perception_score.py`, ADR 0040), the offline gate, learning curve, saliency, diagnosis |
+| `navigation/` | ADR 0038: `Perception`, `Controller`, `Policy` protocols; oracle, CNN, connectome-readout, smoothed and composite perceptions; the `RuleNavigator`; `ModularPolicy`; a factory that builds a policy from `configs/policies/*.json` |
+| `live/` | The live loop over the control protocol: encoder (frame to eye to model input), agent, episode runner, reach rule, reflexes, DAgger and student clips, video |
+| `experiments/` | Run folders, checkpoints, scene splits |
+| `cli/` | The `fly-brain` command |
+
+**The final design** (the [endgame](issues/endgame/README.md)): perception is either the CNN or
+the connectome's visual system (photoreceptors to visual projection neurons, every ommatidium on
+its own column, wiring fixed, strengths per cell-type pair trained); control is the shared rule
+navigator. Earlier stages, an end-to-end connectome with central-complex memory and steering,
+are recorded in the [decision log](science/fly-brain-decision-log.md) and the
+[docs index](README.md#science-notes-and-results-science).
