@@ -370,6 +370,39 @@ The failure examples are the three collapsed clips. Their frames are in
   many undetected ones, so its error is large (26–51° median).
 
 
+## E7: final evaluation, level 1, held-out seeds 1001–1003
+
+**Protocol:** E6's, unchanged between seeds.
+- 20 scenes per seed, 60 episodes per policy, all started turned 90°;
+- the #52 reach rule;
+- at most 200 steps.
+
+**Source:** `runs/live-final/l1-<policy>-s<seed>`.
+- Two parallel workers, each with its own game folder (decision 13).
+- The paired scene IDs are in each `episodes.jsonl`.
+
+| Policy | Reached | 95% Wilson | Per seed (1001 / 1002 / 1003) | Median steps (successes) | Left arena |
+|---|---|---|---|---|---|
+| Connectome eyes + CNN walls + rules | **38/60** (63%) | 51–74% | 13/20 / 12/20 / 13/20 | 35.5 | 0 |
+| Fly-eye CNN + rules | **60/60** (100%) | 94–100% | 20/20 / 20/20 / 20/20 | 39.5 | 0 |
+| Oracle + rules | **60/60** (100%) | 94–100% | 20/20 / 20/20 / 20/20 | 38.5 | 0 |
+| End-to-end CNN + GRU | **57/60** (95%) | 86–98% | 20/20 / 18/20 / 19/20 | 38 | 0 |
+
+- **The headline:** with the fly's own visual circuit as its eyes (MaleCNS v1.0, visual-only,
+  every ommatidium on its own column), the fly reaches the honey in **63%** of held-out
+  episodes.
+  - With a CNN on the same eye image, 100%. The rule controller's ceiling (the oracle) is also
+    100%.
+  - End-to-end CNN + GRU, without the modular perception, reaches 95%.
+- **The connectome-only gap:** the controller, the walls, the starts and the scenes are the
+  same for all four. Only the honey perception differs between the connectome and the CNN
+  policies.
+  - Offline, the connectome detects 65% at its threshold, against the CNN's 99%.
+  - Live, the misses follow the floor (E6 diagnosis).
+- **Seed 777 (development) against the held-out seeds:**
+  - the connectome got 10/20 on 777 and 38/60 held out;
+  - no setting changed in between.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
