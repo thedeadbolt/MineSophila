@@ -1119,3 +1119,19 @@ The user asked Claude to decide these.
   4. **19:58, attempt 4: batch 6 fits** (5.9 GB GPU, 5.8 s per step). 400 steps of central
      circuits on frozen E4 vision; saturation 0% at step 50.
   - **Config:** `configs/connectome-full-brain-level1-v1.json` is updated to batch 6.
+- **Decision 19, the fix that let it run (21:40).**
+  - **The problem:** the ablation stopped at startup with "type input scales need cell-type-pair
+    gains". E4's calibration (ADR 0037) scales gains per cell-type pair, and per-edge mode has
+    no pairs to scale.
+  - **The fix:** `work/2026-11-30-ablation-init.py`.
+    - It compiles E4's config in pair mode, applies the calibration exactly as E4 did, and sets
+      each of the 1,176,023 synapses' gains to its pair's calibrated gain. Same subgraph and
+      edge order (asserted).
+    - Neuron and per-type resting potentials and time constants carry over unchanged.
+    - The result is saved as `ablation-per-edge-l1-initial.npz`.
+  - **The ablation config** drops `type_input_scale` and `type_pair_scale`, since the starting
+    point already contains them.
+  - **Result:** the ablation starts from exactly E4's starting point, with every synapse free.
+    Training began at 21:37; at step 50 the loss is 1.51 at 5.9 s per step.
+- **The full brain's live result (21:33):** 1 of 60 held-out episodes reached, 38 out of the
+  arena (results record).
