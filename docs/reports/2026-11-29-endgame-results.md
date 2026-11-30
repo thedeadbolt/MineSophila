@@ -874,6 +874,29 @@ c6fae41).
 - **Grad-CAM is coarse here:** a 4 × 8 grid after four stride-2 convolutions on 64 × 128. The
   gradient maps are the primary visual.
 
+## Navigation, all levels, between the floor and the ceiling (held-out seeds 1001–1003)
+
+**Source:** `runs/live-final/l<level>-<policy>-s<seed>/episodes.jsonl`, decision 16 (the floor),
+pooled over the held-out seeds.
+- Scenes the game could not set up are excluded; they are the same for every policy on each
+  level, so the comparison is paired.
+- Walking out of the arena counts as a miss.
+
+| Policy | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|
+| Blind + rules (floor) | 14/60 (23%) | 3/41 (7%) | 3/56 (5%) | 5/54 (9%) |
+| Connectome + rules | 38/60 (63%) | 18/41 (44%) | 14/56 (25%) | 16/54 (30%) |
+| End-to-end CNN + GRU | 57/60 (95%) | 18/41 (44%) | 19/56 (34%) | 33/54 (61%) |
+| Fly-eye CNN + rules | 60/60 (100%) | 24/41 (59%) | 32/56 (57%) | 30/54 (56%) |
+| Oracle + rules (ceiling) | 60/60 (100%) | 41/41 (100%) | 49/56 (88%) | 39/54 (72%) |
+
+**Reading:**
+- **The floor varies by level:** searching alone reaches honey in an open arena (level 1) but
+  rarely once there are structures and confusers.
+- **The connectome's perception adds real navigation value over search on every level,** and
+  far less than the CNN's. Its position between the floor and the ceiling is the quantitative
+  version of the result.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
