@@ -84,7 +84,9 @@ def test_the_connectome_gradient_matches_finite_differences(clip_parts: Any) -> 
     values = np.asarray(clip_parts.batch.features[0], np.float32)
     frame = values.shape[0] - 1
 
-    gradient = connectome_input_gradient(model, parameters, values, frame)
+    # Parameters as loaded from a checkpoint are NumPy arrays (the live failure, 2026-11-30).
+    numpy_parameters = type(parameters)(*(np.asarray(p) for p in parameters))
+    gradient = connectome_input_gradient(model, numpy_parameters, values, frame)
 
     assert gradient.shape == values.shape
 

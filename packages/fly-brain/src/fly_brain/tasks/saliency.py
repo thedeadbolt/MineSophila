@@ -94,6 +94,9 @@ def connectome_input_gradient(
     the clip (T, ports), through the whole clip's dynamics (no truncation)."""
     values = jnp.asarray(port_values, jnp.float32)[None]
     mask = jnp.ones(values.shape[:2], bool)
+    # A checkpoint loads as NumPy arrays; the dynamics index them with traced indices (per-type
+    # parameters), which only JAX arrays accept, as ``jit`` arranges for normal evaluation.
+    parameters = jax.tree.map(jnp.asarray, parameters)
     apply = partial(_apply_truncated, model=model, truncation_steps=values.shape[1])
 
     def logit(v: jax.Array) -> jax.Array:
