@@ -1014,3 +1014,12 @@ The user asked Claude to decide these.
     - The level-1 extra seeds and the doubling check move to the end.
 - **Level 3's port merge was killed by systemd-oomd** (28 GB plus 24 GB of swap, beside two
   games). The merges now run after the live runs, with nothing else running.
+- **Fix (05:07, 55efc30): systemd-oomd killed level 3's training run in its final
+  evaluation.**
+  - **When:** at 05:03, after all 1,500 steps and after the trained checkpoint was saved.
+  - **Why:** the padded training arrays were still held while the padded validation and test
+    sets were built. Peak 40.8 GB plus 34 GB of swap, memory pressure over 80% for 30 s.
+  - **The fix:** the training command now releases the training arrays before evaluating. This
+    changes memory only; the model, the weights and the scoring are unchanged.
+  - **The restart:** the chain resumed from the step-1,500 partial checkpoint. The resume logic
+    redoes the last step once, so level 3 has 1,501 updates. That is recorded with its result.
