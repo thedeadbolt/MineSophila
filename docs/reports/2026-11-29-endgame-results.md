@@ -342,6 +342,34 @@ The failure examples are the three collapsed clips. Their frames are in
   - `diagnose-perception` (detection by floor, distance and size) follows on the finished runs.
 - **Decision 11:** nothing changes. E7 runs the same policies on seeds 1001–1003.
 
+**Why the connectome misses: the floor.** Source:
+`runs/live-final/l1-connectome-s777/diagnosis/report.md` (`diagnose-perception`).
+- The percepts are the run's own reports, at its live threshold.
+- The floor groups are k-means colour clusters of the floor in the fly-eye image (R1–6, R7,
+  R8), fit on the level-1 training frames; F0 is the darkest.
+
+| Floor (fly-eye colour) | In-view ticks | Detected | False alarms | Training frames (share) |
+|---|---|---|---|---|
+| F0 (11,7,11), darkest | 245 | **100%** | **100%** (41 ticks) | 14% |
+| F2 (33,9,38), dark brown | 45 | **87%** | — | 10% |
+| F1 (32,9,29) | 178 | 5% | 0% | 14% |
+| F3 (55,30,54) | 881 | 12% | 0% | 33% |
+| F4 (93,50,82) | 668 | 5% | 0% | 13% |
+| F7 (169,102,170), brightest | 342 | **0%** | 0% | 13% |
+
+**Reading:**
+- On the darkest floor the readout answers "honey" on every tick, whether the honey is in view
+  or not. That is not a detection.
+- On the dark brown floor (dirt) it detects: the user saw it head straight for the honey.
+- On mid and bright floors it is close to blind, though those floors are well represented in
+  training (F3 is 33% of the training frames).
+- **Hypothesis, not tested:** the trained VPN readout mostly reports how dark the scene is,
+  plus a bright blob on a dark ground, rather than the honey as an object.
+- Live detection and bearing are much worse than offline (detection 12–17% per distance band
+  against 42–76% offline). The live bearing is scored on every in-view tick, including the
+  many undetected ones, so its error is large (26–51° median).
+
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
