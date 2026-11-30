@@ -53,12 +53,12 @@ this package.
 | M7 | Movement actions and environment completion | M2–M6 | Exit gate passed; [findings](m7-movement-actions.md), ADR 0014 |
 | M8 | Dataset inspector and exact replay | M4–M7 | Exit gate passed; [findings](m8-inspector-and-replay.md), ADR 0015 |
 | M9 | Acceptance matrix and production pilot | M0–M8 | Exit gate passed; [findings](m9-acceptance.md) |
-| M10 | Phase-1 production datasets | M9 | Planned |
+| M10 | Phase-1 production datasets | M9 | Not run: no production run is recorded; the fly brain trained on clip datasets made per experiment instead ([config map](../../fly-brain/configs/README.md)) |
 | M11 | Animal-like control: lock-step continuous commands, one frame per tick | M7, M9 | Exit gate passed; [findings](m11-animal-like-control.md), ADR 0018 |
 | M12-1 | Fast and parallel generation | M10, M11 | Exit gate passed; [findings](m12-1-fast-parallel-generation.md), ADR 0022 |
-| M12-2 | Motion clips generated through that control, and the first teacher | M12-1 | In progress: pilot to rerun with the edge-aware teacher; ADR 0023 |
-| M13 | Level-6 active-search environment and teacher episodes | M11, M12 | Planned |
-| M14 | Live adapter for the fly brain | M13 | Planned |
+| M12-2 | Motion clips generated through that control, and the first teacher | M12-1 | Built and used for every clip dataset the fly brain trained on; the 1,000-clip gate pilot over levels 1–5 was not run (level 5 last piloted in the third pilot); [findings](m12-2-motion-clips.md), ADR 0023 |
+| M13 | Level-6 active-search environment and teacher episodes | M11, M12 | Not built: the final evaluation runs live on the existing levels ([endgame](../../../docs/issues/endgame/README.md), ADR 0038) |
+| M14 | Live adapter for the fly brain | M13 | Covered outside this package: fly-brain's live loop (`fly_brain.live`) runs the brain through the control protocol, with DAgger and evaluation episodes on unseen scenes |
 
 ### M0 — Minecraft 26.3 rendering feasibility
 
