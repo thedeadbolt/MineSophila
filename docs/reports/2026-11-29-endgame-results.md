@@ -819,6 +819,33 @@ dashed, in its own colour.
   77.6% and 8.5° (+0.74).
 - **Decision 11:** reported as is. Level 4's live runs use this model (started 16:14).
 
+## P3: live runs, level 4 (development seed 777; held-out seeds 1001–1003), with the floor control
+
+**Protocol:** E6/E7's: 20 scenes per seed, started turned 90°, at most 200 steps.
+- **Frozen policies:**
+  - connectome `p2-l4-full`, CNN `l4-eye-s0`, the oracle;
+  - end-to-end `level4-cnn/cnn-gru-eye-fly-s0` (trained on level 4 with this fly's eye map);
+  - the floor, `blind-rules-level4-final` (decision 16).
+- **Sessions:** level 4's live pair and the floor control ran as four games at once, each in its
+  own game folder (decision 18).
+- **Not run:** 6 scenes, the same for every policy, so the comparison is paired on 54
+  held-out scenes.
+
+| Policy | Seed 777 | Held out: reached | 95% Wilson | Per seed (1001 / 1002 / 1003) | Median steps (successes) | Left arena | Not run |
+|---|---|---|---|---|---|---|---|
+| Blind + rules (floor) | 2/20 | **5/54** (9%) | 4–20% | 1/16 / 1/18 / 3/20 | 90 | 3 | 6 |
+| Connectome eyes + CNN walls + rules | 4/20 | **16/54** (30%) | 19–43% | 7/16 / 4/18 / 5/20 | 66.0 | 3 | 6 |
+| Fly-eye CNN + rules | 12/20 | **30/54** (56%) | 42–68% | 10/16 / 11/18 / 9/20 | 67.0 | 1 | 6 |
+| Oracle + rules (ceiling) | 10/20 | **39/54** (72%) | 59–82% | 12/16 / 14/18 / 13/20 | 44 | 0 | 6 |
+| End-to-end CNN + GRU (trained on level 4) | 11/20 | **33/54** (61%) | 48–73% | 11/16 / 12/18 / 10/20 | 55 | 6 | 6 |
+
+**Reading:**
+- Searching alone reaches 9%; perfect perception with the same controller reaches 72%, so level
+  4's structures cost the controller about a quarter.
+- **The connectome eyes reach 30%:** above the floor, below the CNN eyes (56%).
+- **End-to-end (61%) is level 4's best learned policy,** the only level where it passes the CNN
+  + rules policy.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and

@@ -134,3 +134,4 @@ Without E and F, everything is done by about 19:40.
   3. the full brain: training (400 steps, about 1.5–2.5 h), gate and live runs, until about
      00:00;
   4. the per-edge ablation (`endgame-ablation2`), about 00:00 → 05:30.
+- **18:30, pulled forward:** the full-brain port parts (`endgame-full-brain-parts`, CPU) run beside the last 3 games. The merge still waits for the games.
