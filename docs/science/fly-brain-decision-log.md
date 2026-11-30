@@ -956,3 +956,12 @@ The user asked Claude to decide these.
   failed (`need at least one array to concatenate`). That made the first hold test fail. Live
   now builds the head only when the run has action components, as training does. The hold
   test is rerun.
+- **Operational (2026-11-29 21:30 → 11-30 00:30): live runs need a connected monitor.**
+  - **What happened:** with every display output disconnected (the monitor off), the game
+    could not open a window (`Unable to initialize SDL: no displays`). E6's first two runs
+    failed, and the GPU sat idle about 3 h until the screen was back.
+  - **The restart:** a watcher unit waited for a connected output, set the failed folders
+    aside (`.no-display-2130`) and restarted queue C.
+  - **Mitigation:** an idle/sleep inhibitor (`endgame-inhibit`) holds during the live runs.
+  - **Meanwhile:** the level-2/4 conversions finished at 22:46. The connectome ports for
+    levels 3, 2 and 4 are being derived on the CPU during E6/E7 (P2 preparation).
