@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -58 1120 545" width="1120" height="545" role="img" aria-label="MineSophila: repository packages">
+<style>
+text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.background { fill: #10140f; }
+.heading { fill: #e6ecdf; font-size: 20px; font-weight: 650; }
+.caption { fill: #9ba992; font-size: 12px; }
+.boundary rect { fill: #111610; fill-opacity: .28; stroke: #64725c; stroke-dasharray: 7 5; stroke-width: 1; }
+.boundary text { font-size: 11px; fill: #b6c1ad; letter-spacing: .025em; }
+.edge path { fill: none; stroke: #b9c3b2; stroke-width: 1.3; }
+.edge.dashed path { stroke-dasharray: 5 4; }
+.edge text { fill: #c0cbb7; font-size: 11px; text-anchor: middle; stroke: #10140f; stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+.body { fill: #1a231b; stroke-opacity: .8; stroke-width: 1.2; }
+.rim { stroke-opacity: .65; fill: none; stroke-width: 1; }
+.title { font-weight: 650; letter-spacing: -.02em; text-anchor: middle; }
+.type { fill: #9ba992; text-anchor: middle; }
+.description { fill: #d0d8c6; text-anchor: middle; }
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#b9c3b2" stroke-width="1.4"/></marker></defs>
+<rect class="background" x="-10" y="-58" width="1120" height="545"/>
+<text class="heading" x="15" y="-30">MineSophila: repository packages</text>
+<text class="caption" x="15" y="-12">Package view · solid arrows are declared Python dependencies; the Java mod is linked at run time</text>
+<g class="boundary"><rect x="10" y="5" width="1080" height="440"/><text x="23" y="26">MineSophila repository  [Four packages]</text></g>
+<g class="boundary"><rect x="30" y="40" width="715" height="390"/><text x="43" y="61">uv workspace  [Three Python packages]</text></g>
+<g class="edge"><path d="M330 200 V240 H195 V300" marker-end="url(#arrow)"/><text x="195" y="265"><tspan x="195" dy="0">declares dependency on</tspan></text></g>
+<g class="edge"><path d="M440 200 V240 H575 V300" marker-end="url(#arrow)"/><text x="575" y="265"><tspan x="575" dy="0">declares dependency on</tspan></text></g>
+<g class="edge dashed"><path d="M715 355 H775 V268 H820" marker-end="url(#arrow)"/><text x="945" y="370"><tspan x="945" dy="0">controls simulator</tspan><tspan x="945" dy="14">local TCP · runtime link</tspan></text></g>
+<g transform="translate(245,90)"><title>fly-brain · Package: Python / JAX · Models, training and evaluation. Perception adapters + navigation</title><rect class="body" style="stroke:#c4a0ed" width="280" height="110" rx="3"/><text class="title" style="fill:#c4a0ed" x="140" y="27" font-size="18"><tspan x="140" dy="0">fly-brain</tspan></text><text class="type" x="140" y="46" font-size="10.5">[Package: Python / JAX]</text><text class="description" x="140" y="68" font-size="12"><tspan x="140" dy="0">Models, training and evaluation</tspan><tspan x="140" dy="16">Perception adapters + navigation</tspan></text></g>
+<g transform="translate(55,300)"><title>fly-vision · Package: Python / NumPy / SciPy · Reusable eye encoding. Projection + sampling + spectral response</title><rect class="body" style="stroke:#8fcbb7" width="280" height="110" rx="3"/><text class="title" style="fill:#8fcbb7" x="140" y="27" font-size="18"><tspan x="140" dy="0">fly-vision</tspan></text><text class="type" x="140" y="46" font-size="10.5">[Package: Python / NumPy / SciPy]</text><text class="description" x="140" y="68" font-size="11.97"><tspan x="140" dy="0">Reusable eye encoding</tspan><tspan x="140" dy="16">Projection + sampling + spectral response</tspan></text></g>
+<g transform="translate(435,300)"><title>honey-factory-tools · Package: Python · Simulator client + dataset validation. Browser inspector + review tooling</title><rect class="body" style="stroke:#d4c5a7" width="280" height="110" rx="3"/><text class="title" style="fill:#d4c5a7" x="140" y="27" font-size="18"><tspan x="140" dy="0">honey-factory-tools</tspan></text><text class="type" x="140" y="46" font-size="10.5">[Package: Python]</text><text class="description" x="140" y="68" font-size="12"><tspan x="140" dy="0">Simulator client + dataset validation</tspan><tspan x="140" dy="16">Browser inspector + review tooling</tspan></text></g>
+<g transform="translate(820,205)"><title>honey-factory · Package: Java / Fabric / Gradle · Minecraft simulation and control. Scene generation + RGB / mask capture. Built outside the uv workspace</title><rect class="body" style="stroke:#e6b85c" width="250" height="125" rx="3"/><text class="title" style="fill:#e6b85c" x="125" y="27" font-size="18"><tspan x="125" dy="0">honey-factory</tspan></text><text class="type" x="125" y="46" font-size="10.5">[Package: Java / Fabric / Gradle]</text><text class="description" x="125" y="68" font-size="11.73"><tspan x="125" dy="0">Minecraft simulation and control</tspan><tspan x="125" dy="16">Scene generation + RGB / mask capture</tspan><tspan x="125" dy="16">Built outside the uv workspace</tspan></text></g>
+</svg>
