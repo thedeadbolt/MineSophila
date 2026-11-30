@@ -863,7 +863,8 @@ c6fae41).
 |---|---|---|---|---|
 | 2 | 0.008 | 0.026 (3.3×) | 0.014 (1.8×) | 0.013 (1.6×) |
 | 4 | 0.009 | 0.029 (3.2×) | 0.016 (1.8×) | 0.012 (1.3×) |
-| 1, 3 | pending: rerun after the fix (the first run passed NumPy parameters into the gradient) | | | |
+| 1 | 0.008 | 0.051 (6.6×) | 0.008 (1.0×) | 0.014 (1.8×) |
+| 3 | 0.008 | 0.031 (3.9×) | 0.021 (2.6×) | 0.011 (1.3×) |
 
 **Reading:**
 - The CNN's input sensitivity concentrates on the honey, at about 3× chance.
