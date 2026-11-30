@@ -597,6 +597,47 @@ could not set up are excluded; there were no starts beyond 16 blocks.
   pre-model, exploratory explanation (k-means; TP13). The gradient saliency
   (`runs/saliency`, tonight) is the post-model one.
 
+## E2, closed: the level-1 doubling check, and the level-2/4 curves (seed 0, decision 15)
+
+**Level 1, measured instead of extrapolated (decision 8).** Fly-eye CNN, seed 0, on the merged
+level-1 cache, with the same fixed 57 test scenes:
+- **203 scenes:** `runs/e2-curve-fly/l1-n203-s0`, a seeded subset;
+- **414 scenes (all):** `runs/perception-benchmark/l1-eye-s0`.
+
+| Train scenes | Detection (scene 95% CI) | False alarms | Balanced | Detection at 10–16 blocks | Azimuth |
+|---|---|---|---|---|---|
+| 203 | 98.5% (97.3–99.5) | 1.10% | 98.72% | 94.1% | 1.3° |
+| 414 | 98.9% (98.2–99.5) | 0.20% | 99.35% | 95.1% | 1.0° |
+
+- **Result:** doubling gained 0.63 points of balanced accuracy and 0.4 of detection, under
+  the rule's 1-point threshold.
+- **So:** level 1 was at its data plateau. The registered fit's "812 scenes" was an artefact
+  of the misfit, as decision 8 suspected. The connectome trained on the 414 scenes anyway.
+
+**Levels 2 and 4** (`runs/e2-curve-l2-l4/report/learning-curve.md`). Fly-eye CNN, seed 0, on
+nested subsets of each level's batch.
+- **Level 2** (60 test scenes):
+
+  | Train scenes | 25 | 50 | 100 | 211 |
+  |---|---|---|---|---|
+  | Balanced accuracy | 59.7% | 58.7% | 53.3% | 72.7% |
+
+  - Doubling from 211 is predicted to gain 2.6 points of balanced accuracy.
+  - The test set's precision (half-width) is 5.4 points, so: **enough.**
+- **Level 4** (50 test scenes, 230 scenes generated):
+
+  | Train scenes | 25 | 50 | 100 | 157 |
+  |---|---|---|---|---|
+  | Balanced accuracy | 58.6% | 60.6% | 67.5% | 69.0% |
+
+  - Doubling from 157 is predicted to gain 3.4 points.
+  - The precision is 7.5 points, so: **enough.**
+- **Caveats:**
+  - One seed per point, so the curves are noisier than levels 1 and 3's (three seeds).
+  - The thresholds are wide because the test sets are small. "Enough" here means more data
+    would not show at this test precision, not that the level is solved. Detection stays at
+    about 70–80%, limited by the task.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
