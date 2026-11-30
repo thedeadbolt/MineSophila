@@ -88,6 +88,22 @@ reason other than `ok`. The other reasons are `mask_misaligned`, `mask_missing_p
 a subject counts; earlier ones remain as history. A review root inside the dataset is
 refused, and so is any review once `dataset.json` changes.
 
+## Generation, clips and control
+
+These commands are described step by step in the honey-factory
+[operator guide](../honey-factory/docs/operating.md):
+
+| Command | What it does | Guide section |
+|---|---|---|
+| `generate` | Generate one dataset on several game instances, then merge their slices | [Several game instances](../honey-factory/docs/operating.md#several-game-instances) |
+| `merge-slices` | Merge the slices of one dataset into the dataset a single run writes | same |
+| `clip-report` | Summarise clip datasets: reach by clip type, falls, teacher failures, disk use | [Motion clips](../honey-factory/docs/operating.md#motion-clips) |
+| `acceptance-report` | Report on an acceptance folder of runs and datasets | [Acceptance runs](../honey-factory/docs/operating.md#7-acceptance-runs) |
+| `control-demo` | Drive the player through a running control server and log every step | [Drive the player from Python](../honey-factory/docs/operating.md#8-drive-the-player-from-python) |
+
+`honey_factory_tools.control` is the Python client of the
+[control protocol](../honey-factory/docs/control-protocol.md); `fly-brain`'s live runs use it.
+
 ## Development
 
 ```sh
