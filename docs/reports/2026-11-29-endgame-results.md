@@ -846,6 +846,33 @@ dashed, in its own colour.
 - **End-to-end (61%) is level 4's best learned policy,** the only level where it passes the CNN
   + rules policy.
 
+## Saliency: where each model looks (TP13, post-model explanation)
+
+**Source:** `runs/saliency/l<level>/saliency.{md,json,png}` (`saliency`, commits 5b4bbfc and
+c6fae41).
+- **Frames:** 24 test approach clips per level; the last frame with the honey in view.
+- **CNN maps:** the gradient of the presence logit with respect to the fly-eye image (Simonyan
+  et al. 2014), and Grad-CAM on the last convolution (Selvaraju et al. 2017).
+- **Connectome map:** the gradient of its presence readout with respect to every photoreceptor
+  input over the clip, carried back to the ommatidia through the linear input map and drawn on
+  the same raster.
+- **Score:** "on target" is the share of each map's mass within 10° of the true honey
+  direction. Chance is the share of the image that lies within those 10°.
+
+| Level | Chance | CNN gradient | CNN Grad-CAM | Connectome gradient |
+|---|---|---|---|---|
+| 2 | 0.008 | 0.026 (3.3×) | 0.014 (1.8×) | 0.013 (1.6×) |
+| 4 | 0.009 | 0.029 (3.2×) | 0.016 (1.8×) | 0.012 (1.3×) |
+| 1, 3 | pending: rerun after the fix (the first run passed NumPy parameters into the gradient) | | | |
+
+**Reading:**
+- The CNN's input sensitivity concentrates on the honey, at about 3× chance.
+- The connectome's is close to chance and, in the figures, spread over the lower visual field:
+  the floor. That is the post-model counterpart of the floor-brightness shortcut found by the
+  k-means analysis.
+- **Grad-CAM is coarse here:** a 4 × 8 grid after four stride-2 convolutions on 64 × 128. The
+  gradient maps are the primary visual.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
