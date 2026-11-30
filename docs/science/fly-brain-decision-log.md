@@ -982,3 +982,35 @@ The user asked Claude to decide these.
   - v2 (`work/2026-11-30-ports-by-part-v2.sh`) records the level's merged receptor cache,
     which those slices make up, and lists the parts under `port_parts`.
   - The port values are unchanged.
+- **Fix (00:48): parallel live sessions shared one game folder.**
+  - **The cause:** `--game-run-dir` defaults to `packages/honey-factory/build/run/liveControl`.
+    So worker 2's stop file ended queue C's connectome game at 13 of 20 episodes (00:46:48),
+    and the two games shared a connection file.
+  - **Runs set aside (`.shared-gamedir`) and rerun cleanly:** l1-connectome-s777,
+    l1-cnn-s1001, l1-cnn-s777, l1-oracle-s1001, l1-end-to-end-s1001. Validity cannot be proven
+    for runs that shared the folder.
+  - **The new setup:** `work/2026-11-30-live-pair.sh` gives each worker its own game folder
+    (`work/game-dirs/a-l<level>`, `b-l<level>`).
+    - Worker A runs the connectome policy;
+    - worker B runs the CNN, oracle and end-to-end policies;
+    - both on seeds 777 and 1001–1003.
+- **Decision 14 (00:55): levels 2–4 train for 1,500 steps, not 2,000.**
+  - **Evidence:** E4's mean loss over successive 500-step windows (`e4-full` report,
+    `loss_curve`):
+
+    | Steps | Mean loss | sd |
+    |---|---|---|
+    | 0–500 | 0.961 | 0.146 |
+    | 500–1000 | 0.822 | 0.081 |
+    | 1000–1500 | 0.733 | 0.069 |
+    | 1500–2000 | 0.763 | 0.106 |
+
+    The last 500 steps gained nothing; steps 1,000–1,500 still did.
+  - **Consequence:**
+    - About 2.6 h per level instead of 3.5 h.
+    - The same calibrated config; the calibration (ADR 0037) is from level 1's inputs, reused.
+    - The order is level 3, then 2, then 4, each followed by its gate, frozen policies and live
+      pair (`work/2026-11-30-after-live.sh`).
+    - The level-1 extra seeds and the doubling check move to the end.
+- **Level 3's port merge was killed by systemd-oomd** (28 GB plus 24 GB of swap, beside two
+  games). The merges now run after the live runs, with nothing else running.
