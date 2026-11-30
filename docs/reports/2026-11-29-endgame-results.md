@@ -433,6 +433,32 @@ The failure examples are the three collapsed clips. Their frames are in
 The MaleCNS connectome row per level is added as each P2 run finishes. Level 1: 64.8%
 detection, 18.9% false alarms, 7.3° (E4).
 
+## P2: the connectome perception on level 3
+
+**Source:** `runs/connectome-perception/p2-l3-full`, gate `p2-l3-gate.md`.
+- **Training:** the calibrated visual config, batch 10 × 128 frames, 1,500 steps (decision
+  14). With the OOM-resume it got 1,501 updates.
+- **Data:** level 3's 420 train scenes; tested on its 120 test scenes (51,414 frames).
+- **Cost:** about 2.4 h of training plus 0.8 h of evaluation; peak host memory 42.7 GB.
+- **Training loss** (log): 1.23 at step 50, about 0.8–0.9 later. Saturation stayed at 1% or
+  less.
+
+| Test, standard metrics | At the validation threshold (0.95) | At 0.5 | Gate |
+|---|---|---|---|
+| Detection | 47.5% | 69.1% | FAIL |
+| Detection 0–6 / 6–10 / 10–16 blocks | 47.4 / 50.5 / 43.1% | | FAIL |
+| False alarms | 48.0% | 73.2% | FAIL |
+| Balanced accuracy | **49.8%** | 47.9% | |
+| Median azimuth error | 12.5° | | FAIL (≤ 10°) |
+
+- **Reading:** on level 3 the connectome's honey readout is at chance. The threshold selected
+  on validation sits at the edge of the search (0.95), so the output carries no usable
+  information.
+  - The fly-eye CNN on the same level reaches 71.4% balanced and 69% detection; it fails E5
+    too.
+  - The RGB CNN reaches 79.1%.
+- **Decision 11:** reported as is. Level 3's live runs use this model.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
