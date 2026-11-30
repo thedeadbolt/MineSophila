@@ -403,6 +403,36 @@ The failure examples are the three collapsed clips. Their frames are in
   - the connectome got 10/20 on 777 and 38/60 held out;
   - no setting changed in between.
 
+## Offline benchmark: the CNN arms on every level (P1)
+
+**Source:** `runs/perception-benchmark/l<level>-{eye,rgb}-s0`, seed 0.
+- The same CNN architecture and budget for both arms (`perception-cnn-curve-v1`: 15,000 steps
+  × 64 frames, 3D head).
+- Each level's own caches, with the same scene splits for both arms.
+- **Fly-eye:** the receptor raster, 64 × 128 × 3 (R1–6, R7, R8, this fly's pale/yellow map).
+- **RGB:** the panorama downscaled by 20 (64 × 124 × 3), with no ommatidial resampling.
+- **Data per level:**
+  - level 1: v1 + top-up (414 train scenes);
+  - level 2: 211 train scenes;
+  - level 3: 420 train scenes;
+  - level 4: 157 train scenes (230 of 300 generated before the crash).
+- Threshold 0.5; standard metrics (ADR 0040). The RGB level-3 run predates the detected-only
+  yaw field, so that cell is empty.
+
+| Level | Model | Detection | 0–6 / 6–10 / 10–16 blocks | False alarms | Balanced | Azimuth, all in view | Azimuth, detected only | In-view / not-in-view frames |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Fly-eye CNN | 98.9% | 99.8 / 100.0 / 95.1 | 0.2% | 99.3% | 1.0° | 1.0° | 8453 / 17763 |
+| 1 | RGB CNN | 99.9% | 99.9 / 100.0 / 100.0 | 0.0% | 100.0% | 0.8° | 0.8° | 8453 / 17763 |
+| 2 | Fly-eye CNN | 78.3% | 88.2 / 72.3 / 61.3 | 32.9% | 72.7% | 10.1° | 7.6° | 8995 / 14586 |
+| 2 | RGB CNN | 87.4% | 94.5 / 86.7 / 70.3 | 27.8% | 79.8% | 3.8° | 3.2° | 8995 / 14586 |
+| 3 | Fly-eye CNN | 69.0% | 77.9 / 58.7 / 52.7 | 26.2% | 71.4% | 8.5° | 6.2° | 15547 / 35867 |
+| 3 | RGB CNN | 71.3% | 81.7 / 60.8 / 49.3 | 13.1% | 79.1% | 5.9° | nan° | 15547 / 35867 |
+| 4 | Fly-eye CNN | 69.4% | 70.9 / 66.5 / 67.6 | 31.4% | 69.0% | 9.9° | 7.9° | 7788 / 9947 |
+| 4 | RGB CNN | 82.1% | 86.3 / 77.0 / 72.4 | 27.0% | 77.6% | 6.3° | 5.1° | 7788 / 9947 |
+
+The MaleCNS connectome row per level is added as each P2 run finishes. Level 1: 64.8%
+detection, 18.9% false alarms, 7.3° (E4).
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
