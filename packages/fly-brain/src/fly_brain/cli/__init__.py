@@ -68,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
             return probe_clip_features_command(args)
         if args.command == "perception-gate":
             return perception_gate_command(args)
+        if args.command == "saliency":
+            from fly_brain.cli.saliency import saliency_command
+
+            return saliency_command(args)
         if args.command == "hold-test":
             return hold_test_command(args)
         if args.command == "learning-curve":

@@ -23,6 +23,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 from numpy.typing import NDArray
 
 CLEARANCE_RAYS = 18
@@ -104,16 +105,32 @@ class PerceptionOutputs:
     elevation_deg: NDArray[np.float32]  # positive up; 0 for a bearing-only model
 
 
-def _forward(parameters: PerceptionParameters, images: jax.Array) -> jax.Array:
-    values = images.astype(jnp.float32) / 255.0 - 0.5
+def conv_features(parameters: PerceptionParameters, images: ArrayLike) -> jax.Array:
+    """The last convolution's activations (N, h, w, channels), as Grad-CAM reads them."""
+    values = jnp.asarray(images).astype(jnp.float32) / 255.0 - 0.5
     for weights, bias in zip(parameters.conv_weights, parameters.conv_biases, strict=True):
         values = jax.lax.conv_general_dilated(
             values, weights, (2, 2), "SAME", dimension_numbers=("NHWC", "HWIO", "NHWC")
         )
         values = jax.nn.relu(values + bias)
+    return values
+
+
+def head_from_features(parameters: PerceptionParameters, features: ArrayLike) -> jax.Array:
+    """The raw outputs from the last convolution's activations."""
+    values = jnp.asarray(features)
     flat = values.reshape(values.shape[0], -1)
     feature = jax.nn.relu(flat @ parameters.feature_weights + parameters.feature_bias)
     return feature @ parameters.head_weights + parameters.head_bias
+
+
+def _forward(parameters: PerceptionParameters, images: ArrayLike) -> jax.Array:
+    return head_from_features(parameters, conv_features(parameters, images))
+
+
+def presence_logit(parameters: PerceptionParameters, images: ArrayLike) -> jax.Array:
+    """The "honey seen" logit per image (raw output 0), for saliency."""
+    return _forward(parameters, images)[:, 0]
 
 
 _FORWARD = jax.jit(_forward)

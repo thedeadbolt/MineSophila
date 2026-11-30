@@ -113,6 +113,20 @@ def build_parser() -> argparse.ArgumentParser:
     hold.add_argument("--clips", type=int, default=20)
     hold.add_argument("--hold", type=int, default=140)
     hold.add_argument("--out", required=True, type=Path)
+    saliency = commands.add_parser(
+        "saliency",
+        help="TP13: gradient saliency and Grad-CAM of the CNN, the connectome's gradient",
+    )
+    saliency.add_argument("--cnn", required=True, type=Path, help="a train-perception run")
+    saliency.add_argument("--connectome", required=True, type=Path, help="a connectome run")
+    saliency.add_argument("--eye-cache", required=True, type=Path, help="the CNN's eye-image cache")
+    saliency.add_argument("--port-cache", required=True, type=Path, help="the connectome's ports")
+    saliency.add_argument("--connectome-root", required=True, type=Path)
+    saliency.add_argument("--layout-cache", type=Path, help=LAYOUT_CACHE_HELP)
+    saliency.add_argument("--clips", type=int, default=24)
+    saliency.add_argument("--figure-rows", type=int, default=6)
+    saliency.add_argument("--near-deg", type=float, default=10.0)
+    saliency.add_argument("--out", required=True, type=Path)
     curve = commands.add_parser(
         "learning-curve", help="endgame E2: scenes needed per level from train-perception runs"
     )

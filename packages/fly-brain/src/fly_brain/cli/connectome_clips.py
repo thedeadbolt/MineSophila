@@ -54,6 +54,7 @@ from fly_brain.connectome import (
     BrainState,
     ConnectomeGraph,
     NetworkComponent,
+    ReceptorInputMap,
 )
 from fly_brain.connectome.calibration import (
     calibration_factors,
@@ -683,13 +684,16 @@ class _TrainedRun:
     parameters: BrainParameters
     report: dict[str, Any]
     dataset: CachedClipDataset
+    input_map: ReceptorInputMap | None = None
 
 
 def _trained_run(args: argparse.Namespace) -> _TrainedRun:
     """A trained run folder's model and parameters, with its port cache checked against it."""
     model_config, transitions, _ = load_connectome_clip_config(args.run_dir / "config.json")
     layout = sensor_layout(args.layout_cache)
-    graph, _, components, _, compiler = build_connectome(layout, args.connectome_root, model_config)
+    graph, _, components, input_map, compiler = build_connectome(
+        layout, args.connectome_root, model_config
+    )
     brain = compiler.compile()
     model = ConnectomeClipModel(brain, transitions, readout_signal=model_config.readout_signal)
     if model_config.action_components:
@@ -709,6 +713,7 @@ def _trained_run(args: argparse.Namespace) -> _TrainedRun:
         BrainParameters(**cast(Any, values)),
         trained,
         dataset,
+        input_map,
     )
 
 
