@@ -1051,3 +1051,12 @@ The user asked Claude to decide these.
     hour.
   - **Offline floors, analytic:** a classifier that knows only the base rate has 50% balanced
     accuracy; a uniformly random bearing has a median azimuth error of 90°.
+- **Decision 18 (11-30 14:15, the user: run as much in parallel as possible): slot plan.**
+  - **The floor control runs beside level 4's live pair: four games at once.**
+    - GPU memory: about 3.4 GB for the pair and about 3 GB for the two blind games, under 8.6 GB.
+    - RAM: about 25–30 GB.
+  - **The saliency moves to the GPU, after the games.** Beside four games it would need about
+    25 GB more RAM than is free. On the GPU it covers all four levels instead of two.
+  - **Level 4's floor diagnoses** run on the CPU beside the saliency.
+  - Each live worker keeps its own game folder (`floor-{a,b}-l<level>`).
+  - The slot table is in `DEADLINE.md`.

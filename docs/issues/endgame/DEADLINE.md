@@ -107,3 +107,21 @@ runs done tonight, about 20:00; Tuesday is buffer.
 - **Still to come:** the level-4 diagnoses, after its live runs.
 - **Decision 16, floor control:** blind + rules on levels 1–4 (`endgame-floor`), after level 4's
   live runs, about 19:30–20:30.
+
+## Slot plan, 2026-11-30 14:15 (decision 18: as much in parallel as each slot allows)
+
+**Resource budget:** GPU 8.6 GB, RAM 46 GB.
+- Connectome training or evaluation: about 6.3 GB GPU and 35–45 GB RAM. Exclusive.
+- One game with its perception: about 1.5–1.7 GB GPU and about 6 GB RAM.
+- Saliency: about 25 GB RAM on the CPU; much less on the GPU.
+
+| Slot (approx.) | GPU | Beside it (GPU / CPU) | Units |
+|---|---|---|---|
+| A: now → 16:00 | level-4 connectome training | nothing heavy (no RAM or GPU headroom) | `endgame-after-live2` |
+| B: 16:00 → 16:20 | level-4 evaluation, then its gate | — | `endgame-after-live2` |
+| C: 16:20 → ~19:00 | **four games:** level-4 live pair (connectome; CNN, oracle, end-to-end) + floor control (blind + rules, levels 1–4, two workers) | — | `endgame-after-live2`, `endgame-floor2` |
+| D: ~19:00 → ~19:40 | saliency, levels 1, 3, 2, 4 (under the GPU lock) | level-4 floor diagnoses (CPU); `final.sh` closing steps (CPU) | `endgame-saliency-gpu`, `endgame-diagnose-l4`, `endgame-final` |
+| E: ~19:40 → ~00:00 (if the user says go) | per-edge MaleCNS ablation, level 1: training, then evaluation | — | to be queued |
+| F: ~00:00 → ~01:00 (optional) | per-edge gate and its live runs, level 1 | — | to be queued |
+
+Without E and F, everything is done by about 19:40.
