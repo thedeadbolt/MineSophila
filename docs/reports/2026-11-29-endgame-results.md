@@ -897,6 +897,44 @@ pooled over the held-out seeds.
   far less than the CNN's. Its position between the floor and the ceiling is the quantitative
   version of the result.
 
+## The full fly connectome steering the fly (decision 20), level 1: offline
+
+**Source:** `runs/connectome-perception/full-brain-l1` (85,217 neurons).
+- **Vision:** E4's, frozen and transferred exactly: all 9,253 pairs, all 83,284 neurons, and
+  all 410 types' calibrated dynamics.
+- **Central circuits from stage 2:** compass, central-complex steering, goal circuit, collision
+  relays, 12 descending steering neurons (the action head), and 224 neurons in the clearance
+  readout.
+- **Training:** 400 steps at batch 6 (the largest that fits 8 GB) on level 1 v1 (203 train
+  scenes; the merged cache did not fit in RAM), seed 0. Loss 1.97 → 1.40. 1.0 h; peak host
+  memory 43 GB.
+
+**Honey perception** (test, at the validation threshold 0.36): detection 81.7%, false alarms
+35.1%, balanced accuracy 73.3%, azimuth 8.1°, 3D 11.6°. That is about E4's (72.9% balanced):
+the vision is E4's frozen circuit with a relearned readout.
+
+**Walls and drops, from its own circuits (clearance readout):**
+- "blocked ahead" AUC 0.997, balanced accuracy 79.3%;
+- wall-distance error 0.27 blocks, drop-distance error 0.58 blocks.
+
+**Steering** (descending neurons → turn and forward commands, against the teacher, 25,084
+test frames):
+
+| | Full brain | Constant baseline (the mean command) |
+|---|---|---|
+| Turn-rate error (mean absolute) | 3.592 | 3.591 |
+| Forward-speed error | 0.278 | 0.265 |
+| Turn direction agreement | 63% | — |
+| …on frames where the teacher switches direction | 50% (chance) | — |
+
+**Reading:**
+- The full brain's steering output is no better than a constant command. Its perception (honey
+  from E4's vision; walls from its own collision circuits) works, but in 400 steps the central
+  circuit did not learn to turn it into steering.
+- Its only output path is 12 descending neurons with a linear map. This is the same failure
+  mode the earlier staged-vision model showed (8/20 live).
+- The live runs (seeds 777 and 1001–1003) show what this does in behaviour.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
