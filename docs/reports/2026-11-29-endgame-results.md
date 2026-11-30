@@ -935,6 +935,30 @@ test frames):
   mode the earlier staged-vision model showed (8/20 live).
 - The live runs (seeds 777 and 1001–1003) show what this does in behaviour.
 
+## The full fly connectome steering the fly (decision 20), level 1: live
+
+**Source:** `runs/live-final/l1-full-brain-s<seed>`, policy
+`end-to-end-full-connectome-level1.json`, E6/E7 protocol (turned 90°, at most 200 steps).
+
+| | Seed 777 | Held out (1001–1003) |
+|---|---|---|
+| Reached | 0/20 | **1/60 (2%)** |
+| Left the arena | 16 | 38 (63%) |
+| Episodes with wall contact | 0 | 0 |
+| Median episode length (steps) | 127.5 | 140.5 |
+
+- **Reading:** the full brain does not navigate.
+  - It reaches the honey in 1 of 60 held-out episodes, below the blind floor's 14/60.
+  - It walks out of the arena in most episodes. Its own clearance readout detects drops offline
+    (AUC 0.997), but that readout is not the steering path; the descending-neuron output never
+    learned beyond the mean command.
+- **For the talk:**
+  - The full connectome gets vision in (E4's perception, frozen) and senses walls in its
+    collision circuits.
+  - Learning the vision-to-steering link through the descending neurons failed at this budget
+    (400 steps), as the staged model did before.
+  - That is why the endgame put the connectome in the perception role, with a fixed controller.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
