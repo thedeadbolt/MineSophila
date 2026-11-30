@@ -1,5 +1,9 @@
 # Fly-brain audit (issue tree)
 
+> **Historical (2026-11-26).** The fixes below were made; the fb-threshold model this audit
+> examined was later replaced (see the [approach tree](../fly-brain-approach/README.md) and the
+> [endgame](../endgame/README.md)). Line numbers refer to the commit named below.
+
 An audit of the fly-brain connectome model on 2026-11-26, after the hard reset of 2026-11-25
 (`docs/science/fly-brain-decision-log.md`). The agreed plan: the fb-threshold connectome
 (`configs/connectome-clips-central-complex-actions-fb-threshold-v1.json`) with raw receptor

@@ -1,5 +1,9 @@
 # Reliable navigation on level 3 (issue tree)
 
+> **Closed by the endgame (2026-11-28).** A became [ADR 0038](../../adr/0038-modular-navigation.md)
+> and the design of the [endgame](../endgame/README.md). B, C and D were not pursued: the endgame plan admits no
+> work outside it.
+
 Opened on 2026-11-28. On level 1 the CNN + GRU on the fly-eye image reaches the honey live in
 19/20 episodes. On level 3 (walls, look-alikes, hidden honey) it reaches 4/20, and offline it
 barely beats the blind model.

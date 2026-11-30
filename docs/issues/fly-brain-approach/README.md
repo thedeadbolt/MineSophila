@@ -1,5 +1,9 @@
 # Fly-brain approach audit (issue tree)
 
+> **Superseded (2026-11-27).** Followed by the [vision-to-steering tree](../fly-brain-vision-steering/README.md),
+> then the [endgame](../endgame/README.md). The model these issues addressed (the end-to-end fb-threshold
+> connectome) is not part of the final comparison. Statuses below are as last recorded.
+
 Opened on 2026-11-26 from `docs/reports/2026-11-26-approach-audit.md`: what stands between
 the honest model (raw receptors, no frontend, retinotopic eye) and a fly that recognises the
 honey, goes to it, finds a way round obstacles and finds honey it cannot see. Each issue
