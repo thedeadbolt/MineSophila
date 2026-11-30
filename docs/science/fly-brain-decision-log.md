@@ -965,3 +965,20 @@ The user asked Claude to decide these.
   - **Mitigation:** an idle/sleep inhibitor (`endgame-inhibit`) holds during the live runs.
   - **Meanwhile:** the level-2/4 conversions finished at 22:46. The connectome ports for
     levels 3, 2 and 4 are being derived on the CPU during E6/E7 (P2 preparation).
+- **Decision 13 (11-30 00:40, the user): live sessions run in parallel from now on**
+  (`work/2026-11-30-live-worker2.sh` beside queue C).
+  - **Why:** to make the deadline after the 3-hour display outage. The rule "one GPU job at a
+    time" is relaxed for live runs only.
+  - **Measured headroom:** one game plus the connectome's live inference uses 2.2 of the 8 GB
+    of GPU memory.
+  - **Why results should not change:** the controller steps the game tick by tick, so a
+    slower game gives the same episodes. This was not tested beforehand (the user chose to skip
+    the test). Episode statistics are compared across the two workers afterwards.
+  - **The split:** queue C runs E6 (seed 777, 4 policies), then E7's connectome runs. Worker 2
+    runs E7's CNN, oracle and end-to-end runs on seeds 1001–1003. Queue C skips any run that
+    already has a summary.
+- **Fix:** the per-part port merge refused parts whose `receptor_cache` provenance named
+  different slices.
+  - v2 (`work/2026-11-30-ports-by-part-v2.sh`) records the level's merged receptor cache,
+    which those slices make up, and lists the parts under `port_parts`.
+  - The port values are unchanged.
