@@ -1023,3 +1023,19 @@ The user asked Claude to decide these.
     changes memory only; the model, the weights and the scoring are unchanged.
   - **The restart:** the chain resumed from the step-1,500 partial checkpoint. The resume logic
     redoes the last step once, so level 3 has 1,501 updates. That is recorded with its result.
+- **Decision 15 (11-30 11:05, the user; the deadline is now 12-01 24:00): one seed only, and
+  P4 items 1 and 3.**
+  - **Item 1, the end-to-end CNN + GRU for levels 2 and 4:**
+    - trained on the CPU, seed 0, with levels 1 and 3's config, on the current fly-eye caches
+      (`runs/level{2,4}-cnn/cnn-gru-eye-fly-s0`);
+    - run live with the other policies: level 4 inside its pair, level 2 afterwards.
+  - **Item 3, the level-2/4 learning curves:** seed 0, at 25, 50, 100 and all train scenes
+    (`runs/e2-curve-l2-l4`).
+  - **Dropped:** the extra CNN seeds 1–2, on level 1 and on levels 2–4. The E2 doubling check
+    keeps seed 0 only (`runs/e2-curve-fly/l1-n203-s0` against `l1-eye-s0`).
+  - **Not done:** retraining the level-1/3 end-to-end models on the current eye map.
+    - Those models were trained before E1c; the mismatch is a stated limitation.
+    - Expected effect, small: level 1 already reaches 57/60. Level 3's model scored 4/20 even
+      on its own matched map during development.
+  - **Scripts:** `work/2026-11-30-e2e-l2-l4.sh` (CPU, running) and `work/2026-11-30-final.sh`.
+    The final script stops the after-live chain before its level-1 extra seeds.
