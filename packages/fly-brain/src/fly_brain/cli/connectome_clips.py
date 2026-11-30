@@ -493,6 +493,11 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         parameters._asdict(),
         {"status": "trained; evaluation pending", "git_revision": git_revision()},
     )
+    # Release the padded training arrays before evaluating: on level 3 (250k frames) holding
+    # them beside the padded validation and test sets thrashed swap until systemd-oomd killed
+    # the run (endgame P2, 2026-11-30).
+    train_clips, train_frames = train.sequences, int(np.count_nonzero(train.time_mask))
+    del train, train_actions, train_clearance
     validation_prediction = model.run(parameters, validation.features, validation.time_mask)
     threshold = select_temporal_threshold(validation_prediction, validation)
     test_prediction = model.run(parameters, test.features, test.time_mask)
@@ -565,8 +570,8 @@ def _train_connectome_clips_into(args: argparse.Namespace) -> int:
         },
         "training": {
             **asdict(training_config),
-            "clips": train.sequences,
-            "frames": int(np.count_nonzero(train.time_mask)),
+            "clips": train_clips,
+            "frames": train_frames,
             "clip_draws": training_config.steps * training_config.batch_size,
             # Audit 8: the labelled frame share of each clip type, and the loss shares used.
             "frame_share_by_clip_type": dataset.clip_type_frame_shares(
