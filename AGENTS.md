@@ -3,6 +3,10 @@
 Python workspace and Fabric mod in one repository.
 
 - `packages/fly-vision`: Python uv workspace member, `src/` layout, `uv_build` backend.
+- `packages/fly-brain`: Python uv workspace member (JAX), `src/` layout, `uv_build` backend;
+  the `fly-brain` command. Experiment configs are in `packages/fly-brain/configs/`.
+- `packages/honey-factory-tools`: Python uv workspace member, `src/` layout, `uv_build`
+  backend; the `honey-factory-tools` command (dataset validation, inspector, generation, control).
 - `packages/honey-factory`: Java 25 Fabric mod for Minecraft 26.3, outside the uv workspace.
   Gradle downloads Java 25 as specified in `gradle/gradle-daemon-jvm.properties`.
 - `tests/<package>/`: package tests, including Java under `tests/honey-factory/java/`.
