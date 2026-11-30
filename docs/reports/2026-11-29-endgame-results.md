@@ -761,7 +761,7 @@ every in-view test frame (ADR 0040 `angular_error_deg`).
 | 1 | 8,453 | 19.3° | 19.3° | 10.0° (skill +0.48) | 1.6° (+0.92) | 1.2° (+0.94) |
 | 2 | 8,995 | 20.4° | 15.0° | 16.7° (−0.12) | 11.2° (+0.25) | 5.0° (+0.66) |
 | 3 | 15,547 | 25.1° | 24.5° | 20.4° (+0.17) | 11.7° (+0.52) | 8.2° (+0.66) |
-| 4 | 7,788 | 34.5° | 32.4° | pending (P2 level 4) | 14.0° (+0.57) | 8.5° (+0.74) |
+| 4 | 7,788 | 34.5° | 32.4° | 21.8° (+0.33) | 14.0° (+0.57) | 8.5° (+0.74) |
 
 **Reading:**
 - **Level 1:** the connectome carries real 3D direction (+0.48). Its azimuth adds nothing
@@ -796,6 +796,28 @@ dashed, in its own colour.
   have one seed per point.
 - **Levels 1 and 3 used the old eye map; levels 2 and 4 the current one.** The map changes the
   R7/R8 subtype of 374 of 1,726 ommatidia, not the scenes.
+
+## P2: the connectome perception on level 4
+
+**Source:** `runs/connectome-perception/p2-l4-full`, gate `p2-l4-gate.md`.
+- **Training:** the calibrated visual config, batch 10 × 128 frames, 1,500 steps.
+- **Data:** level 4's 157 train scenes (230 of 300 were generated before the crash); tested on
+  50 test scenes (7,788 in-view and 9,947 not-in-view frames).
+- **Cost:** 2.8 h in total; peak host memory 35.6 GB. Final loss 0.72; saturation 0–1%.
+
+| Test, standard metrics | At the validation threshold (0.525) | At 0.5 |
+|---|---|---|
+| Detection | 61.6% | 64.0% |
+| Detection 0–6 / 6–10 / 10–16 blocks | 62.5 / 64.9 / 52.4% | |
+| False alarms | 39.0% | 41.4% |
+| Balanced accuracy | **61.3%** | 61.3% |
+| Median azimuth / elevation / 3D error | 15.0° / 9.4° / 21.8° | |
+
+- **The gate:** fails detection and false alarms. The azimuth check fails too (15.0° > 10°).
+- **3D direction:** 21.8° against the blind best constant of 32.4°, a skill of +0.33.
+- **For comparison:** the fly-eye CNN reaches 69.0% balanced and 14.0° (+0.57); the RGB CNN
+  77.6% and 8.5° (+0.74).
+- **Decision 11:** reported as is. Level 4's live runs use this model (started 16:14).
 
 ## Rulings made along the way
 

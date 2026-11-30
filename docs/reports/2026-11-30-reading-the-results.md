@@ -14,7 +14,7 @@ detection / false alarms.
 |---|---|---|---|---|
 | Fly-eye CNN | 99% / 0.2% | 78% / 33% | 69% / 26% | 69% / 31% |
 | RGB CNN | 100% / 0.0% | 87% / 28% | 71% / 13% | 82% / 27% |
-| Connectome (MaleCNS) | 65% / 19% | 91% / 62% | 47% / 48% | pending |
+| Connectome (MaleCNS) | 65% / 19% | 91% / 62% | 47% / 48% | 62% / 39% |
 
 **Table 2: navigation, live.** Does the fly reach the honey? Held-out episodes reached
 (seeds 1001–1003).
@@ -100,7 +100,7 @@ predicted and the true honey direction.
 | 1 | 19.3° | 10.0° (+0.48) | 1.6° (+0.92) | 1.2° (+0.94) |
 | 2 | 15.0° | 16.7° (−0.12) | 11.2° (+0.25) | 5.0° (+0.66) |
 | 3 | 24.5° | 20.4° (+0.17) | 11.7° (+0.52) | 8.2° (+0.66) |
-| 4 | 32.4° | pending | 14.0° (+0.57) | 8.5° (+0.74) |
+| 4 | 32.4° | 21.8° (+0.33) | 14.0° (+0.57) | 8.5° (+0.74) |
 
 **Azimuth must be judged off-axis,** where the blind guess fails: 59–78° error on frames with
 \|azimuth\| ≥ 20–30°. That breakdown is pending.
