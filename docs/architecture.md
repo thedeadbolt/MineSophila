@@ -37,7 +37,24 @@ through fly-vision's eye and caches the receptor values; models train on those c
 fly-brain connects to the mod's control server through `honey_factory_tools.control`, samples
 each new frame through the same eye and sends back one command per tick.
 
+### C4 views
+
+The same structure as [C4](https://c4model.com/) diagrams, exported from the presentation's
+architecture maps ([how they are made](diagrams/c4/README.md)). The running system, as
+containers:
+
+![MineSophila running system: the Minecraft mod, the Python agent (fly eye, perception models, navigation policy) and the inspection tools, with the data each link carries](diagrams/c4/system.svg)
+
+The repository's four packages and their declared dependencies:
+
+![The four packages: fly-brain depends on fly-vision and honey-factory-tools; honey-factory-tools controls the Java mod over local TCP](diagrams/c4/packages.svg)
+
+Each package section below opens with its component view.
+
 ## fly-vision
+
+![fly-vision components: Projection, Lattice, SpectralModel, the FlyEye facade, the cached SamplingMatrix and the FlyFrame output](diagrams/c4/see.svg)
+
 
 ### Implemented in v0
 
@@ -109,6 +126,9 @@ exports images and projection metadata without choosing the receptor layout.
 
 ## honey-factory
 
+![honey-factory components: SceneRecipe and LayoutPart build a SceneSpec; RecipeGenerator, EnvironmentRuntime, CaptureService and DatasetWriter produce the dataset](diagrams/c4/world.svg)
+
+
 The Fabric mod:
 
 - Generates scenes containing honey blocks with varying amounts of occlusion, using common
@@ -140,6 +160,9 @@ The mod's own package layout (`contract`, `config`, `scene`, `world`, `environme
 
 ## honey-factory-tools
 
+![Inspection and evaluation: the inspector server (Catalog, Inspector, ReviewStore), its browser UI, and the evaluation CLI that scores every model by the same rules](diagrams/c4/inspect.svg)
+
+
 Python tools that never load Minecraft:
 
 | Module | Responsibility |
@@ -161,6 +184,11 @@ are built in `fly_brain.datasets` and the live encoder, which call `FlyEye` dire
 proposed fly-vision `Scene` type was not needed.
 
 ## fly-brain
+
+![fly-brain connectome model: ConnectomeGraph, ComponentSpec and ComponentResolver, BrainNetwork, BrainModelSpec, BrainCompiler and CompiledBrain](diagrams/c4/process.svg)
+
+![fly-brain navigation: ModularPolicy composes a Perception and a Controller (RuleNavigator); EndToEndPolicy implements the same Policy contract](diagrams/c4/act.svg)
+
 
 `fly-brain` is a Python (JAX) workspace package downstream of `fly-vision` and
 `honey-factory-tools` ([ADR 0024](adr/0024-fly-brain-package-and-experiment-boundaries.md),
@@ -186,4 +214,4 @@ the connectome's visual system (photoreceptors to visual projection neurons, eve
 its own column, wiring fixed, strengths per cell-type pair trained); control is the shared rule
 navigator. Earlier stages, an end-to-end connectome with central-complex memory and steering,
 are recorded in the [decision log](science/fly-brain-decision-log.md) and the
-[docs index](README.md#science-notes-and-results-science).
+[docs index](README.md#results-in-the-order-they-were-obtained).
