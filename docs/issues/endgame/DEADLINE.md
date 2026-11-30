@@ -62,3 +62,33 @@ are finalised.
 - **RGB arm:** `train-perception` on the receptor cache trains on its RGB panorama, which has
   the same scene splits and labels. The raster is 64 × 124 (the panorama downscaled by 20),
   not 64 × 128, and has no ommatidial resampling. Both are documented as differences.
+
+## Revised plan, 2026-11-30 11:10 (the deadline moved to 2026-12-01 24:00)
+
+Decisions 14–15: one seed only. P4 covers the end-to-end models for levels 2 and 4 and their
+curves. No end-to-end retrain on levels 1/3. No improvements before the deadline. Target: all
+runs done tonight, about 20:00; Tuesday is buffer.
+
+| # | Task | Resources | Runs beside | systemd unit / script | Status |
+|---|---|---|---|---|---|
+| 1 | Level 2: connectome evaluation, then its gate | GPU (6.3 GB) | CPU jobs | `endgame-after-live2` (`after-live.sh`) | running |
+| 2 | Level 2 live: connectome, CNN, oracle (2 games) | GPU 3.4 GB + display | 6, 7, 9, 10 | `endgame-after-live2` → `live-pair.sh 2` | queued |
+| 3 | Level 4: connectome training (1,500 steps) and evaluation, then its gate | GPU (6.3 GB) | CPU jobs | `endgame-after-live2` | queued |
+| 4 | Level 4 live: 4 policies, end-to-end included (2 games) | GPU + display | 5 (third game, if GPU memory allows) | `endgame-after-live2` → `live-pair.sh 4` | queued |
+| 5 | Level 2 live, end-to-end only | GPU + display | 4 | `endgame-final` (`final.sh`) → `live-pair.sh 2` | queued |
+| 6 | E2 doubling check, level 1, n=203, seed 0 | GPU (small) | 2 | `endgame-parallel-cnn` | queued (after 1) |
+| 7 | Learning curves, levels 2/4: n = 25, 50, 100, seed 0; then the report | GPU (small) + CPU | 2 | `endgame-parallel-cnn`; report in `endgame-final` | queued |
+| 8 | End-to-end CNN + GRU training, levels 2 and 4 | CPU, 9 GB | all | `endgame-e2e-l2-l4` | running |
+| 9 | `diagnose-perception`, level-1 held-out runs (connectome, CNN) | CPU | all | `endgame-diagnose` | queued (after 1) |
+| 10 | `diagnose-perception`, level-3 held-out runs | CPU | all | `endgame-diagnose` | queued |
+| 11 | Videos: one success and one failure per policy and level, same scene where possible | CPU | all | by hand, after 2 and 4 | to do |
+| 12 | Results record: level-2/4 offline, gate, live and distance tables; diagnoses; curves | — | — | by hand | as results land |
+| 13 | Learning-curve report, levels 2/4 (E2 closed) | CPU | — | `endgame-final` | queued |
+
+**Guards:**
+- Each live worker has its own game folder.
+- The idle/sleep inhibitor is `endgame-inhibit2`, and the display must stay connected.
+- Every GPU training job holds `work/gpu.lock`.
+- `endgame-final` stops the after-live chain before its level-1 extra seeds.
+- Every result goes to the results record with its source, and every decision to the decision
+  log. Commit locally; push only when the user asks.
