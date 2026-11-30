@@ -638,6 +638,49 @@ nested subsets of each level's batch.
     would not show at this test precision, not that the level is solved. Detection stays at
     about 70–80%, limited by the task.
 
+## P3: live runs, level 2 (development seed 777; held-out seeds 1001–1003)
+
+**Protocol:** E6/E7's: 20 scenes per seed, started turned 90°, at most 200 steps.
+- **Frozen policies:**
+  - connectome `p2-l2-full`, CNN `l2-eye-s0`, the oracle;
+  - the end-to-end CNN + GRU trained on level 2 with this fly's eye map
+    (`runs/level2-cnn/cnn-gru-eye-fly-s0`; decision 15).
+- **Source:** `runs/live-final/l2-<policy>-s<seed>`. Two workers, each in its own game folder.
+
+**Not run (`RESET:INVALID_REQUEST`): 27 of 80 scenes,** about a third, against 4 of 80 on
+level 3.
+- The same scenes for every policy on each seed, so the comparison is paired: 41 held-out
+  scenes and 12 on seed 777.
+- The game rejects many level-2 layouts at live setup. Data generation retries a scene up to 4
+  times; the live reset does not retry.
+- Level 2's live numbers therefore rest on fewer episodes, and their intervals are wider.
+
+**Left the arena:** a miss, counted as one.
+
+| Policy | Seed 777 | Held out: reached | 95% Wilson | Per seed (1001 / 1002 / 1003) | Median steps (successes) | Left arena | Not run |
+|---|---|---|---|---|---|---|---|
+| Connectome eyes + CNN walls + rules | 3/12 | **18/41** (44%) | 30–59% | 5/12 / 6/15 / 7/14 | 75.0 | 0 | 27 |
+| Fly-eye CNN + rules | 8/12 | **24/41** (59%) | 43–72% | 6/12 / 10/15 / 8/14 | 46.5 | 3 | 27 |
+| Oracle + rules | 12/12 | **41/41** (100%) | 91–100% | 12/12 / 15/15 / 14/14 | 45 | 0 | 27 |
+| End-to-end CNN + GRU (trained on level 2, this fly's eye map) | 7/12 | **18/41** (44%) | 30–59% | 5/12 / 5/15 / 8/14 | 48.5 | 8 | 27 |
+
+**By start distance** (held out; reached / run):
+
+| Policy | 0–6 blocks | 6–10 | 10–16 | 16+ |
+|---|---|---|---|---|
+| connectome | 4/10 (40%) | 8/14 (57%) | 6/17 (35%) | 0/0 |
+| cnn | 10/10 (100%) | 10/14 (71%) | 4/17 (24%) | 0/0 |
+| oracle | 10/10 (100%) | 14/14 (100%) | 17/17 (100%) | 0/0 |
+| end-to-end | 6/10 (60%) | 7/14 (50%) | 5/17 (29%) | 0/0 |
+
+**Reading:**
+- The oracle reaches every honey, so level 2's difficulty is perception.
+- The CNN eyes reach 59%. The connectome eyes and end-to-end reach 44% each; their intervals
+  overlap the CNN's on these 41 episodes.
+- The connectome is relatively better here than on levels 1 and 3. Offline it said "honey" on
+  most frames (62% false alarms), and an always-on approach with the rule controller still
+  reaches honey that is in reach.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
