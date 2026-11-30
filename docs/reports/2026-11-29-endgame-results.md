@@ -471,8 +471,8 @@ detection, 18.9% false alarms, 7.3° (E4).
 
 **Not run (`RESET:INVALID_REQUEST`):** the game could not set those scenes up, so they are left
 out of the denominators.
-- Seed 1002, scenes 3, 5 and 18, and seed 1003, scene 2, failed for every policy.
-- Seed 777, scene 1, failed for the connectome only.
+- The same 4 scenes for every policy: seed 1002, scenes 3, 5 and 18, and seed 1003, scene 2.
+  So the comparison is paired on 56 held-out scenes.
 
 **Left the arena (`OUT_OF_ARENA`):** a miss, and counted as one.
 
