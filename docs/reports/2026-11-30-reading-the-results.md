@@ -21,17 +21,55 @@ detection / false alarms.
 
 | Policy | Level 1 | Level 2 | Level 3 | Level 4 |
 |---|---|---|---|---|
-| Oracle + rules (perfect perception: the ceiling) | 100% | 100% | 88% | pending |
-| Fly-eye CNN + rules | 100% | 59% | 57% | pending |
-| End-to-end CNN + GRU | 95% | 44% | 34% | pending |
-| Connectome + rules | 63% | 44% | 25% | pending |
-| Blind + rules (no honey information: the floor) | pending | pending | pending | pending |
+| Oracle + rules (perfect perception: the ceiling) | 100% | 100% | 88% | 72% |
+| Fly-eye CNN + rules | 100% | 59% | 57% | 56% |
+| End-to-end CNN + GRU | 95% | 44% | 34% | 61% |
+| Connectome + rules | 63% | 44% | 25% | 30% |
+| Blind + rules (no honey information: the floor) | 23% | 7% | 5% | 9% |
 
 **How the tables are bounded:**
 - **The oracle and the blind policy appear only in Table 2.** They bound navigation from above
   and below; they are not detectors.
 - **The oracle's misses are control failures,** for example getting stuck behind level 3's
   structures, since its perception is perfect.
+
+## 1b. Ablations of the connectome, level 1 (for the slides)
+
+Both are labelled ablations on level 1, beside the main result; they do not replace E4.
+Sources: [the results record](2026-11-29-endgame-results.md), sections "Per-edge ablation"
+and "The full fly connectome steering the fly".
+
+**Table 3: does the per-type gain sharing hold the connectome back?** (offline, test set)
+
+| Level 1 test | E4 (gain per cell-type pair) | Per-edge ablation |
+|---|---|---|
+| Trainable parameters | 46,061 | 1,212,831 |
+| Detection | 64.8% | 73.4% |
+| False alarms | 18.9% | 19.5% |
+| Balanced accuracy | 72.9% | **76.9%** |
+| 3D direction skill vs the blind guess | +0.48 | **+0.52** |
+| Pre-registered pass/fail gate (E5) | fail | fail |
+| Live, held-out episodes reached | 63% | pending (tonight) |
+
+- One gain per synapse (26× the parameters) gains 4 points, all from detection; false alarms do
+  not move.
+- The constraint costs a little, but it is not the main limit: the connectome stays far from
+  the CNN (99% / 0.2%).
+
+**Table 4: can the whole fly brain steer, not just see?** (level 1, 400 training steps)
+
+| | Full brain (vision + central complex + descending neurons) |
+|---|---|
+| Honey perception, balanced accuracy | 73.3% (E4's frozen vision) |
+| Walls and drops ahead, from its own circuits (AUC) | 0.997 |
+| Steering error vs a constant command | 3.59 vs 3.59 (no better) |
+| Live, held-out episodes reached | **2%** (1/60); blind floor 23% |
+| Live, walked out of the arena | 63% |
+
+- It sees, and it senses walls, but it never learned to turn that into steering.
+- That is why the main experiment uses the connectome as the eyes with a fixed controller.
+- A 2,000-step retrain (decision 21) runs tonight to test "only undertrained"; its row is
+  added here when it finishes.
 
 ## 2. What the perception metrics mean
 
