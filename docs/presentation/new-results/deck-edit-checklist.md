@@ -28,7 +28,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - [x] 10. **Slide 30 · Which inputs change the honey score?** — brightness shortcut (pre-model) and saliency (post-model)
 - [x] 11. **Slide 31 · Two policies from the same starting pose** — the paired replay, level 1
 - [x] 12. **New · What we learned** — the closing slide
-- [ ] 13. **Slide 44 · Four recordings of a run** (annex) — the four loops
+- [x] 13. **Slide 44 · Four recordings of a run** (annex) — the four loops
 - [ ] 14. **Final pass** — re-rate the whole deck; a readability pass on the densest slides if time allows
 
 ## Log
@@ -47,3 +47,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - **10 · Slide 30, split in two:** (a) saliency: one matched level-1 frame (input, CNN gradient on the honey, MaleCNS gradient on the floor), the four-level × chance table and a finding line; (b) a new slide right after it, "What does MaleCNS follow instead of the honey?": a four-level floor chart (k-means floor clusters, dark to bright) showing the brightness shortcut and its flip between levels. Ratings: story 8.5, accuracy 9, typography 7.5.
 - **11 · Paired replay:** two looping videos from one held-out Level 1 scene and start (15.8 blocks, turned 90°): the CNN reaches the honey in 79 steps, MaleCNS times out at 200. Outcomes in the captions; the notes give the source. Ratings: story 8.5, accuracy 9, typography 8.
 - **12 · New closing slide, "What we learned":** three takeaways (the eye carries the honey; the connectome learned a shortcut; seeing is not steering) and three next steps, before the annex. Sources in the notes. Ratings: story 9, accuracy 9, typography 8.
+- **13 · Four recordings of a run (annex):** the four placeholder tiles become muted loops (Scene, Fly Eye, Brain, Live) with one-line captions, sized to fit the scaled canvas; the notes describe where each comes from (all real data). Ratings: story 9, accuracy 9, typography 8.

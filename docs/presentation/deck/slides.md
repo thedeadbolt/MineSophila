@@ -1281,19 +1281,19 @@ routeAlias: annex-inspect-views
 <main class="inspect-plan">
   <span class="section-kicker">06 · Inspect / replay gallery</span>
   <h2>Four recordings of <em>a run</em></h2>
-  <div class="inspect-clip-grid">
-    <article><h3>Scene</h3><p>Panorama with the visible honey mask</p></article>
-    <article><h3>Fly Eye</h3><p>Receptor responses and predicted bearing</p></article>
-    <article><h3>Brain</h3><p>Activity in the visual pathway</p></article>
-    <article><h3>Live run</h3><p>Movement and the commands that produced it</p></article>
+  <div class="inspect-clip-grid view-loops">
+    <figure><h3>Scene</h3><video src="/assets/inspect/1-scene-clean.mp4" autoplay muted loop playsinline aria-label="Clips on Levels 1 to 3 at night, in rain and behind structures, with the honey mask" /><figcaption>Levels 1–3 at night, in rain and behind structures; the mask follows the honey.</figcaption></figure>
+    <figure><h3>Fly Eye</h3><video src="/assets/inspect/2-fly-eye-clean.mp4" autoplay muted loop playsinline aria-label="The same frames through the compound eye: receptor channels, honey coverage and the eye globe" /><figcaption>Receptor channels, honey per ommatidium, the eye globe, night with auto gain.</figcaption></figure>
+    <figure><h3>Brain</h3><video src="/assets/inspect/3-brain-clean.mp4" autoplay muted loop playsinline aria-label="The connectome replayed on a clip: activity by cell type, the circuit, the 3D brain and the compass" /><figcaption>MaleCNS replayed on a clip: activity, circuit, 3D brain, the compass bump.</figcaption></figure>
+    <figure><h3>Live run</h3><video src="/assets/inspect/4-live-clean.mp4" autoplay muted loop playsinline aria-label="The trained brain drives the fly while the game records the honey mask, then its activity during the run" /><figcaption>The brain drives; the game records the truth; its activity, replayed.</figcaption></figure>
   </div>
-  <p class="inspect-trace-note">Replay clips pending.</p>
+  <p class="inspect-trace-note">Recorded from our viewer with real data. Captioned versions: <code>public/assets/inspect/*-captioned.mp4</code>.</p>
 </main>
 
 <AnnexNavigation destination="annex-inspect-views" />
 
 <!--
-Add four short, muted loops. Use the same scene, clip and frame IDs for the Scene, Fly Eye and Brain views where matching artifacts are available. Label the Live run separately if it comes from another episode. Allow a tile to enlarge for discussion.
+Four muted loops cut from the viewer demo takes (runs/visualizer/demo/; recorder demo.py and takes.py). Scene, Fly Eye and Brain use Level 1–3 test clips; Brain replays E4 (and the full brain for the compass). Live: brain-driven clips from student datasets (fly-brain drive-student, so the game records the real masks and truth), then a full-brain live run traced with fly-brain trace-live. Nothing is synthetic.
 -->
 
 ---

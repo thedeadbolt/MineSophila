@@ -2112,4 +2112,10 @@ html, body, #app { background: var(--canvas); }
 .replay-pair figcaption { color: #c4cdc0; font-size: 15px; }
 .replay-pair .reached { color: #a7d6ba; }
 .replay-pair .missed { color: #e8a08a; }
+.view-loops { gap: 10px 22px; }
+.inspect-plan .view-loops + .inspect-trace-note { margin-top: 12px; }
+.view-loops figure { margin: 0; display: grid; gap: 5px; }
+.view-loops figure h3 { margin: 0; font-size: 16px; }
+.view-loops video { height: 172px; width: auto; max-width: 100%; display: block; border: 1px solid #35443a; background: #111612; }
+.view-loops figcaption { color: #b9c4b5; font-size: 12px; }
 .inspect-trace-note { margin: 20px 0 0; padding-left: 12px; border-left: 2px solid #e6b85c; color: #bac5b4; font-size: 14px; }
