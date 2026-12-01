@@ -959,6 +959,35 @@ test frames):
     (400 steps), as the staged model did before.
   - That is why the endgame put the connectome in the perception role, with a fixed controller.
 
+## Per-edge ablation (decision 19), level 1: offline
+
+**Source:** `runs/connectome-perception/ablation-per-edge-l1`, gate
+`ablation-per-edge-l1-gate.md`.
+- **Setup:** E4's config, data (level 1 v1 + top-up), seed and 2,000 steps. The one change is
+  one trainable gain per synapse (1,176,023) instead of one per cell-type pair (9,253).
+- **Start:** E4's calibrated gains, expanded per synapse (`ablation-per-edge-l1-initial.npz`).
+- **Trainable parameters:** 1,212,831, against E4's 46,061.
+- **This is a labelled ablation, not a replacement for E4** (decision 11).
+
+| Test, at the validation threshold | E4 (per type pair) | Per-edge ablation |
+|---|---|---|
+| Detection | 64.8% | 73.4% |
+| …at 0–6 / 6–10 / 10–16 blocks | 75.7 / 58.3 / 41.9% | 82.7 / 67.1 / 54.8% |
+| False alarms | 18.9% | 19.5% |
+| Balanced accuracy | 72.9% | **76.9%** |
+| Azimuth error (median) | 7.3° | 6.5° |
+| 3D direction error (median) | 10.0° | 9.2° |
+| 3D skill vs blind (19.3°) | +0.48 | **+0.52** |
+| E5 gate | FAIL | FAIL (detection and false alarms) |
+
+**Reading:**
+- Freeing every synapse gains 4 points of balanced accuracy. It does that through detection,
+  at every distance band; false alarms stay where they were.
+- The cell-type-pair constraint costs a little, but it is not the main limit. With 26× the
+  parameters, the connectome is still far from the CNN (99% / 0.2%) and still fails the gate.
+- The limit lies elsewhere: in the wiring and the readout, or in the brightness shortcut.
+  The ablation's floor diagnoses and saliency (decision 21) test whether the shortcut persists.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
