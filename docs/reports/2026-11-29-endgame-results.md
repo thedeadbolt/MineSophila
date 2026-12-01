@@ -1008,6 +1008,21 @@ controller as the connectome policy, and no scenes not run.
 - The per-type gain sharing is therefore not what limits the connectome's navigation on
   level 1.
 
+## Per-edge ablation (decision 19), level 1: saliency
+
+**Source:** `runs/saliency/l1-per-edge` (`saliency.md`, `saliency.png`). Same clips and method as
+`runs/saliency/l1`: 24 test approach clips, last in-view frame, share of saliency within 10° of
+the honey. Chance is 0.008.
+
+| Map | On target | × chance |
+|---|---|---|
+| E4 connectome gradient | 0.014 | 1.8 |
+| Per-edge ablation gradient | 0.017 | 2.1 |
+| Fly-eye CNN gradient (same clips) | 0.051 | 6.4 |
+
+**Reading:** the ablation looks at the honey only slightly more than E4. Its gradient still
+sits mostly off target, on the floor, as E4's does.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
