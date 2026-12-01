@@ -818,7 +818,6 @@ Detected-only yaw is a separate diagnostic, not the E5 direction gate. The panor
 310° horizontally and 160° vertically.
 -->
 
-
 ---
 title: Does It Generalize? · TP7
 routeAlias: vision-generalization
@@ -862,18 +861,21 @@ because it used this fly’s eye map.
 
 ---
 title: Offline Vision Benchmark
+routeAlias: offline-vision-benchmark
 ---
 
-<LocalizationBenchmark />
+<BenchmarkFigure figure="offline" />
 
 <!--
-This is the planned matched held-out study. Populate each level from the final reports
-for RGB CNN, fly-eye CNN and revised MaleCNS vision. Use identical scene splits and
-frame labels within each level. E5 also calls for a Level 1 fixed-frame hold test.
-The earlier static benchmark and seed-777 live development runs are separate experiments.
-Bridge to Act: use the visual predictions to guide movement in Minecraft.
+The chart uses the held-out distance breakdown in the endgame results record.
+n counts in-view frames in each band. Within a level, all models use the same
+frames and labels. The CNN cutoff is 0.5. MaleCNS uses the validation-selected
+cutoff for that level. On Level 1, start at 10–16 blocks: fly-eye CNN 95.1% versus
+MaleCNS 41.9% from the same receptor samples. This shows that the eye retained
+usable input for the CNN in this setting. On Level 3, both CNNs drop as distance
+increases. The curves report detections among in-view frames. The annex table
+also gives false alarms, balanced accuracy and azimuth errors.
 -->
-
 
 ---
 title: How Much Could the Connectome Learn?
@@ -949,27 +951,10 @@ learned modular comparison the MaleCNS readout supplies honey estimates and shar
 the fly-eye CNN's wall/drop clearance. Keep other controller inputs, including
 distance handling, matched where possible and record differences. The CNN + GRU
 policy uses its own learned actions. The RGB CNN stays in the offline vision study.
-Run all four policies on matched held-out Level 1–4 scenes. Reach requires visible
+Use matched scenes and starting poses within each reported level. Reach requires visible
 honey and a three-dimensional eye-to-block distance of at most 1.5 blocks.
 The two frames show ticks 109 and 110 from the recorded Level 4 rollout used in
 World. The tick-109 command is forward 1.0 and turn −8.4 degrees.
--->
-
----
-title: Live Navigation Benchmark
----
-
-<NavigationBenchmark />
-
-<!--
-List the oracle first because it measures the shared navigator under privileged
-perception. The cells are for final held-out runs at seeds 1001, 1002 and 1003,
-20 scenes per seed and level. Report reaches out of all episodes with a 95% Wilson
-interval. Keep seed-777 development scores separate. Under the current reach rule
-the target must be visible and the eye within 1.5 blocks of the nearest point on
-the honey block. Use the same starting poses and tick budget across policies.
-The Level 3 thumbnail is the nighttime demo from World. The benchmark uses its own held-out scenes.
-Source: docs/issues/endgame/E7.md and packages/fly-brain/src/fly_brain/live/reach.py.
 -->
 
 ---
@@ -983,40 +968,80 @@ These are adjacent frames from a recorded Level 4 rollout. The learned fly-eye p
 -->
 
 ---
+title: Live Navigation Benchmark
+routeAlias: live-navigation-benchmark
+---
+
+<BenchmarkFigure figure="live" />
+
+<!--
+The held-out runs use seeds 1001–1003, the same scene and starting pose for
+each policy, and a 200-tick budget. A reach requires visible honey and the eye
+within 1.5 blocks of the nearest point on the honey block. All four policies
+could run 60 Level 1 scenes and 56 Level 3 scenes. Level 3 resets failed in
+the same four scenes for every policy, and leaving the arena counts as a miss.
+Only the two learned modular policies share the CNN clearance estimates and
+the rule navigator. The oracle gives the navigator simulator labels. The
+CNN + GRU is a separate policy. The bars are per-policy 95% Wilson intervals,
+not intervals for paired differences. Source: E7 and P3 in the results record.
+-->
+
+---
 title: Section · Inspect
 ---
 
 <SectionDivider section="inspect" />
 
 ---
+title: What Changes the Honey Score? · Saliency
+routeAlias: honey-saliency
+---
+
+<SaliencyPlaceholder />
+
+<!--
+Insert matched exports when available. Specify which honey score is differentiated
+and the normalization used for displaying the input gradients. Align both models
+to the same scene, frame and comparable eye coordinates. Document whether the
+MaleCNS gradients vary the current frame alone or include earlier inputs in the
+clip. Use the saliency maps as evidence of sensitivity to small input changes.
+If the exports are unavailable at rehearsal, advance to the paired replay.
+-->
+
+---
 title: Inspect · Paired Replay
+routeAlias: paired-replay
 ---
 
 <main class="inspect-plan">
   <span class="section-kicker">06 · Inspect / paired replay</span>
   <h2>Two policies from the <em>same starting pose</em></h2>
   <div class="inspect-pair-grid">
-    <article><h3>Policy A</h3><p>First replay pending</p></article>
-    <article><h3>Policy B</h3><p>Matched replay pending</p></article>
+    <article><h3>Fly-eye CNN + rules</h3><p>Matched replay pending</p></article>
+    <article><h3>MaleCNS + rules</h3><p>Matched replay pending</p></article>
   </div>
   <p class="inspect-trace-note">Align the replays by tick to see where the predictions or commands first differ.</p>
 </main>
 
 <!--
-Choose one pair from the Act comparisons once the clips are available. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
+Use the two modular policies with the same clearance model and navigator. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
 -->
 
 ---
 title: Section · Annex
+routeAlias: annex-map
 ---
 
-<SectionDivider section="annex" />
+<AnnexNavigation />
 
 ---
 title: Annex · Architecture Maps
+routeAlias: annex-architecture
 ---
 
 <ArchitectureDiagram />
+
+<AnnexNavigation destination="annex-architecture" />
 
 <!--
 Select a module card to zoom into its architecture. The × button returns to the running system. Packages shows the Java mod and the three Python packages, including their dependencies and local TCP link.
@@ -1028,9 +1053,12 @@ Sources: honey_factory_tools/{control,catalog,inspector,reviews}.py; fly_brain/l
 
 ---
 title: Compose a Scene Recipe
+routeAlias: annex-scene-recipe
 ---
 
 <CapabilitySlide view="recipe" />
+
+<AnnexNavigation destination="annex-scene-recipe" />
 
 <!--
 For this first reveal, three capabilities:
@@ -1044,9 +1072,12 @@ The main message is: we can construct the visual challenges we want to test.
 
 ---
 title: Reuse a Scene Part
+routeAlias: annex-scene-part
 ---
 
 <CapabilitySlide view="part" />
+
+<AnnexNavigation destination="annex-scene-part" />
 
 <!--
 This adds NearAimBlocksPart from the Level 4 preset to a Level 3 recipe. The same LayoutPart interface lets RecipeGenerator use it.
@@ -1054,9 +1085,12 @@ This adds NearAimBlocksPart from the Level 4 preset to a Level 3 recipe. The sam
 
 ---
 title: Generate Seeded Scenes
+routeAlias: annex-seeded-scenes
 ---
 
 <CapabilitySlide view="seed" />
+
+<AnnexNavigation destination="annex-seeded-scenes" />
 
 <!--
 One fixed recipe branches into three illustrated scene variants. SceneSeeds derives layout, target and viewpoint streams from the dataset seed, scene index and attempt index. The labels contain actual seed-v1 values. Voxel previews use a deterministic presentation schematic driven by layout/target seeds; they do not reproduce Minecraft's RecipeGenerator. The message is different seeds produce different scenes from the same recipe. Repeatability also requires fixed configuration and software/render setup. Seed derivation and rejected-attempt isolation can be explained aloud if useful. No browser seed-check controls are shown.
@@ -1064,9 +1098,12 @@ One fixed recipe branches into three illustrated scene variants. SceneSeeds deri
 
 ---
 title: Reuse the Eye Sampling Matrix
+routeAlias: annex-eye-matrix
 ---
 
 <CapabilitySlide view="cache" />
+
+<AnnexNavigation destination="annex-eye-matrix" />
 
 <!--
 Choose captured frames A and B. They are different recorded scenes, not a temporal sequence. Both were encoded with the same FlyEye SamplingMatrix object; the generation script asserts reuse. The matrix glyph bins actual nonzero positions. Changing camera format selects different geometry and a different matrix key. No speed benchmark or GPU acceleration is claimed for this NumPy/SciPy encoder. Keep GPU execution for fly-brain.
@@ -1074,9 +1111,12 @@ Choose captured frames A and B. They are different recorded scenes, not a tempor
 
 ---
 title: Connectome Heading Goal and Action Pathways
+routeAlias: annex-action-pathways
 ---
 
 <ConnectomeVisualCircuit decision />
+
+<AnnexNavigation destination="annex-action-pathways" />
 
 <!--
 This is the earlier end-to-end model's central-brain and descending extension, not
@@ -1123,9 +1163,12 @@ public/assets/connectome-pathways-provenance.json. Same data license as precedin
 
 ---
 title: Assemble Connectome Circuits
+routeAlias: annex-circuit-assembly
 ---
 
 <CapabilitySlide view="assembly" />
+
+<AnnexNavigation destination="annex-circuit-assembly" />
 
 <!--
 The six buttons group the 18 named NetworkComponent selections from the perception and earlier staged-action library. Vision is the base for the perception I/O example. Layers contain actual reconstructed soma positions and saved representative skeletons in one registered bilateral anatomical view; colours are unchanged. Component selections can overlap. Counters use unique neuron IDs and the complete measured connection prefix at >=5 synapses. They exclude model-added receptor templates. Cross-component connectivity is retained in the edge count. This is an assembly library, not a claim that every circuit is present in the final perception benchmark.
@@ -1133,9 +1176,12 @@ The six buttons group the 18 named NetworkComponent selections from the percepti
 
 ---
 title: Configure Circuit Dynamics and Learning
+routeAlias: annex-circuit-config
 ---
 
 <CapabilitySlide view="configuration" />
+
+<AnnexNavigation destination="annex-circuit-config" />
 
 <!--
 Model configuration. Compare visual projection and goal circuit side by side in the earlier staged vision setup. Visual projection uses graded release in this illustration, and its component is listed in frozen_components. Goal circuit requests a smooth threshold. The build resolves threshold and spiking declarations to cell types, and the curves illustrate the requested rules. Shared types can inherit settings from other components. Gain grouping applies to the whole network. The example uses one gain per directed cell-type pair. Global and per-edge grouping are also supported. Freezing holds groups that reach frozen neurons at their starting values, including groups shared with other components. Readouts stay trainable. See cli/build.py, cli/connectome_clips.py and models/connectome_clips.py.
@@ -1143,9 +1189,12 @@ Model configuration. Compare visual projection and goal circuit side by side in 
 
 ---
 title: Execute the Connectome on CPU or GPU
+routeAlias: annex-circuit-execution
 ---
 
 <CapabilitySlide view="execution" />
+
+<AnnexNavigation destination="annex-circuit-execution" />
 
 <!--
 Execution. BrainCompiler converts graph IDs and ports to indexed arrays. JAX JIT compiles execution and training functions for CPU or GPU. The slide uses the presenter's estimate of roughly 10× longer CPU runtime. The E4 pilot report records GPU training, and a matched CPU timing is unavailable. The tiny ID table uses the selected graph's first three sorted neuron IDs.
@@ -1153,9 +1202,12 @@ Execution. BrainCompiler converts graph IDs and ports to indexed arrays. JAX JIT
 
 ---
 title: Choose a Rule by Priority
+routeAlias: annex-rule-priority
 ---
 
 <CapabilitySlide view="rules" />
+
+<AnnexNavigation destination="annex-rule-priority" />
 
 <!--
 The Act highlight opens on RuleNavigator's default behaviour order. Compare the Clear path and Wall ahead diagrams on the left. Matching colours identify the winning rule for each situation. Assume honey is visible and the fly is free to move. With a clear route, ApproachHoney supplies the command. With a wall in range between the fly and the visible target, AvoidCollision supplies a stop-and-turn command before ApproachHoney is considered. The diagram illustrates the rule choice. It does not run the policy in the browser.
@@ -1163,6 +1215,7 @@ The Act highlight opens on RuleNavigator's default behaviour order. Compare the 
 
 ---
 title: Inspect · Four Views of a Run
+routeAlias: annex-inspect-views
 ---
 
 <main class="inspect-plan">
@@ -1177,6 +1230,34 @@ title: Inspect · Four Views of a Run
   <p class="inspect-trace-note">Replay clips pending.</p>
 </main>
 
+<AnnexNavigation destination="annex-inspect-views" />
+
 <!--
 Add four short, muted loops. Use the same scene, clip and frame IDs for the Scene, Fly Eye and Brain views where matching artifacts are available. Label the Live run separately if it comes from another episode. Allow a tile to enlarge for discussion.
+-->
+
+---
+title: Annex · Offline Benchmark
+routeAlias: annex-offline-results
+---
+
+<LocalizationBenchmark />
+
+<AnnexNavigation destination="annex-offline-results" />
+
+<!--
+Reported values and protocols are in docs/reports/2026-11-29-endgame-results.md.
+-->
+
+---
+title: Annex · Live Benchmark
+routeAlias: annex-live-results
+---
+
+<NavigationBenchmark />
+
+<AnnexNavigation destination="annex-live-results" />
+
+<!--
+Reported values and protocols are in docs/reports/2026-11-29-endgame-results.md.
 -->
