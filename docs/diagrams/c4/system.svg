@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -58 1120 545" width="1120" height="545" role="img" aria-label="MineSophila: running system">
+<style>
+text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.background { fill: #10140f; }
+.heading { fill: #e6ecdf; font-size: 20px; font-weight: 650; }
+.caption { fill: #9ba992; font-size: 12px; }
+.boundary rect { fill: #111610; fill-opacity: .28; stroke: #64725c; stroke-dasharray: 7 5; stroke-width: 1; }
+.boundary text { font-size: 11px; fill: #b6c1ad; letter-spacing: .025em; }
+.edge path { fill: none; stroke: #b9c3b2; stroke-width: 1.3; }
+.edge.dashed path { stroke-dasharray: 5 4; }
+.edge text { fill: #c0cbb7; font-size: 11px; text-anchor: middle; stroke: #10140f; stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+.body { fill: #1a231b; stroke-opacity: .8; stroke-width: 1.2; }
+.rim { stroke-opacity: .65; fill: none; stroke-width: 1; }
+.title { font-weight: 650; letter-spacing: -.02em; text-anchor: middle; }
+.type { fill: #9ba992; text-anchor: middle; }
+.description { fill: #d0d8c6; text-anchor: middle; }
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#b9c3b2" stroke-width="1.4"/></marker></defs>
+<rect class="background" x="-10" y="-58" width="1120" height="545"/>
+<text class="heading" x="15" y="-30">MineSophila: running system</text>
+<text class="caption" x="15" y="-12">Container view · the simulator, the agent and the inspection tools</text>
+<g class="boundary"><rect x="15" y="5" width="1070" height="440"/><text x="28" y="26">MineSophila  [Software system]</text></g>
+<g class="boundary"><rect x="370" y="35" width="420" height="355"/><text x="383" y="56">Agent / experiments  [Container: Python / JAX]</text></g>
+<g class="edge"><path d="M285 195 H330 V145 H390" marker-end="url(#arrow)"/><text x="335" y="122"><tspan x="335" dy="0">RGB / senses</tspan><tspan x="335" dy="14">local TCP</tspan></text></g>
+<g class="edge"><path d="M550 145 H610" marker-end="url(#arrow)"/><text x="580" y="130"><tspan x="580" dy="0">samples</tspan></text></g>
+<g class="edge"><path d="M690 195 V230 H585 V270" marker-end="url(#arrow)"/><text x="672" y="250"><tspan x="672" dy="0">Percept</tspan></text></g>
+<g class="edge"><path d="M500 320 H160 V285" marker-end="url(#arrow)"/><text x="300" y="343"><tspan x="300" dy="0">reset / motor commands · local TCP</tspan></text></g>
+<g class="edge"><path d="M957 225 V155" marker-end="url(#arrow)"/><text x="957" y="195"><tspan x="957" dy="0">HTTP / JSON</tspan></text></g>
+<g class="edge"><path d="M1060 155 H1080 V402 H1070" marker-end="url(#arrow)"/><text x="1000" y="326"><tspan x="1000" dy="0">loads datasets</tspan><tspan x="1000" dy="14">filesystem</tspan></text></g>
+<g class="edge"><path d="M790 350 H815 V403 H845" marker-end="url(#arrow)"/><text x="708" y="418"><tspan x="708" dy="0">reads data / models</tspan><tspan x="708" dy="14">writes runs · files</tspan></text></g>
+<g class="edge"><path d="M160 285 V402 H845" marker-end="url(#arrow)"/><text x="440" y="426"><tspan x="440" dy="0">generation writes RGB / masks / scene records · files</tspan></text></g>
+<g transform="translate(35,170)"><title>Minecraft + Honey Factory · Container: Java / Fabric · Generate scenes; render RGB / masks. Apply motor commands; advance ticks</title><rect class="body" style="stroke:#e6b85c" width="250" height="115" rx="3"/><text class="title" style="fill:#e6b85c" x="125" y="27" font-size="16.58"><tspan x="125" dy="0">Minecraft + Honey Factory</tspan></text><text class="type" x="125" y="46" font-size="10.5">[Container: Java / Fabric]</text><text class="description" x="125" y="68" font-size="12"><tspan x="125" dy="0">Generate scenes; render RGB / masks</tspan><tspan x="125" dy="16">Apply motor commands; advance ticks</tspan></text></g>
+<g transform="translate(390,95)"><title>Fly Eye · Module: Python / NumPy · RGB → receptor samples. FlyEye</title><rect class="body" style="stroke:#8fcbb7" width="160" height="100" rx="3"/><text class="title" style="fill:#8fcbb7" x="80" y="27" font-size="18"><tspan x="80" dy="0">Fly Eye</tspan></text><text class="type" x="80" y="46" font-size="10.5">[Module: Python / NumPy]</text><text class="description" x="80" y="68" font-size="12"><tspan x="80" dy="0">RGB → receptor samples</tspan><tspan x="80" dy="16">FlyEye</tspan></text></g>
+<g transform="translate(610,95)"><title>Perception Models · Module: Python / JAX · CNN or connectome. Presence / direction</title><rect class="body" style="stroke:#c4a0ed" width="160" height="100" rx="3"/><text class="title" style="fill:#c4a0ed" x="80" y="27" font-size="14.76"><tspan x="80" dy="0">Perception Models</tspan></text><text class="type" x="80" y="46" font-size="10.5">[Module: Python / JAX]</text><text class="description" x="80" y="68" font-size="12"><tspan x="80" dy="0">CNN or connectome</tspan><tspan x="80" dy="16">Presence / direction</tspan></text></g>
+<g transform="translate(500,270)"><title>Navigation Policy · Module: Python · Modular or end-to-end. Policy contract</title><rect class="body" style="stroke:#91c7e6" width="170" height="100" rx="3"/><text class="title" style="fill:#91c7e6" x="85" y="27" font-size="15.83"><tspan x="85" dy="0">Navigation Policy</tspan></text><text class="type" x="85" y="46" font-size="10.5">[Module: Python]</text><text class="description" x="85" y="68" font-size="12"><tspan x="85" dy="0">Modular or end-to-end</tspan><tspan x="85" dy="16">Policy contract</tspan></text></g>
+<g transform="translate(845,45)"><title>Inspector server · Container: Python / HTTP · Catalog + integrity validation. Dataset inspection + reviews</title><rect class="body" style="stroke:#d4c5a7" width="225" height="110" rx="3"/><text class="title" style="fill:#d4c5a7" x="112.5" y="27" font-size="18"><tspan x="112.5" dy="0">Inspector server</tspan></text><text class="type" x="112.5" y="46" font-size="10.5">[Container: Python / HTTP]</text><text class="description" x="112.5" y="68" font-size="12"><tspan x="112.5" dy="0">Catalog + integrity validation</tspan><tspan x="112.5" dy="16">Dataset inspection + reviews</tspan></text></g>
+<g transform="translate(845,225)"><title>Inspector UI · Container: browser / JavaScript · Filters, overlays and zoom</title><rect class="body" style="stroke:#d4c5a7" width="225" height="90" rx="3"/><text class="title" style="fill:#d4c5a7" x="112.5" y="27" font-size="18"><tspan x="112.5" dy="0">Inspector UI</tspan></text><text class="type" x="112.5" y="46" font-size="10.5">[Container: browser / JavaScript]</text><text class="description" x="112.5" y="68" font-size="12"><tspan x="112.5" dy="0">Filters, overlays and zoom</tspan></text></g>
+<g transform="translate(845,345)"><title>Recorded artifacts · Container: filesystem · Datasets, runs, models, reports</title><path class="body" style="stroke:#d4c5a7" d="M0 10 C0 -3 225 -3 225 10 V85 C225 98 0 98 0 85 Z"/><path class="rim" style="stroke:#d4c5a7" d="M0 10 C0 23 225 23 225 10"/><text class="title" style="fill:#d4c5a7" x="112.5" y="40" font-size="18"><tspan x="112.5" dy="0">Recorded artifacts</tspan></text><text class="type" x="112.5" y="56" font-size="10.5">[Container: filesystem]</text><text class="description" x="112.5" y="74" font-size="12"><tspan x="112.5" dy="0">Datasets, runs, models, reports</tspan></text></g>
+</svg>

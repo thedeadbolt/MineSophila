@@ -1,6 +1,6 @@
 # 0033: Student-driven clips from the dataset generator
 
-- **Status:** Proposed
+- **Status:** Accepted. Implemented: the `student` driver and link (`fly-brain drive-student` with `clips.student` generation configs), used for the Slice 10 datasets.
 - **Date:** 2026-11-24
 
 ## Context

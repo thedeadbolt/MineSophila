@@ -1,6 +1,6 @@
 # 0034: Pathfinding through the collision pathway and a reactive teacher
 
-- **Status:** Proposed
+- **Status:** Accepted; layers 2–3 (collision circuits and descending-neuron trainer) superseded by [0038](0038-modular-navigation.md). The ray labels, touch sense and reactive teacher are implemented and kept.
 - **Date:** 2026-11-24
 
 ## Context

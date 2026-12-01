@@ -1,5 +1,7 @@
 # fly-brain Slice 10: close the live loop — Implementation Plan
 
+> **Implemented (checked 2026-11-30).** The live loop is `fly_brain.live` and `fly-brain run-live`; see the [Slice 10 live results](../../science/fly-brain-slice10-live-results.md).
+
 **Goal:** the trained fly brain drives Honey Factory through the lock-step control protocol,
 with no privileged input, and a closed-loop evaluation reports search success.
 

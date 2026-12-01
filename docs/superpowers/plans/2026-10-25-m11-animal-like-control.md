@@ -1,5 +1,7 @@
 # M11 Animal-like Control Implementation Plan
 
+> **Implemented (checked 2026-11-30).** M11's exit gate passed; see the [M11 findings](../../../packages/honey-factory/docs/m11-animal-like-control.md) and [ADR 0018](../../adr/0018-lock-step-motor-control.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A frozen, lock-step tick loop that a Python program drives through a local

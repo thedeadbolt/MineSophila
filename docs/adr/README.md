@@ -33,15 +33,23 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0025](0025-local-dataset-and-artifact-storage.md) | Local dataset and large-artifact storage | Accepted |
 | [0026](0026-jax-first-learning-backend.md) | JAX as the first learning backend | Accepted |
 | [0027](0027-signed-resting-potential-connectome-dynamics.md) | Signed, resting-potential connectome dynamics | Accepted |
-| [0028](0028-thresholded-release-and-fitted-compass-integrator.md) | Thresholded release per cell type and a fitted compass integrator | Proposed |
-| [0030](0030-fan-shaped-body-goal-memory.md) | Fan-shaped-body goal memory with a learned egocentric vector input | Proposed |
-| [0031](0031-whole-connectome-weights-and-two-ended-headings.md) | Whole-connectome input fractions and two-ended heading angles | Proposed |
-| [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Proposed |
-| [0033](0033-student-driven-clips.md) | Student-driven clips from the dataset generator | Proposed |
-| [0034](0034-pathfinding-collision-pathway-and-reactive-teacher.md) | Pathfinding through the collision pathway and a reactive teacher | Proposed |
+| [0028](0028-thresholded-release-and-fitted-compass-integrator.md) | Thresholded release per cell type and a fitted compass integrator | Superseded by 0038 |
+| [0030](0030-fan-shaped-body-goal-memory.md) | Fan-shaped-body goal memory with a learned egocentric vector input | Superseded by 0038 |
+| [0031](0031-whole-connectome-weights-and-two-ended-headings.md) | Whole-connectome input fractions and two-ended heading angles | Superseded by 0038 |
+| [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Superseded by 0038 |
+| [0033](0033-student-driven-clips.md) | Student-driven clips from the dataset generator | Accepted |
+| [0034](0034-pathfinding-collision-pathway-and-reactive-teacher.md) | Pathfinding through the collision pathway and a reactive teacher | Accepted; layers 2–3 superseded by 0038 |
 | [0035](0035-search-labels-in-level-1-imitation.md) | Search labels in level-1 imitation | Accepted |
 | [0036](0036-optic-lobe-columns.md) | Simulate the optic-lobe columns that feed the visual projection neurons | Accepted |
 | [0037](0037-neuron-dynamics.md) | Neuron dynamics that carry the signal | Accepted |
 | [0038](0038-modular-navigation.md) | Modular navigation: swappable perception and controller | Accepted |
 | [0039](0039-eye-on-the-full-column-grid.md) | The eye on the connectome's full column grid | Accepted |
 | [0040](0040-standard-perception-metrics.md) | One standard set of perception metrics | Accepted |
+
+**Numbering notes.**
+- **0029** (viewer workspaces for the eye and the brain) is accepted on the visualizer branch
+  (PR #31) and is not on this branch yet; ADR 0033 refers to it.
+- **0041** is reserved for the final evaluation (endgame [E7](../issues/endgame/E7.md)).
+- ADRs 0028 and 0030–0034 were implemented while still marked Proposed. Their statuses were
+  set on 2026-11-30: the central-complex work (0028, 0030–0032) and 0034's circuit layers are
+  superseded by 0038, which steers with a rule navigator instead.

@@ -4,6 +4,7 @@ Find package tests and workspace checks here.
 
 | Suite | Location | Command from repository root |
 |---|---|---|
+| Python package | `tests/fly-brain/` | `just test fly-brain` |
 | Python package | `tests/fly-vision/` | `just test fly-vision` |
 | Python package | `tests/honey-factory-tools/` | `just test honey-factory-tools` |
 | Java package | `tests/honey-factory/java/` | `just mod-test` |
@@ -31,6 +32,15 @@ workspace package after installation. The Java tests cover the honey-factory con
 resolver, data contract records, ID/seed/scene-slot algorithms and the M1 exit gate. The
 honey-factory-tools tests cover its schema validation, the whole-dataset validator, its
 CLI and independent algorithms.
+
+The fly-brain tests (`tests/fly-brain/`) cover the observation contracts, the MaleCNS loader,
+connectome tables, selectors, compiler, network dynamics, optic-lobe columns and the eye-to-column
+input maps on small synthetic connectomes (no connectome download needed), every model
+(linear, MLP, CNN, CNN + GRU, perception CNN, connectome), clip and frame caches, the standard
+perception metrics and gate, the modular navigation (perceptions, rule navigator, policy
+factory, every committed policy config), the live agent, encoder, episode and DAgger code
+against a fake control connection, and the command-line input checks for every committed
+experiment config.
 
 ### Shared contract fixtures
 

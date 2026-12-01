@@ -1,6 +1,6 @@
 # 0031: Whole-connectome input fractions and two-ended heading angles
 
-- **Status:** Proposed
+- **Status:** Superseded by [0038](0038-modular-navigation.md). Implemented (`weight_normalization: "full"`, two-ended headings) for the central-complex work; no final config uses it.
 - **Date:** 2026-11-23
 
 ## Context

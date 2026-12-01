@@ -134,7 +134,7 @@ Standard: 90° turned starts with the side set by the seed; every episode filmed
 `OUT/videos/`; 20 scenes per level; seed 777. `--launch` starts and stops the game.
 
 ```bash
-cd ~/Documents/GitHub/personal/MineSophila
+cd MineSophila  # the repository root
 source /mnt/fastvault/minesophila/work/2026-11-26/gpu-env.sh
 M=/mnt/fastvault/minesophila/derived/matrix-cache
 L=/mnt/fastvault/minesophila/runs/live

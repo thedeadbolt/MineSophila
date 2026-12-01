@@ -23,7 +23,16 @@ built from scene recipes ([findings](docs/m6-constructed-natural.md), ADRs
 M7's movement actions ([findings](docs/m7-movement-actions.md),
 [ADR 0014](../../docs/adr/0014-movement-actions.md)); and M8's dataset inspector, sidecar
 reviews and in-game replay ([findings](docs/m8-inspector-and-replay.md),
-[ADR 0015](../../docs/adr/0015-inspector-and-replay.md)). The
+[ADR 0015](../../docs/adr/0015-inspector-and-replay.md)). Since then: M9's acceptance matrix
+and production pilot ([findings](docs/m9-acceptance.md)); M11's lock-step control with one frame
+per tick and a loopback [control server](docs/control-protocol.md)
+([findings](docs/m11-animal-like-control.md), [ADR 0018](../../docs/adr/0018-lock-step-motor-control.md));
+M12-1's fast and parallel generation ([findings](docs/m12-1-fast-parallel-generation.md),
+[ADR 0022](../../docs/adr/0022-fast-parallel-generation.md)); and M12-2's motion clips driven by a
+teacher ([findings](docs/m12-2-motion-clips.md),
+[ADR 0023](../../docs/adr/0023-motion-clips-and-teacher.md)). The clip generator, later given
+reactive and hybrid teachers ([ADR 0034](../../docs/adr/0034-pathfinding-collision-pathway-and-reactive-teacher.md)),
+produced the clip datasets `fly-brain` trained on. The [roadmap](docs/roadmap.md) has each milestone's status. The
 [operator guide](docs/operating.md) walks through generating, validating, inspecting and
 replaying a dataset. Datasets follow the
 language-neutral [data contract](../../schemas/honey-factory/), and

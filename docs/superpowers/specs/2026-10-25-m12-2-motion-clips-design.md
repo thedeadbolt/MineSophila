@@ -1,5 +1,7 @@
 # M12-2: Motion clips and the first teacher, design
 
+> **Built and in use (checked 2026-11-30; the five-level gate pilot was not run, see the roadmap).** See the [M12-2 findings](../../../packages/honey-factory/docs/m12-2-motion-clips.md) and [ADR 0023](../../adr/0023-motion-clips-and-teacher.md); the teacher was later extended ([ADR 0034](../../adr/0034-pathfinding-collision-pathway-and-reactive-teacher.md)).
+
 - **Date:** 2026-10-25
 - **Status:** Agreed in conversation; written for planning
 - **Package:** `packages/honey-factory` (mod), `packages/honey-factory-tools` (tools,

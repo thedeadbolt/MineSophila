@@ -1,5 +1,7 @@
 # M12-2 Motion Clips and the First Teacher Implementation Plan
 
+> **Built and in use (checked 2026-11-30; the five-level gate pilot was not run, see the roadmap).** See the [M12-2 findings](../../../packages/honey-factory/docs/m12-2-motion-clips.md) and [ADR 0023](../../adr/0023-motion-clips-and-teacher.md); the teacher was later extended ([ADR 0034](../../adr/0034-pathfinding-collision-pathway-and-reactive-teacher.md)).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Generate labelled motion clips by driving the player through M11's control loop,

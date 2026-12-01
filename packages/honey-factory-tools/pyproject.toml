@@ -5,7 +5,7 @@ description = "Validate and inspect honey-factory datasets outside Minecraft."
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
-authors = [{ name = "João Moutinho" }]
+authors = [{ name = "Rafael Correia" }]
 dependencies = [
     "jsonschema>=4.23",
     "pillow>=11.3",

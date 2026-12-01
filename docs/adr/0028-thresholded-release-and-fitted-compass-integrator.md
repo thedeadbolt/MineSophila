@@ -1,6 +1,6 @@
 # 0028: Thresholded release per cell type and a fitted compass integrator
 
-- **Status:** Proposed
+- **Status:** Superseded by [0038](0038-modular-navigation.md). Implemented and measured in Slice 9i; the final design steers with the rule navigator and does not use the compass integrator. Thresholded release remains an option in the code.
 - **Date:** 2026-11-23
 
 ## Context

@@ -1,6 +1,6 @@
 # 0032: A synaptic goal store in the fan-shaped body
 
-- **Status:** Proposed
+- **Status:** Superseded by [0038](0038-modular-navigation.md). Implemented and measured; the final design does not use the synaptic goal store.
 - **Date:** 2026-11-23
 
 ## Context

@@ -1,5 +1,7 @@
 # M11: Animal-like control, design
 
+> **Implemented (checked 2026-11-30).** M11's exit gate passed; see the [M11 findings](../../../packages/honey-factory/docs/m11-animal-like-control.md) and [ADR 0018](../../adr/0018-lock-step-motor-control.md).
+
 - **Date:** 2026-10-25
 - **Status:** Approved in conversation; written for planning
 - **Package:** `packages/honey-factory` (mod) and `packages/honey-factory-tools` (Python client)

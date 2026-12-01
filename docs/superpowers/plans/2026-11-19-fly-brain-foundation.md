@@ -1,5 +1,7 @@
 # fly-brain foundation and learning plan
 
+> **Historical plan (checked 2026-11-30).** Its slices were implemented (contracts, connectome, models, training, live runs); the final design differs: see [architecture.md](../../architecture.md#fly-brain) and the [endgame](../../issues/endgame/README.md).
+
 - **Date:** 2026-11-19
 - **Status:** Proposed for review
 - **Scope:** New Python workspace package `packages/fly-brain`
