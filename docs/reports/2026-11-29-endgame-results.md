@@ -1049,6 +1049,51 @@ pooled over seeds 1001–1003. Same method and floor clusters as the level-1 tab
 - With every synapse free, the readout still follows floor brightness more than the honey. That
   agrees with the saliency (2.1× chance on target) and the identical live count (38/60).
 
+## The full fly connectome, trained 2,000 steps (decision 21), level 1: offline
+
+**Source:** `runs/connectome-perception/full-brain-l1-long`.
+- **Setup:** the same start (E4 transferred), data (level 1 v1), batch (6) and seed as
+  `full-brain-l1`, with 5× the steps.
+- **Training:** 3.3 h, batch losses about 0.9–1.25 at the end (400 steps: 1.40).
+- **The visual system is frozen** (`frozen_components`: photoreceptors to visual projection
+  neurons), and the honey readout reads the same 9,201 visual projection neurons as E4.
+- **The test set is identical to E4's and the ablation's:** 26,216 frames, 8,453 in view.
+
+**Honey perception** (test, at each run's validation threshold):
+
+| | E4 | Per-edge ablation | Full brain, 400 steps | **Full brain, 2,000 steps** |
+|---|---|---|---|---|
+| Detection | 64.8% | 73.4% | 81.7% | 73.3% |
+| False alarms | 18.9% | 19.5% | 35.1% | **4.3%** |
+| Balanced accuracy | 72.9% | 76.9% | 73.3% | **84.5%** |
+| Azimuth (median) | 7.3° | 6.5° | 8.1° | 6.6° |
+| 3D direction (median) | 10.0° | 9.2° | 11.6° | 10.1° |
+| 3D skill vs blind (19.3°) | +0.48 | +0.52 | +0.40 | +0.48 |
+
+**Walls and drops ahead** (clearance readout): blocked-ahead AUC 0.998 (0.997 at 400 steps),
+balanced accuracy 87.2% (79.3%), wall error 0.15 blocks, drop error 0.51 blocks.
+
+**Steering** (descending neurons, against the teacher):
+
+| | 400 steps | 2,000 steps | Constant command |
+|---|---|---|---|
+| Turn-rate error | 3.592 | 3.774 | 3.591 |
+| Forward error | 0.278 | 0.342 | 0.265 |
+| Turn direction, where the teacher switches | 50% | 50% | — |
+
+**Reading:**
+- **Perception: the best connectome result of the project.** False alarms fall from about 19%
+  to 4.3%, and balanced accuracy rises to 84.5%.
+  - E4's visual gains are frozen here, so E4's visual activity already held this information.
+  - What changed is downstream: the readout weights, and the trainable central-to-visual
+    feedback edges (their gains are not frozen).
+  - Which of the two did it is not separated here.
+- **Steering is still not learned:** no better than a constant command, and slightly worse.
+  - Longer training improved perception and clearance, but not the descending-neuron
+    action head.
+  - "Only undertrained" is ruled out for steering at this budget.
+- Its live runs show whether the better perception helps behaviour at all.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
