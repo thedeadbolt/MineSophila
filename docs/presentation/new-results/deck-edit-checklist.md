@@ -29,7 +29,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - [x] 11. **Slide 31 · Two policies from the same starting pose** — the paired replay, level 1
 - [x] 12. **New · What we learned** — the closing slide
 - [x] 13. **Slide 44 · Four recordings of a run** (annex) — the four loops
-- [ ] 14. **Final pass** — re-rate the whole deck; a readability pass on the densest slides if time allows
+- [x] 14. **Final pass** — re-rate the whole deck; a readability pass on the densest slides if time allows
 
 ## Log
 
@@ -48,3 +48,14 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - **11 · Paired replay:** two looping videos from one held-out Level 1 scene and start (15.8 blocks, turned 90°): the CNN reaches the honey in 79 steps, MaleCNS times out at 200. Outcomes in the captions; the notes give the source. Ratings: story 8.5, accuracy 9, typography 8.
 - **12 · New closing slide, "What we learned":** three takeaways (the eye carries the honey; the connectome learned a shortcut; seeing is not steering) and three next steps, before the annex. Sources in the notes. Ratings: story 9, accuracy 9, typography 8.
 - **13 · Four recordings of a run (annex):** the four placeholder tiles become muted loops (Scene, Fly Eye, Brain, Live) with one-line captions, sized to fit the scaled canvas; the notes describe where each comes from (all real data). Ratings: story 9, accuracy 9, typography 8.
+- **14 · Final pass:** screenshotted all 47 slides. The one fault was slide 22's chart not loading: a stale dev-server cache after the SVG was rewritten, fixed by restarting (the file and the build were fine). A production build (`slidev build`) passes with no errors or warnings.
+
+## Final ratings
+
+| | Start | Now | Target |
+|---|---|---|---|
+| Story | 6 | **9** | 8.5 |
+| Scientific accuracy | 7 | **9** | 9 |
+| Typography / design | 7 | **8** | 8 |
+
+**Still open (not done this pass):** a readability pass on the densest original slides (17, 18 and the annex circuit slides), whose body text is small when projected; and the speaker notes of the unchanged slides.
