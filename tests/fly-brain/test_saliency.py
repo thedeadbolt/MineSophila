@@ -109,3 +109,15 @@ def test_the_on_target_share_counts_saliency_near_the_honey() -> None:
     near[1, 2] = True
     assert on_target_share(saliency, near) == pytest.approx(0.75)
     assert on_target_share(np.zeros((4, 8)), near) == 0.0
+
+
+def test_split_rows_maps_each_clip_of_a_split_to_its_batch_row() -> None:
+    """The connectome's saliency reads its inputs from the training batch (eye ports, then
+    self-motion and touch ports for the full brain), whose rows are that split's clips in
+    cache order."""
+    from fly_brain.cli.saliency import split_rows
+
+    clip_ids = ["a", "b", "c", "d", "e"]
+    splits = ["train", "test", "val", "test", "test"]
+
+    assert split_rows(clip_ids, splits, "test") == {"b": 0, "d": 1, "e": 2}

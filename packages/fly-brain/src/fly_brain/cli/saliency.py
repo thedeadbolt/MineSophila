@@ -14,6 +14,7 @@ changed."""
 
 import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,12 @@ def _near_mask(grid_shape: tuple[int, int], az_range: tuple[float, float],
     return angle <= near_deg
 
 
+def split_rows(clip_ids: Sequence[str], splits: Sequence[str], split: str) -> dict[str, int]:
+    """Each clip of ``split`` and its row in that split's batch (cache order)."""
+    selected = [str(c) for c, s in zip(clip_ids, splits, strict=True) if s == split]
+    return {clip: row for row, clip in enumerate(selected)}
+
+
 def _pick_clips(dataset: CachedClipDataset, count: int) -> list[tuple[int, int]]:
     """(clip index, last in-view frame within the clip) for test approach clips ending in
     view, spread evenly over the eligible clips."""
@@ -68,6 +75,7 @@ def _pick_clips(dataset: CachedClipDataset, count: int) -> list[tuple[int, int]]
 
 
 def saliency_command(args: argparse.Namespace) -> int:
+    from fly_brain.cli.build import connectome_clip_batch
     from fly_brain.cli.connectome_clips import _trained_run  # pyright: ignore[reportPrivateUsage]
     from fly_brain.cli.inputs import sensor_layout
     from fly_brain.cli.live import load_perception_run
@@ -84,7 +92,11 @@ def saliency_command(args: argparse.Namespace) -> int:
     if run.input_map is None:
         raise ValueError("the connectome run has no input map")
     ports = run.dataset
-    port_row = {clip: i for i, clip in enumerate(ports.clip_ids)}
+    # The inputs as in training: the eye ports, then self-motion and touch ports when the model
+    # reads them (the full brain). Saliency is drawn from the eye ports only.
+    test_batch = connectome_clip_batch(ports, "test", run.config, run.graph, run.components)
+    port_row = split_rows(ports.clip_ids, ports.splits, "test")
+    eye_port_width = int(ports.sensory_features.shape[1])
     rows, columns = images.shape[1:3]
     grid = fly_eye_grid(sensor_layout(args.layout_cache).directions, rows, columns)
     site_of_source = np.asarray(run.input_map.source_site_ids)
@@ -103,10 +115,10 @@ def saliency_command(args: argparse.Namespace) -> int:
         image = images[start + frame][None]
         gradient, cam = cnn_saliency(cnn_parameters, image)
         cnn_map = np.abs(gradient[0]).sum(axis=-1)
-        p = port_row[clip_id]
-        p_start = int(ports.offsets[p])
-        values = np.asarray(ports.sensory_features[p_start : p_start + frame + 1], np.float32)
-        port_gradient = connectome_input_gradient(run.model, run.parameters, values, frame)
+        values = np.asarray(test_batch.features[port_row[clip_id], : frame + 1], np.float32)
+        port_gradient = connectome_input_gradient(run.model, run.parameters, values, frame)[
+            :, :eye_port_width
+        ]
         per_source = sites_from_ports(
             port_gradient, run.input_map.assignment_target_indices,
             run.input_map.assignment_source_indices, run.input_map.assignment_weights,
