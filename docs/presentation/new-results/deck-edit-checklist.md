@@ -16,7 +16,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 
 ## Order
 
-- [ ] 1. **Slide 27 · Does better vision help the fly reach the honey?** — 4 levels × 5 policies, with the blind floor (live data)
+- [x] 1. **Slide 27 · Does better vision help the fly reach the honey?** — 4 levels × 5 policies, with the blind floor (live data)
 - [ ] 2. **Slide 22 · Is the fly-eye model nearsighted?** — all 4 levels, false alarms beside detection, 3D skill vs blind
 - [ ] 3. **Slide 46 · Reaches by seed** (annex) — levels 2 and 4 and the blind floor
 - [ ] 4. **Slide 45 · Offline vision by level** (annex) — 3D angle and skill instead of azimuth; fix the footer
@@ -34,3 +34,5 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 ## Log
 
 (one line per finished item: what changed, the ratings after, the commit)
+
+- **1 · Slide 27:** one panel, reach rate by level, with the blind floor and the oracle ceiling, Wilson whiskers, labels nudged apart; text tells the floor-to-ceiling story. The live data in `benchmarks.json` now comes from the runs. Ratings: story 6.5, accuracy 7.5, typography 7.

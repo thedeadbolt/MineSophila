@@ -15,10 +15,10 @@ const figures = {
     title: 'Does better vision help the fly',
     emphasis: 'reach the honey?',
     image: 'live-navigation-results.svg',
-    alt: 'CNN and MaleCNS reach 60 of 60 and 38 of 60 on Level 1. On Level 3 they reach 32 of 56 and 14 of 56. Oracle reaches 60 of 60 and 49 of 56. CNN plus GRU reaches 57 of 60 and 19 of 56. Bars give 95% Wilson intervals.',
-    context: 'Held-out seeds 1001–1003. Bars show 95% Wilson intervals. Four Level 3 scenes failed setup for every policy.',
-    finding: 'What the oracle tells us',
-    detail: 'The shared navigator reached 49/56 on Level 3 with simulator labels. With learned honey detection it reached 32/56 (CNN) and 14/56 (MaleCNS).',
+    alt: 'Share of held-out episodes reaching the honey on Levels 1 to 4. Oracle plus rules: 100, 100, 88 and 72%. Fly-eye CNN plus rules: 100, 59, 57 and 56%. CNN plus GRU: 95, 44, 34 and 61%. MaleCNS plus rules: 63, 44, 25 and 30%. Blind plus rules: 23, 7, 5 and 9%. Whiskers give 95% Wilson intervals.',
+    context: 'Held-out seeds 1001–1003; every policy gets the same scenes and starting poses. Whiskers: 95% Wilson intervals. A scene that failed setup for any policy is dropped for all (19 on Level 2).',
+    finding: 'Every policy lands between the floor and the ceiling',
+    detail: 'With no honey information, the rules reach 23% → 9% (blind floor); with perfect labels, 100% → 72% (oracle). MaleCNS + rules stays nearest the floor on the harder levels: 44% (tied with CNN + GRU), 25%, 30%.',
   },
 } as const
 

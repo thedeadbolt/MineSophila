@@ -24,6 +24,7 @@ EYE = "#ffc769"
 BRAIN = "#d3b7ff"
 ORACLE = "#91c9eb"
 GRU = "#a7d6ba"
+BLIND = "#8f9a91"
 plt.rcParams.update(
     {
         "font.family": "DejaVu Sans",
@@ -101,38 +102,53 @@ def offline_chart(data):
 
 
 def live_chart(data):
-    fig, axes = plt.subplots(1, 2, sharey=True, figsize=(9.5, 3.65))
-    fig.subplots_adjust(left=0.225, right=0.982, top=0.87, bottom=0.19, wspace=0.11)
-    styles = [(ORACLE, "o"), (EYE, "D"), (BRAIN, "s"), (GRU, "^")]
-    for axis, level in zip(axes, ("1", "3"), strict=True):
-        results = data["levels"][level]
-        episodes = results["episodes"]
-        axis.set_title(
-            f"Level {level} · {episodes} scenes", loc="left", fontsize=12, weight="bold", pad=11
+    """Reach rate by level, one line per policy, between the oracle ceiling and the blind floor."""
+    fig, axis = plt.subplots(figsize=(9.5, 3.65))
+    fig.subplots_adjust(left=0.075, right=0.80, top=0.93, bottom=0.2)
+    levels = sorted(data["levels"], key=int)
+    styles = [(ORACLE, "o"), (EYE, "D"), (BRAIN, "s"), (GRU, "^"), (BLIND, "v")]
+    offsets = [-0.12, -0.06, 0.0, 0.06, 0.12]
+    xs = range(len(levels))
+    ends: list[tuple[float, float, str, str]] = []
+    for p, (policy, (colour, marker)) in enumerate(zip(data["policies"], styles, strict=True)):
+        points, lows, highs = [], [], []
+        for level in levels:
+            results = data["levels"][level]
+            row = results["rows"][p]
+            points.append(100 * row["reached"] / results["episodes"])
+            lows.append(row["interval"][0])
+            highs.append(row["interval"][1])
+        positions = [x + offsets[p] for x in xs]
+        dashed = policy.startswith("Blind")
+        axis.plot(
+            positions, points, color=colour, linewidth=1.6, linestyle=(0, (4, 3)) if dashed else "-"
         )
-        axis.set_xlim(0, 122)
-        axis.set_ylim(3.55, -0.55)
-        axis.set_xticks(range(0, 101, 25))
-        axis.set_yticks(range(4), data["policies"])
-        percentage_axis(axis, "x")
-        for index, (row, (colour, marker)) in enumerate(zip(results["rows"], styles, strict=True)):
-            reached = row["reached"]
-            percentage = 100 * reached / episodes
-            lower, upper = row["interval"]
-            axis.hlines(index, lower, upper, color=colour, linewidth=2)
-            axis.vlines([lower, upper], index - 0.09, index + 0.09, color=colour, linewidth=1)
-            axis.plot(percentage, index, marker, color=colour, markersize=7)
-            axis.annotate(
-                f"{reached}/{episodes}",
-                (upper, index),
-                (6, 0),
-                textcoords="offset points",
-                va="center",
-                color=colour,
-                fontsize=10,
-                weight="bold",
-            )
-    fig.supxlabel("Episodes that reached the honey", y=0.038, fontsize=11, color=INK)
+        axis.vlines(positions, lows, highs, color=colour, linewidth=1.1, alpha=0.75)
+        axis.plot(positions, points, marker, color=colour, markersize=6.5)
+        ends.append((points[-1], positions[-1], policy, colour))
+    # Labels at the right edge, nudged apart so none overlap, with a thin leader to each point.
+    placed: list[float] = []
+    for y, x, policy, colour in sorted(ends, reverse=True):
+        label_y = min([y, *[p - 8.5 for p in placed]]) if placed else y
+        placed.append(label_y)
+        axis.annotate(
+            policy,
+            (x, y),
+            (len(levels) - 0.62, label_y),
+            textcoords="data",
+            va="center",
+            color=colour,
+            fontsize=10.5,
+            weight="bold",
+            arrowprops={"arrowstyle": "-", "color": colour, "linewidth": 0.7, "alpha": 0.6},
+        )
+    axis.set_xlim(-0.35, len(levels) - 0.6)
+    axis.set_ylim(-3, 104)
+    axis.set_xticks(
+        list(xs), [f"Level {lv}\n{data['levels'][lv]['episodes']} scenes" for lv in levels]
+    )
+    percentage_axis(axis, "y")
+    axis.set_ylabel("Episodes that reached the honey", fontsize=11)
     return fig
 
 
