@@ -1023,6 +1023,32 @@ the honey. Chance is 0.008.
 **Reading:** the ablation looks at the honey only slightly more than E4. Its gradient still
 sits mostly off target, on the floor, as E4's does.
 
+## Per-edge ablation (decision 19), level 1: floor diagnosis
+
+**Source:** `runs/live-final/l1-connectome-per-edge-s100<1,2,3>/diagnosis/diagnosis.json`,
+pooled over seeds 1001–1003. Same method and floor clusters as the level-1 table in
+"Why the connectome misses". The E4 columns are copied from that table.
+
+| Floor (darkest first) | E4: detected | E4: false alarms | Per-edge: detected | Per-edge: false alarms |
+|---|---|---|---|---|
+| F0 (11,7,11) | 100% of 657 | 100% of 60 | 97% of 509 | 43% of 188 |
+| F1 (32,9,29) | 22% of 1,525 | 0% of 157 | 33% of 1,380 | 2% of 193 |
+| F2 (33,9,38) | 82% of 356 | — | 66% of 499 | 0% of 29 |
+| F3 (55,30,54) | 22% of 1,910 | 0% of 322 | 27% of 1,847 | 0% of 253 |
+| F4 (93,50,82) | 25% of 255 | 0% of 21 | 17% of 310 | 0% of 28 |
+| F5 (99,58,98) | 63% of 19 | — | 17% of 108 | 0% of 90 |
+| F6 (166,86,141) | — | — | 100% of 1 | 0% of 1 |
+| F7 (169,102,170) | 3% of 784 | 0% of 88 | 4% of 801 | 0% of 65 |
+
+**Reading:** the brightness shortcut survives the ablation.
+- On the brightest floor (F7) the ablation still almost never detects honey that is in view:
+  4%, against E4's 3%.
+- On the mid floors (F1, F3, F4) detection stays at 17–33%.
+- **One change:** on the darkest floor (F0), false alarms fall from 100% to 43%. Detection there
+  stays at 97%, so "dark means honey" is weaker but still present.
+- With every synapse free, the readout still follows floor brightness more than the honey. That
+  agrees with the saliency (2.1× chance on target) and the identical live count (38/60).
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
