@@ -849,13 +849,13 @@ routeAlias: live-navigation-benchmark
 -->
 
 ---
-title: Conclusion
+title: Vision Results Recap
 routeAlias: conclusion
 ---
 
 <main class="eye-encoding-slide end-slide">
   <header class="eye-encoding-heading">
-    <span class="section-kicker">Conclusion</span>
+    <span class="section-kicker">Vision results</span>
     <h2>The eye carries the honey; <em>the wiring reads the floor</em></h2>
   </header>
   <section class="end-row">
@@ -883,7 +883,7 @@ routeAlias: conclusion
       <p>CNN: honey · MaleCNS: floor</p>
     </figure>
   </section>
-  <footer class="end-next"><b>Next</b> train the central-brain feedback with a matched readout</footer>
+  <footer class="end-next"><b>Next</b> what changed when we trained the whole brain?</footer>
 </main>
 
 <style>
@@ -911,6 +911,20 @@ routeAlias: conclusion
 - Sample: the eye low-pass filters and samples every 5°; far honey fades before any model sees it.
 - Learn: on the same eye signals, the CNN detects 99% of Level 1 in-view frames with 0.2% false alarms; MaleCNS 65% with 19%.
 - Explain: gradient saliency and k-means show MaleCNS follows the floor's brightness, not the honey.
+- Use the whole-brain experiment to close the talk.
+-->
+
+---
+title: Whole-Brain Training Improved Honey Detection
+routeAlias: full-brain-steering
+---
+
+<FullBrainSteering closing />
+
+<!--
+- We kept MaleCNS vision frozen and trained the central and descending circuits.
+- The longer run reached 84.5% balanced accuracy on Level 1, with 4.3% false alarms.
+- Steering remained near the constant-command baseline. Next, compare models with and without central-brain feedback using the same readout training.
 - Close by 14:45.
 -->
 
@@ -1170,22 +1184,6 @@ routeAlias: annex-live-results
 
 <!--
 - Use the table for paired reach counts and episode totals.
--->
-
----
-title: Can the Whole Fly Brain Steer?
-routeAlias: annex-full-brain
----
-
-<FullBrainSteering />
-
-
-<AlgoAnnexNavigation destination="annex-full-brain" />
-
-<!--
-- Keep MaleCNS vision frozen and add central and descending circuits.
-- After 2,000 steps, honey detection reached 84.5% balanced accuracy.
-- Show the turn away. Whole brain reached 5/60, blind rules reached 14/60.
 -->
 
 ---

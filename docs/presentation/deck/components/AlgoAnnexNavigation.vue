@@ -34,7 +34,6 @@ const groups = [
     ['Five live navigation policies', 'annex-live-policies'],
     ['Choose a rule by priority', 'annex-rule-priority'],
     ['Live benchmark by seed', 'annex-live-results'],
-    ['Can the whole fly brain steer?', 'annex-full-brain'],
   ] },
   { title: 'Project', links: [
     ['Architecture maps', 'annex-architecture'],

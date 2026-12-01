@@ -3,6 +3,8 @@
 // neurons), level 1. Source: new-results.json → ablations.fullBrain400 / fullBrain2000.
 // Clip: scripts/render_full_brain_episode.py from runs/live-final/l1-full-brain-long-s1003,
 // scene 6 (real held-out episode).
+defineProps<{ closing?: boolean }>()
+
 const rows = [
   { label: 'Sees honey (balanced accuracy)', short: '73.3%', long: '84.5%' },
   { label: 'False alarms', short: '35.1%', long: '4.3%' },
@@ -16,14 +18,16 @@ const rows = [
 <template>
   <main class="eye-encoding-slide full-brain">
     <header class="eye-encoding-heading">
-      <span class="section-kicker">05 · Act / the whole brain</span>
-      <h2>Can the whole fly brain <em>steer?</em></h2>
+      <span class="section-kicker">{{ closing ? 'Conclusion / the whole brain' : '05 · Act / the whole brain' }}</span>
+      <h2 v-if="closing">Whole-brain training improved <em>honey detection</em></h2>
+      <h2 v-else>Can the whole fly brain <em>steer?</em></h2>
       <p class="full-brain-what">85,217 MaleCNS neurons: E4’s vision <b>frozen</b>, plus the central complex and 12 descending neurons that give the command.</p>
     </header>
     <section class="full-brain-body">
       <figure class="full-brain-clip">
         <video src="/assets/full-brain-episode.mp4" autoplay muted loop playsinline controls aria-label="A held-out live episode: the full brain sees the honey a few blocks away, turns away from it and drives off" />
-        <figcaption>One held-out live episode, replayed from its log. The crosshair is where the brain says the honey is (red: a false alarm). It finds the honey 3 blocks away, then turns away and drives off. Drag the bar to scrub.</figcaption>
+        <figcaption v-if="closing">The crosshair marks the brain’s estimate of the honey, about 3 blocks away in this held-out episode. Drag the bar to scrub.</figcaption>
+        <figcaption v-else>One held-out live episode, replayed from its log. The crosshair is where the brain says the honey is (red: a false alarm). It finds the honey 3 blocks away, then turns away and drives off. Drag the bar to scrub.</figcaption>
       </figure>
       <div class="full-brain-table">
         <table aria-label="The full brain after 400 and 2,000 training steps, Level 1">
@@ -35,10 +39,15 @@ const rows = [
           </tbody>
         </table>
         <p class="full-brain-floor">Blind floor, live: 14/60 reached.</p>
-        <p class="full-brain-method"><b>Methodology note.</b> Only the full brain was first run at 400 steps; the other connectome models had 1,500–2,000 and the CNNs 15,000. Longer training cut its false alarms, partly through a stricter cutoff (0.36 → 0.79), but never improved its steering.</p>
+        <p v-if="closing" class="full-brain-method">The longer run used a stricter detection cutoff (0.36 → 0.79). Steering error stayed near the constant-command baseline.</p>
+        <p v-else class="full-brain-method"><b>Methodology note.</b> Only the full brain was first run at 400 steps; the other connectome models had 1,500–2,000 and the CNNs 15,000. Longer training cut its false alarms, partly through a stricter cutoff (0.36 → 0.79), but never improved its steering.</p>
       </div>
     </section>
-    <footer class="full-brain-finding">
+    <footer v-if="closing" class="full-brain-finding">
+      <strong>Next test: does central-brain feedback improve vision?</strong>
+      <p>Train the same readout with and without feedback to measure what the central brain contributes.</p>
+    </footer>
+    <footer v-else class="full-brain-finding">
       <strong>It sees, but it does not steer.</strong>
       <p>With the same frozen vision, longer training gave the best connectome perception, but steering no better than a constant command. That is why the main test pairs the connectome with a fixed controller.</p>
     </footer>

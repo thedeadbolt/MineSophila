@@ -22,6 +22,7 @@ the course deck into `dist/algorithms`. The [original deck](deck/slides.md) is a
 
 ## Presentation files
 
+- [Course presentation (PDF)](minesophila-presentation.pdf) includes the annex and stills from the recorded demos.
 - [Poster (SVG)](report/minesophila-poster.svg) for a scalable copy.
 - [Figure scripts](scripts/README.md) for the connectome, benchmark and eye graphics.
 - [Slide figures, data and components](deck/) for the source of the visuals.
