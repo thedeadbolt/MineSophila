@@ -68,6 +68,12 @@ def video_frames(path: Path) -> list[np.ndarray]:
     return [f[:picture] for f in frames]
 
 
+def at(azimuth: float, elevation: float, w: int, h: int) -> tuple[float, float]:
+    """Pixel of a direction in a PANORAMA_310 frame: equirectangular, 310° wide and 160° tall,
+    centred ahead; right and up are positive."""
+    return (azimuth / 310 + 0.5) * w, (0.5 - elevation / 160) * h
+
+
 def main() -> None:
     e = episode()
     ticks = [t for t in e["trace"] if "presence" in t]
@@ -107,17 +113,12 @@ def main() -> None:
         view.set_axis_off()
         h, w = frames[i].shape[:2]
 
-        def at(azimuth: float, elevation: float) -> tuple[float, float]:
-            # PANORAMA_310: equirectangular, 310° wide and 160° tall, centred ahead; right and up
-            # are positive.
-            return (azimuth / 310 + 0.5) * w, (0.5 - elevation / 160) * h
-
         tick = ticks[i]
         if visible[i]:
-            tx, ty = at(tick["true_azimuth_deg"], tick["true_elevation_deg"])
+            tx, ty = at(tick["true_azimuth_deg"], tick["true_elevation_deg"], w, h)
             view.add_patch(Circle((tx, ty), h * 0.07, fill=False, edgecolor=HONEY, linewidth=2.2))
         if seen[i]:
-            px, py = at(tick["bearing_deg"], tick["elevation_deg"])
+            px, py = at(tick["bearing_deg"], tick["elevation_deg"], w, h)
             mark = BRAIN if visible[i] else "#e8a08a"
             view.plot(px, py, "+", color=mark, markersize=26, markeredgewidth=3)
             view.add_patch(Circle((px, py), h * 0.045, fill=False, edgecolor=mark, linewidth=2))
@@ -157,7 +158,7 @@ def main() -> None:
         top.add_patch(Circle((hx, hz), 1.5, color=HONEY, alpha=0.18))
         top.plot(hx, hz, "s", color=HONEY, markersize=11)
         yaw = np.radians(ticks[i]["yaw"])
-        dx, dz = -np.sin(yaw), np.cos(yaw)  # Minecraft: yaw 0 faces +z, 90 faces −x
+        dx, dz = -np.sin(yaw), np.cos(yaw)  # Minecraft: yaw 0 faces +z, 90 faces -x
         top.add_patch(
             FancyArrow(
                 xs[i],
@@ -280,7 +281,8 @@ def main() -> None:
     sw = seen & visible & off_axis
     print(
         f"{OUT}: {n} ticks; seen {seen[visible].mean():.0%} of visible ticks; "
-        f"turned toward on {toward[sw].mean():.0%} of seen off-axis ticks; min distance {distance.min():.1f}"
+        f"turned toward on {toward[sw].mean():.0%} of seen off-axis ticks; "
+        f"min distance {distance.min():.1f}"
     )
 
 
