@@ -1,9 +1,8 @@
 # Course presentation
 
 The [course deck](deck/slides-algorithms.md) covers the computer vision algorithms, experiments
-and limitations. The [two-page report (PDF)](report/minesophila-report.pdf) and
-[poster (PDF)](report/minesophila-poster.pdf) summarize the project. See the
-[results guide](../explanation/reading-the-results.md) for the experiment tables and the
+and limitations. The [two-page report (PDF)](report/minesophila-report.pdf) summarizes the
+project. See the [results guide](../explanation/reading-the-results.md) for the experiment tables and the
 [implementation credits](../reference/implementation.md) for the algorithms and dependencies.
 
 ## Run the slides
@@ -23,7 +22,6 @@ the course deck into `dist/algorithms`. The [original deck](deck/slides.md) is a
 ## Presentation files
 
 - [Course presentation (PDF)](minesophila-presentation.pdf) includes the annex and stills from the recorded demos.
-- [Poster (SVG)](report/minesophila-poster.svg) for a scalable copy.
 - [Figure scripts](scripts/README.md) for the connectome, benchmark and eye graphics.
 - [Slide figures, data and components](deck/) for the source of the visuals.
 

@@ -12,8 +12,9 @@ share the same movement rules. The result shows that the eye signals are suffici
 task. The connectome model also helps the player find honey compared with searching without
 a honey signal, which succeeds in 14 of 60 episodes.
 
-[Poster](docs/presentation/report/minesophila-poster.pdf) ·
-[Slides](docs/presentation/README.md) ·
+[Slides (PDF)](docs/presentation/minesophila-presentation.pdf) ·
+[Course report (PDF)](docs/presentation/report/minesophila-report.pdf) ·
+[Run the slides](docs/presentation/README.md) ·
 [Results and limitations](docs/explanation/reading-the-results.md) ·
 [Try the simulated eye](docs/tutorials/first-fly-eye-frame.md)
 
