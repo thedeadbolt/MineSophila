@@ -1030,7 +1030,7 @@ and the normalization used for displaying the input gradients. Align both models
 to the same scene, frame and comparable eye coordinates. Document whether the
 MaleCNS gradients vary the current frame alone or include earlier inputs in the
 clip. Use the saliency maps as evidence of sensitivity to small input changes.
-If the exports are unavailable at rehearsal, advance to the paired replay.
+If the exports are unavailable at rehearsal, skip to the floor-brightness slide.
 -->
 
 ---
@@ -1048,25 +1048,6 @@ whether honey is in view; it depends on the floor. On Level 1 the darkest floor 
 on every tick (100% / 100%) and the brighter floors almost never. Levels 3 and 4 flip it.
 The per-edge ablation keeps the same pattern (Level 1 brightest floor: 4% detected).
 Source: the results record, "Why the connectome misses: floor brightness" (levels 1-4).
--->
-
----
-title: Inspect · Paired Replay
-routeAlias: paired-replay
----
-
-<main class="inspect-plan">
-  <span class="section-kicker">06 · Inspect / paired replay</span>
-  <h2>Two policies from the <em>same starting pose</em></h2>
-  <div class="inspect-pair-grid replay-pair">
-    <figure><h3>Fly-eye CNN + rules</h3><video src="/assets/replay/l1-cnn-s1001-scene4.mp4" autoplay muted loop playsinline aria-label="The fly-eye CNN policy turns toward the honey and reaches it" /><figcaption><b class="reached">Reaches the honey</b> in 79 steps</figcaption></figure>
-    <figure><h3>MaleCNS + rules</h3><video src="/assets/replay/l1-connectome-s1001-scene4.mp4" autoplay muted loop playsinline aria-label="The MaleCNS policy wanders and does not reach the honey" /><figcaption><b class="missed">Times out</b> at 200 steps</figcaption></figure>
-  </div>
-  <p class="inspect-trace-note">The same Level 1 scene and start: honey 15.8 blocks away, the fly turned 90°. Same clearance model and navigator; only the honey estimate differs. Played at half speed.</p>
-</main>
-
-<!--
-Held-out Level 1 episode: seed 1001, scene 4. Both policies use the CNN clearance and the same rule navigator; only the honey estimate comes from different models. The CNN policy reaches the honey in 79 steps; MaleCNS + rules wanders and times out at 200. Videos: runs/live-final/l1-{cnn,connectome}-s1001/videos/s1001-scene4.mp4, slowed to half speed. Matching pairs for Levels 2–4 are in public/assets/replay/. The detailed Inspect architecture is in the Annex.
 -->
 
 ---

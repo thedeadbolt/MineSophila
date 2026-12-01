@@ -59,3 +59,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 | Typography / design | 7 | **8** | 8 |
 
 **Still open (not done this pass):** a readability pass on the densest original slides (17, 18 and the annex circuit slides), whose body text is small when projected; and the speaker notes of the unchanged slides.
+- **Removed (user's call, 12-01):** the paired-replay slide. Its videos stay in `public/assets/replay/` if it is wanted back; a speaker note that pointed to it now points to the floor-brightness slide. The deck has 46 slides.
