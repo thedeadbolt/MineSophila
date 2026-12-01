@@ -28,7 +28,7 @@
     </section>
     <aside class="prediction-method">
       <div><strong>Visibility</strong><span>Apply a sigmoid to get a score from 0 to 1. A score at or above the cutoff counts as visible.</span></div>
-      <div><strong>Direction</strong><span>The unit vector gives forward, right and up components. Steering uses its horizontal angle, atan2(right, forward).</span></div>
+      <div><strong>Direction</strong><span>A unit vector: forward, right and up. We score it by its 3D angle to the true direction. The navigator steers by its horizontal part, the azimuth.</span></div>
     </aside>
   </main>
 </template>

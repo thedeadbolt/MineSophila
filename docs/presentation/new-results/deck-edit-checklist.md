@@ -20,7 +20,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - [x] 2. **Slide 22 · Is the fly-eye model nearsighted?** — all 4 levels, false alarms beside detection, 3D skill vs blind
 - [x] 3. **Slide 46 · Reaches by seed** (annex) — levels 2 and 4 and the blind floor
 - [x] 4. **Slide 45 · Offline vision by level** (annex) — 3D angle and skill instead of azimuth; fix the footer
-- [ ] 5. **Slide 19 · One visibility score and one direction** — 3D angle is the direction metric; azimuth only in the notes
+- [x] 5. **Slide 19 · One visibility score and one direction** — 3D angle is the direction metric; azimuth only in the notes
 - [ ] 6. **Slide 20 · How we score the prediction** — the false-alarm line (honey-free-scene hallucinations)
 - [ ] 7. **Slide 23 · What can each benchmark model learn?** — the per-edge ablation result
 - [ ] 8. **Slide 25 · Four policies tested on the same scenes** — the blind floor as the fifth reference
@@ -39,3 +39,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - **2 · Slide 22:** retitled "How well does each model see the honey?". Left: detection vs false alarms per model and level, with a no-gap label on level 3's MaleCNS. Right: 3D skill vs the blind guess. Distance bands move to the annex (item 4). Ratings: story 7, accuracy 8, typography 7.
 - **3 · Slide 46 (annex, renders as 44):** all 4 levels × 5 policies, per seed; tightened rows so the table fits; footer gives the dropped-scene counts. Slide 22's panel titles aligned. Ratings: story 7, accuracy 8.5, typography 7.
 - **4 · Slide 45 (annex, renders as 43):** the median 3D error with skill replaces azimuth; the footer defines skill and the blind errors. Skill is now computed from unrounded errors in the build script, so the chart, the table and the results record agree (level 2: +0.66 and −0.12). Ratings: story 7, accuracy 9, typography 7.
+- **5 · Slide 19:** the Direction box says direction is scored as the 3D angle and steered by azimuth; the notes give the reason (a blind guess gets 4–21° azimuth but 15–32° in 3D). Ratings unchanged: 7 / 9 / 7.

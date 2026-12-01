@@ -766,6 +766,8 @@ The revised perception CNN defaults to a 3D direction head. Older CNN checkpoint
 predict forward and right only. MaleCNS decodes the 3D direction from visual projection
 neuron activity. Azimuth is atan2(right, forward). Elevation is
 atan2(up, sqrt(forward² + right²)). The rule navigator steers by azimuth.
+We score direction as the 3D angle, not azimuth: the honey is usually ahead, so a blind
+"always ahead" guess already gets 4–21° azimuth error, but 15–32° in 3D.
 The score and predicted direction are illustrative. The current standard scorer
 defaults to a cutoff of 0.50. Earlier localization runs selected a cutoff on validation
 by balanced accuracy, the average of the detection and correct rejection rates.
