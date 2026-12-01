@@ -1070,6 +1070,24 @@ Held-out Level 1 episode: seed 1001, scene 4. Both policies use the CNN clearanc
 -->
 
 ---
+title: What We Learned
+routeAlias: what-we-learned
+---
+
+<WhatWeLearned />
+
+<!--
+1. Offline: the fly-eye CNN detects 98.9% on Level 1 with 0.2% false alarms; its 3D direction
+   skill against the blind "always ahead" guess is +0.92, +0.25, +0.52, +0.57 on Levels 1–4.
+2. MaleCNS: the floor tables (k-means floor clusters) and saliency (1.3–1.8× chance on the honey
+   against the CNN's 3–7×). The per-edge ablation: 72.9% → 76.9% balanced, the same 38/60 live,
+   the shortcut intact.
+3. The full brain: 84.5% balanced accuracy and 4.3% false alarms at 2,000 steps, but turn error
+   3.77 against 3.59 for a constant command; 5/60 live against the blind floor's 14/60.
+Next steps match the "what would we try next" list in the results reading note.
+-->
+
+---
 title: Section · Annex
 routeAlias: annex-map
 ---
