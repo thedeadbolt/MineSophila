@@ -4,7 +4,7 @@ Gradient saliency (Simonyan et al. 2014) and Grad-CAM (Selvaraju et al. 2017) fo
 perception CNN; the gradient of the connectome's presence readout with respect to its
 photoreceptor inputs, carried back to the ommatidia through the linear input map."""
 
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -85,7 +85,7 @@ def test_the_connectome_gradient_matches_finite_differences(clip_parts: Any) -> 
     frame = values.shape[0] - 1
 
     # Parameters as loaded from a checkpoint are NumPy arrays (the live failure, 2026-11-30).
-    numpy_parameters = type(parameters)(*(np.asarray(p) for p in parameters))
+    numpy_parameters = type(parameters)(*cast(Any, [np.asarray(p) for p in parameters]))
     gradient = connectome_input_gradient(model, numpy_parameters, values, frame)
 
     assert gradient.shape == values.shape
