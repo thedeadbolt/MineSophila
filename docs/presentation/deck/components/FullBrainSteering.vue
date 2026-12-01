@@ -35,6 +35,7 @@ const rows = [
           </tbody>
         </table>
         <p class="full-brain-floor">Blind floor, live: 14/60 reached.</p>
+        <p class="full-brain-method"><b>Methodology note.</b> Only the full brain was first run at 400 steps; the other connectome models had 1,500–2,000 and the CNNs 15,000. Longer training cut its false alarms, partly through a stricter cutoff (0.36 → 0.79), but never improved its steering.</p>
       </div>
     </section>
     <footer class="full-brain-finding">
@@ -63,6 +64,8 @@ td { color: #b9c4b5; }
 td.long { color: #d3b7ff; font-weight: 700; }
 tbody tr:nth-child(odd) { background: #151d16; }
 .full-brain-floor { margin: .5rem 0 0; color: #9aa59c; font-size: .76rem; }
+.full-brain-method { margin: .6rem 0 0; padding: .45rem .6rem; border-left: 2px solid #e6b85c; background: #1a1f17; color: #c4cdc0; font-size: .72rem; line-height: 1.4; }
+.full-brain-method b { color: #ffc769; }
 .full-brain-finding { border-top: 1px solid #465346; padding-top: .55rem; }
 .full-brain-finding strong { color: #ffc769; font-size: .95rem; }
 .full-brain-finding p { margin: .17rem 0 0; color: #d3ddce; font-size: .85rem; }

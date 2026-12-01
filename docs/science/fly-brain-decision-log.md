@@ -1150,3 +1150,11 @@ The user asked Claude to decide these.
      - Per policy: one success (the shortest) and one failure (an arena exit first, else the
        longest).
   - **Chain:** `work/2026-11-30-night.sh` (`endgame-night`), from about 02:00 to about 06:30.
+- **Methodology note (12-01, raised by the user): the full brain's first run was short.**
+  - Its first run (`full-brain-l1`, decision 20) trained 400 steps. The other connectome models
+    had 1,500–2,000 steps and the CNNs 15,000.
+  - The 2,000-step rerun (decision 21) cut its false alarms from 35.1% to 4.3%, but part of that
+    is a stricter validation cutoff (0.36 → 0.79). Its steering did not improve.
+  - E4 at 2,000 steps stayed at 18.9% false alarms. So the drop is not a general effect of
+    training length, and it does not show the other models were under-trained.
+  - The deck's full-brain slide says so, in a methodology note.
