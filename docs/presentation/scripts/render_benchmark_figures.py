@@ -95,7 +95,7 @@ def offline_chart(data, direction):
     left.set_ylim(-3, 104)
     percentage_axis(left, "y")
     left.set_title(
-        "Detection ●  vs  false alarms ○", loc="left", fontsize=12, weight="bold", pad=10
+        "Detection ●  vs  false alarms ○", loc="left", fontsize=12, weight="bold", pad=14
     )
     for x, level in enumerate(levels):
         rows = direction[level]["rows"]
@@ -147,7 +147,7 @@ def offline_chart(data, direction):
         right.spines[side].set_color("#63736a")
     for side in ("right", "top"):
         right.spines[side].set_visible(False)
-    right.set_title("3D direction skill vs blind", loc="left", fontsize=12, weight="bold", pad=36)
+    right.set_title("3D direction skill vs blind", loc="left", fontsize=12, weight="bold", pad=14)
     return fig
 
 

@@ -23,16 +23,16 @@ const levels = Object.entries(data.live.levels)
         </tr>
       </tbody>
     </table>
-    <footer>Leaving the arena counts as a miss. Four Level 3 scenes failed setup for every policy. Live results for Levels 2 and 4 are pending.</footer>
+    <footer>Leaving the arena is a miss. Scenes that failed setup for any policy are dropped for all: 0, 19, 4 and 6 on Levels 1–4.</footer>
   </main>
 </template>
 
 <style scoped>
-.live-table { grid-template-rows: auto 1fr auto; gap: .7rem; padding: 2.4rem 4.25rem 2.4rem; }
-table { width: 100%; border-collapse: collapse; text-align: right; align-self: center; font-size: .81rem; font-variant-numeric: tabular-nums; }
+.live-table { grid-template-rows: auto 1fr auto; gap: .5rem; padding: 2rem 4.25rem 1.6rem; }
+table { width: 100%; border-collapse: collapse; text-align: right; align-self: center; font-size: .74rem; font-variant-numeric: tabular-nums; }
 thead { color: #e6ecdf; background: #222c23; }
 tbody { border-top: 1px solid #536054; }
-td, th { padding: .45rem .5rem; border-bottom: 1px solid #2e3930; }
+td, th { padding: .17rem .5rem; border-bottom: 1px solid #2e3930; }
 th { text-align: left; }
 thead th:nth-child(n + 3) { text-align: right; }
 tbody th[scope="rowgroup"] { color: #b9c9b4; vertical-align: top; }
