@@ -44,7 +44,7 @@ const marker = `act-arrow-${useId()}`
     </div>
     <div class="rule-priority">
       <p class="act-eyebrow">RULE NAVIGATOR</p>
-      <h3>First applicable rule wins</h3>
+      <h3>Check the rules from top to bottom</h3>
       <ol>
         <li v-for="(name, index) in behaviours" :key="name"
           :class="{ winner: scenarios.some(item => item.winner === index) }"
@@ -53,7 +53,7 @@ const marker = `act-arrow-${useId()}`
           <small v-if="scenarios.some(item => item.winner === index)">{{ scenarios.find(item => item.winner === index)?.label }}</small>
         </li>
       </ol>
-      <p class="controller-contract">Oracle, CNN or MaleCNS perception feeds the same <code>Percept</code> interface.</p>
+      <p class="controller-contract">The rule order stays the same when we change the source of the honey prediction.</p>
     </div>
   </section>
 
@@ -67,13 +67,13 @@ const marker = `act-arrow-${useId()}`
         <span class="pipeline-caption">BETWEEN TICKS</span>
         <div class="tick-stage vision-stage">
           <strong>Fly Eye</strong>
-          <span>Pixels → light levels → eye samples<br>→ Receptor signals</span>
+          <span>Linearize the pixels, sample each facet, and estimate its receptor responses.</span>
           <small>≈110 ms · cached encoding on CPU</small>
         </div>
         <span class="pipeline-arrow" aria-hidden="true">↓</span>
         <div class="tick-stage">
           <strong>Navigation policy</strong>
-          <span>Perception + body senses → command</span>
+          <span>Use the eye signals and body senses to choose a command.</span>
         </div>
         <span class="pipeline-arrow" aria-hidden="true">↓</span>
         <div class="tick-stage motor-stage">
@@ -86,7 +86,7 @@ const marker = `act-arrow-${useId()}`
         <img src="/assets/act-tick-110.webp" alt="Updated camera view at tick 110 after moving forward and turning left">
       </figure>
     </div>
-    <div class="tick-return"><span aria-hidden="true">↶</span> The new observation feeds the next policy step</div>
+    <div class="tick-return"><span aria-hidden="true">↶</span> Repeat with the view from tick 110</div>
   </section>
 </template>
 

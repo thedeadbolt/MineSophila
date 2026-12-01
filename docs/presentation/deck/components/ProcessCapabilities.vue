@@ -46,10 +46,10 @@ function toggle(key: string,event: MouseEvent) {
     <section class="circuit-library">
       <span class="eyebrow">CIRCUIT LIBRARY</span><h3>NetworkComponent<span>[]</span></h3>
       <div class="family-grid"><button v-for="family in evidence.families" :key="family.key" type="button" :style="{ '--family': family.colour }" :class="{ selected: selected.has(family.key) }" :disabled="family.key==='vision'" :aria-pressed="selected.has(family.key)" :title="family.components.join(', ')" @click.stop="toggle(family.key,$event)"><i></i><strong>{{ family.label }}</strong><small>{{ family.components.length }} {{ family.components.length === 1 ? 'component' : 'components' }}</small><b>{{ family.key==='vision' ? 'BASE' : selected.has(family.key) ? '✓' : '+' }}</b></button></div>
-      <div class="library-scope"><code>BrainNetwork.with_component(...)</code><span>Library: perception + earlier action configurations</span></div>
+      <div class="library-scope"><code>BrainNetwork.with_component(...)</code><span>Visual circuits and earlier action experiments</span></div>
     </section>
     <section class="assembled-network">
-      <header><div><span class="eyebrow">IMMUTABLE NETWORK OBJECT</span><h3>BrainNetwork</h3></div><span class="component-counter">{{ summary.components }}<small>components</small></span></header>
+      <header><div><span class="eyebrow">SELECTED CELLS AND CONNECTIONS</span><h3>BrainNetwork</h3></div><span class="component-counter">{{ summary.components }}<small>components</small></span></header>
       <BrainAnatomy :active="active" />
       <div class="network-counts"><div><strong>{{ summary.neurons.toLocaleString() }}</strong><span>unique reconstructed cells</span></div><div><strong>{{ summary.edges.toLocaleString() }}</strong><span>retained directed edges · ≥5 synapses</span></div><small>Overlaps counted once.</small></div>
     </section>
@@ -61,7 +61,7 @@ function toggle(key: string,event: MouseEvent) {
     </header>
     <div class="component-scope">
       <strong>PER COMPONENT</strong>
-      <span>Release rules set how neurons signal. Freezing keeps selected parameters fixed during training.</span>
+      <span>Choose how each group releases a signal and which parameters training can change.</span>
     </div>
     <div class="component-comparison">
       <figure v-for="item in examples" :key="item.component" :style="{ '--component': evidence.component_details[item.component].colour }">
@@ -129,7 +129,7 @@ function toggle(key: string,event: MouseEvent) {
       </div>
       <p class="execution-features">JIT compilation · Batched clips<br>Automatic differentiation</p>
     </article>
-    <div class="runtime-state"><code>BrainState</code><span>Explicit recurrent state</span></div><div class="runtime-parameters"><code>BrainParameters</code><span>Trainable values</span></div>
+    <div class="runtime-state"><code>BrainState</code><span>Cell activity carried to the next step</span></div><div class="runtime-parameters"><code>BrainParameters</code><span>Gains and readout weights used at each step</span></div>
   </section>
 </template>
 

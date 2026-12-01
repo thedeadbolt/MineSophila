@@ -9,16 +9,16 @@ import WorldSeedStory from './WorldSeedStory.vue'
 import { sections } from './architecture-data'
 
 const views = {
-  recipe: ['world', '02 · World', 'scene composition', 'Build the experiment', 'you need.', 'Select a part to highlight its contribution'],
-  part: ['world', '02 · World', 'reusable layout parts', 'Add a part', 'from another preset.', 'Implement and register LayoutPart to add a new part type'],
-  seed: ['world', '02 · World', 'seeded generation', 'One recipe.', 'Many scenes.', 'Illustrative layouts'],
-  camera: ['see', '03 · See', 'camera formats', 'One eye.', 'Different cameras.', 'Actual FlyEye outputs · fixed display scale per channel'],
-  cache: ['see', '03 · See', 'cached sampling', 'Build the geometry once.', 'Reuse it.', 'Actual FlyEye outputs · fixed display scale per channel'],
-  assembly: ['process', '04 · Process', 'circuit assembly', 'Compose the brain.', 'From real circuits.', 'MaleCNS / FlyEM · CC BY 4.0 · real cells + representative skeletons'],
-  configuration: ['process', '04 · Process', 'model configuration', 'Fixed wiring.', 'Different rules by circuit.', ''],
-  execution: ['process', '04 · Process', 'CPU and GPU execution', 'Compile the network.', 'Run it on CPU or GPU.', 'Sparse indexed topology → JAX JIT → CPU or GPU'],
-  rules: ['act', '05 · Act', 'rule priority', 'Same navigator.', 'Different situations.', 'Illustrative situations · default rule order'],
-  loop: ['act', '05 · Act', 'closed-loop control', 'One command. One tick.', 'A new observation.', 'Recorded Level 4 rollout'],
+  recipe: ['world', '02 · World', 'scene composition', 'Build Level 3', 'from reusable scene parts', 'Select a part to highlight its contribution'],
+  part: ['world', '02 · World', 'reusable layout parts', 'Add nearby geometry', 'to Level 3', 'Each registered part can be used in more than one recipe'],
+  seed: ['world', '02 · World', 'seeded generation', 'Change the seed', 'to generate a new scene', 'Illustrative layouts'],
+  camera: ['see', '03 · See', 'camera formats', 'How much of the eye', 'does each camera cover?', 'The colour scale stays fixed when you switch cameras'],
+  cache: ['see', '03 · See', 'cached sampling', 'Reuse the same sample weights', 'across frames', 'Each receptor channel uses the same colour scale in both frames'],
+  assembly: ['process', '04 · Process', 'circuit assembly', 'Select circuits', 'from the MaleCNS graph', 'MaleCNS / FlyEM · CC BY 4.0 · real cells + representative skeletons'],
+  configuration: ['process', '04 · Process', 'model configuration', 'How we set release rules', 'and share gains', ''],
+  execution: ['process', '04 · Process', 'CPU and GPU execution', 'Turn the graph into arrays', 'for CPU or GPU', 'JAX runs the same indexed model on either backend'],
+  rules: ['act', '05 · Act', 'rule priority', 'Why the navigator', 'turns away from a wall', 'Illustrative situations · default rule order'],
+  loop: ['act', '05 · Act', 'closed-loop control', 'What happens', 'between two Minecraft ticks', 'Recorded Level 4 rollout'],
 } as const
 
 const props = defineProps<{ view: keyof typeof views }>()
@@ -33,7 +33,7 @@ const processSteps = { assembly: 0, configuration: 1, execution: 2 } as const
     <header>
       <span class="section-kicker">{{ content[1] }} / Tech highlight · {{ content[2] }}</span>
       <h2>{{ content[3] }} <em>{{ content[4] }}</em></h2>
-      <div class="package-ownership">Package ownership <code>{{ packageInfo.owners[0] }}</code></div>
+      <div class="package-ownership">Package <code>{{ packageInfo.owners[0] }}</code></div>
     </header>
     <div class="capability-stage">
       <WorldRecipeStory v-if="view === 'recipe' || view === 'part'" :extended="view === 'part'" @add="nav.nextSlide()" />

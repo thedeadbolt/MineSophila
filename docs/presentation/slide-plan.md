@@ -1,112 +1,87 @@
-# MineSophila slide plan
+# MineSophila · presentation revision plan
 
-The tables below record the earlier narrative plan. The deck now gives each technical
-example its own slide. Inspect has video placeholders and Learned has a divider for upcoming content. The Annex divider introduces the
-interactive architecture slide, which contains the overview, five module views and
-the package map.
+**Question:** What can the fly’s eye resolve, and how much of that signal can we recover using the fly’s own wiring?
 
-Follow the signal from **what the fly can see**, to **what the model can recover**, to **whether it can
-use that information to reach the honey**.
+Use Minecraft to establish the experimental setup, spend most of the talk on the vision algorithms and their evaluation, and finish with a paired replay. Rehearse to **14 minutes** under the 15-minute course limit. This plan proposes edits to the [current deck](deck/slides.md). The [results record][results] governs benchmark values.
 
-## Opening, Biology, World, and See · 6 minutes
+## Main deck in proposed order
 
-| # | Slide | What the audience learns |
+| # | Slide | Action and speaking point |
+|---:|---|---|
+| 1 | MineSophila | **Keep.** Title and authors. |
+| 2 | The Premise | **Refocus.** Introduce the honey search and ask what the eye and wiring each contribute. |
+| 3 | Section · Biology | **Keep.** Advance directly. |
+| 4 | The Compound Eye | **Keep.** Introduce the ommatidium as a directional sample of light. |
+| 5 | The Fly Connectome | **Keep.** Explain what MaleCNS measures: cells, directed connections, and synapse counts. |
+| 6 | Section · World | **Keep.** Advance directly. |
+| 7 | Why Minecraft? | **Shorten the spoken explanation.** Controlled geometry, lighting, collisions, and repeatable observations. Save full playback for the end. |
+| 8 | How We Generate Difficulty Levels | **Keep.** Show how recipes vary occlusion, look-alikes, and nearby geometry, and how seeds make comparisons repeatable. |
+| 9 | How We Capture and Label a View | **Refocus.** Six cube faces become a 310° × 160° angular image covering the two-eye field. Explain ray reprojection, depth-tested masks, and ground-truth bearing. |
+| 10 | Section · See | **Keep.** Advance directly. |
+| 11 | Spatial Encoding | **Keep.** Follow one viewing direction into a Gaussian-weighted neighbourhood on the panorama. |
+| 12 | The Spectral Approximation | **Keep.** Carry the same sample through sRGB linearization before averaging and the approximation to R1–6, R7, and R8 catches. |
+| 13 | One Fly Eye, Two Camera Formats | **Keep as a short reveal.** The panorama covers directions the narrow camera misses. Skip this reveal if rehearsal runs long. |
+| 14 | Section · Process | **Keep.** Advance directly. |
+| 15 | Three Vision Models | **Refocus.** RGB CNN vs fly-eye CNN compares encodings under the same CNN design. Fly-eye CNN vs MaleCNS compares readers of the same underlying receptor samples. Show the raster and column-mapped inputs. |
+| 16 | How the CNN Finds Honey | **Add.** Animate one shared filter crossing an input patch. Trace strided convolutions to presence and 3D direction. Explain why the direction loss applies only on in-view frames. |
+| 17 | Selected Connectome Circuits and Neuron Dynamics | **Revise.** Map ommatidia to anatomical columns. Explain receptor templates where the reconstruction is incomplete. Show one graded recurrent update and unroll a few frames to explain training through time. Use the benchmark vision configuration. |
+| 18 | Real Cells and Connected Visual Pathways | **Keep.** Trace one real bilateral pathway and connect visual projection cell activity to the prediction. |
+| 19 | Visibility and 3D Direction | **Keep.** Show the two outputs on the real frame used for scoring. |
+| 20 | Ground Truth and Vision Scoring | **Keep.** Compare the prediction with the mask and true bearing. Score direction on every in-view frame, including missed detections. |
+| 21 | Does It Generalize? · TP7 | **Add.** Show how we split by whole scene, choose the connectome threshold on validation, and use balanced accuracy. Plot the E2 learning curve. |
+| 22 | Offline Vision Benchmark | **Revise around a chart.** Compare detection by distance at Levels 1 and 3. Keep the full table available for the incoming export. |
+| 23 | How Much Could the Connectome Learn? | **Add.** Draw several connections sharing one learned gain per directed cell-type pair. Show the linear readout from selected visual projection neurons beside the CNN’s learned filter coefficients. Ask whether we constrained the model too tightly. The diagram carries the slide on its own. |
+| 24 | Section · Act | **Keep.** Advance directly. |
+| 25 | Four Live Navigation Policies | **Keep.** Show the modular swap in honey perception, shared clearance estimates and rules, oracle control, and separate end-to-end CNN + GRU. |
+| 26 | Close the Control Loop | **Move before Live Navigation Benchmark.** Follow one observation through eye encoding, perception, and action to the next tick. |
+| 27 | Live Navigation Benchmark | **Revise around a chart.** Show reaches on matched held-out scenes and what the shared navigator achieved with privileged perception. Keep the full table available for the incoming export. |
+| 28 | Section · Inspect | **Keep.** Advance directly. |
+| 29 | Detection by Floor Colour · TP13 | **Add.** Explain how k-means groups floor patches by receptor colour. Plot detections alongside false alarms. Label seed 777 as Level 1 live development. |
+| 30 | What Changes the Honey Score? · Saliency | **Add.** Reserve panels for the source image and target mask, CNN input gradients, and MaleCNS receptor gradients. Add an across-clip summary if ready. Write the takeaway after checking the maps. |
+| 31 | Inspect · Paired Replay | **Keep and fill.** End with the same scene and starting pose under two policies. Mark the first meaningful difference in predictions or actions, then show the outcomes. |
+
+**Rehearsal checkpoints:** 1:30 through Biology, 3:00 through World, 5:00 through See, 9:50 through Process, 11:40 through Act, 14:00 through Inspect. Dividers get no separate explanation.
+
+## Figures to build
+
+| Slide | Figure | Source and labels |
 |---|---|---|
-| 1 | **MineSophila** | The project name and who built it. |
-| 2 | **A fly in Minecraft** | Putting a fly in a game turned into a question about what it could see and how it could use that information to find honey. |
-| 3 | **Biology** | The compound eye and the fly's wiring guide the model. |
-| 4 | **The compound eye** | Hundreds of lenslets face different directions. Zoom into one ommatidium and show how phototransduction turns absorbed light into a voltage response. |
-| 5 | **The fly connectome** | MaleCNS supplies neurons, directed connections and synapse counts. We model how activity moves through the graph. |
-| 6 | **World** | Introduce the simulated environment and the experiments it makes possible. |
-| 7 | **Why Minecraft?** | Minecraft supplies geometry, rendering and collisions. Honey Factory applies a motor input, advances one tick and captures the next observation. Show the slowed replay. |
-| 8 | **We can set up the arena we want to test** | Tune arena size, floor blocks, walls, clutter placement and weather. Click a level image to show its example JSON and command. Seeds let us replay layouts for comparisons. |
-| 9 | **How do we capture what the fly can see?** | Ray casts screen viewpoints. Six square views are stitched into a 310° × 160° panorama. The GPU renders the honey with scene depth to get its visible mask and without scene depth to get its unobscured silhouette. Counting the two masks gives a visibility ratio and labels for fully visible, partly hidden and fully occluded targets. |
-| 10 | **World implementation** | Interactive composition reveal: inspect the actual Level 3 parts, append NearAimBlocksPart, then show the full architecture and fold into the system. Composition plus seeded-experiment reveals implemented within this slide. The reveal budget is exhausted; no extra slides. |
-| 11 | **See** | The panorama is the camera input. Next we turn it into the fly model's visual input. |
-| 12 | **Which pixels feed one ommatidium?** | Follow one sample through linear light, angular weights, pixel solid angle and the cached sparse sampling matrix. |
-| 13 | **What do its photoreceptors respond to?** | Follow the same sample into three receptor values. Neural superposition motivates one Rh1 catch per direction. The curves show why we remap pigment sensitivity when the renderer supplies RGB. |
-| 14 | **See diagram** | Two reveals on this slide: swap panorama/perspective through Projection and show real FlyEye coverage; reuse one cached W across captured inputs. Then show the local architecture and collapse. No new slide. |
+| TP7 generalization | Level 1 and Level 3 learning curves. Number of training scenes on x, balanced accuracy on y. | E2 development with the older eye map. Show individual seed points and the mean when seed data are available. Otherwise use recorded mean ± SD. |
+| Offline benchmark | Separate level panels with three model series across the 0–6, 6–10, and 10–16 block bands. Use a common percentage scale. | Recorded test breakdowns. Label 95.1% vs 41.9% for the Level 1 far band. Use scene-level intervals if per-scene records are available. |
+| Connectome learning limits | Diagram of tied gains, fixed wiring and signs, and where the linear readout takes its inputs. | Frozen model configuration. Include a probe or gain-sharing inset only if results arrive and can be checked. |
+| Live benchmark | Dot-and-interval plot by policy and level, with reach counts and 95% Wilson intervals. | Final seeds 1001–1003. Note the same four Level 3 setup exclusions for every policy. |
+| Floor diagnosis | Paired detection and false-alarm marks with cluster swatches and separate denominators. Order by receptor-space brightness. | Seed 777. Show that the darkest group had 100% detection and 100% false alarms. Mark unavailable rates with an em dash. |
+| Saliency | Matched source and mask with both maps on comparable eye coordinates. If ready, summarize area-adjusted sensitivity over honey and floor across clips. | Incoming gradient exports. Use the same honey score and document the input history and colour scaling. Use the matched maps alone if the aggregate is delayed. If maps miss the deadline, go from floor diagnosis to replay. |
 
-For slide 9, use the real Level 4 example on the slide. It has **3,735 visible pixels out of
-4,254 potential honey pixels**, so **88%** of the projected target is visible. If honey would
-occupy pixels in an unobscured view but none survive the depth test, the label is **fully
-occluded**. The dataset also distinguishes targets that are absent, out of view or subpixel. The
-World slide introduces the labels. The scoring slide uses the aligned mask and known geometry to explain
-the prediction targets. [Honey Factory labeling spec](../../packages/honey-factory/docs/spec.md)
+Export SVG for Slidev and vector PDF for the report. Use consistent model colours and marker shapes. Keep development and held-out estimates visibly labelled. For frame-based uncertainty, resample whole scenes where those records are available.
 
-## Process · 3 minutes
+### Optional follow-ups
 
-Agreed connectome scope (2026-11-29): an overview of circuit selection and neuron
-dynamics, then two slides with real cells and measured connections. Slide 17 overlays
-all selected circuit families; dots mark selected somata and representative skeletons
-cover every named component. Slide 18 shows R1–6, R7 and R8 examples. Slide 19 shows
-the anterior visual route into the compass, the goal-to-steering route and a collision
-route into descending neurons. Matching colours link the actual skeletons to body-ID
-nodes; arrows carry measured synapse counts. Node labels state the release mode
-resolved from each model configuration, including component overlaps. The figures show selected example chains,
-not the entire network. Keep the current perception model distinct from the earlier
-action model. Inputs, compass recurrence and the assumed synaptic goal store remain
-explicit. Code objects, assembly and compilation stay in the implementation placeholder.
+- **Frozen-activity probes:** Fit on training scenes, tune on validation, and compare linear and nonlinear probes against the frozen head on held-out scenes.
+- **Paired floor swap:** Change floor material with geometry and camera path fixed. Include honey-present and honey-absent scenes and use the same recurrent warm-up. A brightness-only change would answer a separate question.
+- **Gain-sharing ablation:** Compare cell-type-pair gains with finer-grained gains using the same wiring, readout, data, and training budget.
 
-| # | Slide | What the audience learns |
-|---|---|---|
-| 15 | **Process** | Introduce the vision experiment and follow it through the offline benchmark. |
-| 16 | **Three ways to see the honey** | Compare RGB CNN versus fly-eye CNN to test the encoding, then fly-eye CNN versus MaleCNS as readers of the same receptor samples. Show separate input shapes (RGB 64 × 124 × 3, fly-eye 64 × 128 × 3), rasterisation and the shared CNN architecture. Verify final shapes against run artifacts when available. |
-| 17 | **Selected circuits and neuron dynamics** | Locate all selected circuit families in one registered brain view. Explain continuous receptor inputs, graded release, smooth thresholding and the unused spiking option. |
-| 18 | **Real cells and connected visual pathways** | Follow measured R1–6, R7 and R8 chains to visual projection cells. Match their anatomy, body IDs and synapse counts; identify the learned VPN readout. |
-| 19 | **From heading and goal to action** | Follow real anterior visual, goal/steering and collision chains. Show where the earlier model reads descending activity into commands; distinguish anatomical edges from added memory and sensory-input assumptions. |
-| 20 | **What does the model predict?** | Show an explicitly illustrative visibility score and 3D prediction on one real frame. Explain the cutoff and how azimuth is used for steering. |
-| 21 | **Where was the honey?** | Reveal the real mask on the same frame. Apply the 2.5° sighting rule and compare the two directions using the recorded direction to the block centre. Score azimuth, elevation and 3D error on every in-view frame, including misses; detected-only yaw is a separate diagnostic. |
-| 22 | **How well can each model find honey?** | Fill the three-model by four-level offline benchmark with matched test results. Report detection by distance, false alarms and median 3D, azimuth and elevation errors. |
-| 23 | **Process diagram** | Diagram pending. Show the path from the two input representations to the three perception results. |
+The talk is complete with the frozen benchmark, the floor-group association, and the constraints diagram. If a validated follow-up arrives, add at most one inset to the relevant slide or put the full result in the annex. Keep the frozen scores as the main benchmark.
 
-Use one matched held-out set per level for all three vision systems. Keep the earlier
-static experiment separate from these results. The [study handoff](claude-study-prompt.md)
-specifies inputs, comparisons and the data the slides need.
+## Annex map
 
-## Act · 3 minutes 15 seconds
+Turn the current Annex divider into a clickable index. Retain the existing annex slide order and group the index links for quick access during Q&A.
 
-| # | Slide | What the audience learns |
-|---|---|---|
-| 24 | **Act** | Introduce the closed-loop navigation test. |
-| 25 | **Can it reach the honey?** | Show the oracle first as the controller reference, followed by the two learned sources feeding the same rule navigator and the direct-action CNN + GRU. Show what one recorded command changes between two consecutive camera frames. |
-| 26 | **A wall makes the fly choose a route** | Show why a bearing alone cannot tell the agent which way to go around an obstacle. The teacher gives one action per tick even when several routes could work. |
-| 27 | **What happened when the fly drove itself?** | Show one successful rollout and one failure on a harder scene. Explain the direct-action reference. |
-| 28 | **Which part of navigation is failing?** | Hold the rules and test scenes fixed. Compare the oracle with the learned perception conditions and identify what each policy receives. |
-| 29 | **How often does it reach the honey?** | Show reaches out of all episodes and uncertainty for every policy on Levels 1–4 under matched conditions. Put the oracle reference first. Mark unfinished runs as pending. |
-
-Use the same seeds, scenes, starting poses, tick limit and reach criterion. Keep seed
-777 development runs separate from the final holdout. [Modular navigation design](../adr/0038-modular-navigation.md)
-
-## Inspect · 45 seconds
-
-| Slide | Planned content |
+| Group | Destinations |
 |---|---|
-| **Four Views of a Run** | Four muted loops for panorama and ground truth, Fly Eye and bearing, visual-pathway activity, and a live episode with controller commands. Match scene, clip and frame IDs where available. |
-| **Paired Replay** | Two recorded policies in the same scene from the same starting pose. Point out the first meaningful command difference in the trace. |
+| System | Architecture Maps |
+| World and eye | Compose a Scene Recipe · Reuse a Scene Part · Generate Seeded Scenes · Reuse the Eye Sampling Matrix |
+| Connectome | Heading, Goal and Action Pathways · Assemble Connectome Circuits · Configure Circuit Dynamics and Learning · Execute on CPU or GPU |
+| Control and inspection | Choose a Rule by Priority · Four Views of a Run |
 
-The paired replay carries the technical point about connecting an action to the footage. The detailed inspection map lives in the Annex.
+Use stable Slidev route aliases so links survive reordering. Put **Back to Annex Map** in the same corner on every destination. Keep the Architecture Maps × button for the separate action of returning from a module to the architecture overview. Add links for detailed benchmarks when their views are ready. Test every destination and return link in the browser, including presenter mode.
 
-## Learned · 2 minutes
+## Implementation order
 
-| # | Slide | What the audience learns |
-|---|---|---|
-| 32 | **Learned · What worked?** | The fly-eye encoding carried enough signal to locate honey in simpler scenes. The simulator let us compare representations and controllers under matched conditions. |
-| 33 | **What limited the harder runs?** | Distinguish the measured loss in recoverable visual direction from observed navigation failures. Penalizing disagreement with one teacher's route is a hypothesis we can test. |
-| 34 | **What would we try next?** | Train and test perception, memory and steering on targeted tasks before combining them. Restore selected visual inputs and remeasure bearing. Add smell to test search under occlusion. Use reward-based training to test route choice when the rollout budget allows. |
-| 35 | **Learned diagram** | Diagram pending. Show where the measured limits and proposed follow-up experiments sit. |
+1. **Set the sequence.** Move Close the Control Loop before Live Navigation Benchmark, add the five slide shells, and turn the Annex divider into the map.
+2. **Revise the algorithm slides.** Work through World and See, then the three-model comparison, new CNN slide, recurrent update, and learning-constraints diagram.
+3. **Build figures with available data.** E2 curve, offline detection by distance, live success, and floor diagnosis. Keep the full benchmark table placeholders until the exports arrive.
+4. **Insert incoming material.** Add saliency, paired replay, and final tables. Add optional analyses only after checking their splits, controls, and results.
+5. **Verify the deck.** Build Slidev, check figures at presentation size, try every annex link, export a PDF to check static readability, and rehearse to the checkpoints.
 
-Spoken bridge into Act: **“We could estimate where the honey was. Then we put a wall in the way.”**
-
-## Complete system
-
-| # | Slide | What the audience learns |
-|---|---|---|
-| 36 | **Complete system diagram** | Diagram pending. Wire the chapter diagrams together so the audience can trace observations, labels, model inputs, actions and replay through the system. |
-
-
-Process implementation update: slide 23 now uses three capability views on one
-slide: real circuit assembly, model/learning configuration and JAX/GPU execution.
-Four advance clicks include the local architecture and its collapse. Circuit
-colours and real anatomical sources are preserved; counts are reconstructed library
-unions, before receptor templates. No additional slides.
+[results]: https://github.com/thedeadbolt/MineSophila/blob/108c569294c8123039e19637cf2ae08e0d8b3bde/docs/reports/2026-11-29-endgame-results.md

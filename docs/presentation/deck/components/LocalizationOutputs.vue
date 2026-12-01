@@ -2,22 +2,22 @@
   <main class="eye-encoding-slide vision-example-slide">
     <header class="eye-encoding-heading">
       <span class="section-kicker">04 · Process / predictions</span>
-      <h2>What does the model <em>predict?</em></h2>
+      <h2>One visibility score and <em>one direction</em></h2>
     </header>
 
     <section class="vision-example" aria-label="A worked prediction on a real Minecraft frame">
       <LocalizationExampleFrame />
       <dl class="vision-example-readout">
         <div>
-          <dt>Illustrative visibility score</dt>
-          <dd><strong>0.78</strong> <span>→ visible at a 0.50 cutoff</span></dd>
+          <dt>Example visibility score</dt>
+          <dd><strong>0.78</strong> <span>→ called visible at a cutoff of 0.50</span></dd>
           <div class="visibility-scale" role="img" aria-label="Example score 0.78 on a scale from zero to one, above a cutoff of 0.50">
             <i class="visibility-cutoff"></i><i class="visibility-marker"></i>
             <span>0</span><span>1</span>
           </div>
         </div>
         <div>
-          <dt>Illustrative 3D prediction</dt>
+          <dt>Example 3D prediction</dt>
           <dd class="direction-angles">
             <div><strong>24.0° right</strong><small>Azimuth</small></div>
             <div><strong>4.0° down</strong><small>Elevation</small></div>
@@ -27,8 +27,8 @@
       </dl>
     </section>
     <aside class="prediction-method">
-      <div><strong>Visibility</strong><span>The sigmoid gives a score from 0 to 1. Apply the cutoff to get a visible or not-visible prediction.</span></div>
-      <div><strong>Direction</strong><span>The 3D head returns (forward, right, up). For steering, use azimuth = atan2(right, forward).</span></div>
+      <div><strong>Visibility</strong><span>Apply a sigmoid to get a score from 0 to 1. A score at or above the cutoff counts as visible.</span></div>
+      <div><strong>Direction</strong><span>The unit vector gives forward, right and up components. Steering uses its horizontal angle, atan2(right, forward).</span></div>
     </aside>
   </main>
 </template>

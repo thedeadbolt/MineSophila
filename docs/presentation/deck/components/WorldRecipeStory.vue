@@ -33,18 +33,18 @@ const side = (x: number, z: number, h: number, right: boolean) => { const [a,b] 
 <template>
   <section class="recipe-story" aria-label="Compose a Honey Factory scene from reusable layout parts">
     <section class="recipe-object" aria-label="SceneRecipe with its composed LayoutPart objects">
-      <header class="recipe-heading"><div><span class="eyebrow">JAVA BUILDER OBJECT</span><h3>SceneRecipe<span>.of("level3")</span></h3></div><span class="part-count">{{ visibleParts.length }}<small>parts</small></span></header>
-      <div class="collection-label"><code>parts: List&lt;LayoutPart&gt;</code><span>Preset contents + your additions</span></div>
+      <header class="recipe-heading"><div><span class="eyebrow">LEVEL 3 STARTING RECIPE</span><h3>SceneRecipe<span>.of("level3")</span></h3></div><span class="part-count">{{ visibleParts.length }}<small>parts</small></span></header>
+      <div class="collection-label"><code>parts: List&lt;LayoutPart&gt;</code><span>Parts used to build the scene</span></div>
       <div class="part-grid">
         <button v-for="part in parts.slice(0,5)" :key="part.id" type="button" class="part-object" :class="{ selected: selected === part.id }" :style="{ '--part': part.colour }" :aria-pressed="selected === part.id" @click.stop="selectPart(part.id, $event)"><i></i><span><strong>{{ part.label }}</strong><code>{{ part.code }}</code></span></button>
-        <button v-if="!extended" type="button" class="add-part" @click.stop="emit('add')"><b>+</b><span>Add a registered part<small>Reuse a part from another preset</small></span></button>
+        <button v-if="!extended" type="button" class="add-part" @click.stop="emit('add')"><b>+</b><span>Add nearby geometry<small>Reuse the part from Level 4</small></span></button>
         <button v-else type="button" class="part-object added-part" :class="{ selected: selected === 'near' }" style="--part: #8fcbb7" :aria-pressed="selected === 'near'" @click.stop="selectPart('near', $event)"><i></i><span><strong>Nearby geometry <small>ADDED</small></strong><code>NearAimBlocksPart</code></span></button>
       </div>
       <div class="builder-code" aria-label="Actual Java recipe builder API"><code><span>SceneRecipe</span>.of(<b>"level3"</b>)<br><span v-if="extended" class="code-addition">&nbsp;&nbsp;.addPart(NearAimBlocksPart.DEFAULT)<br></span>&nbsp;&nbsp;.build();</code><small>→ immutable SceneSpec</small></div>
     </section>
 
     <section class="part-effect" aria-label="Illustrative scene showing each part's responsibility">
-      <header class="interface-heading"><div><span class="eyebrow">SHARED JAVA INTERFACE</span><h3>LayoutPart</h3></div><code>build(Context)<br>settingsJson()</code></header>
+      <header class="interface-heading"><div><span class="eyebrow">WHAT A SCENE PART PROVIDES</span><h3>LayoutPart</h3></div><code>build(Context)<br>settingsJson()</code></header>
       <svg viewBox="0 0 500 320" class="arena" role="img" aria-label="Schematic isometric platform: honey, an occluding wall, background structures, scattered blocks, look-alikes and decoys">
         <defs><radialGradient id="recipe-floor-glow"><stop offset="0" stop-color="#d1aa54" stop-opacity=".12"/><stop offset="1" stop-color="#d1aa54" stop-opacity="0"/></radialGradient></defs>
         <ellipse cx="250" cy="212" rx="231" ry="100" fill="url(#recipe-floor-glow)" />
