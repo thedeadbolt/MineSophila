@@ -49,12 +49,13 @@ and "The full fly connectome steering the fly".
 | Balanced accuracy | 72.9% | **76.9%** |
 | 3D direction skill vs the blind guess | +0.48 | **+0.52** |
 | Pre-registered pass/fail gate (E5) | fail | fail |
-| Live, held-out episodes reached | 63% | pending (tonight) |
+| Live, held-out episodes reached | 63% (38/60) | 63% (38/60) |
 
 - One gain per synapse (26× the parameters) gains 4 points, all from detection; false alarms do
   not move.
 - The constraint costs a little, but it is not the main limit: the connectome stays far from
   the CNN (99% / 0.2%).
+- Live it changes nothing: the same 38 of 60 held-out episodes reached.
 
 **Table 4: can the whole fly brain steer, not just see?** (level 1, 400 training steps)
 

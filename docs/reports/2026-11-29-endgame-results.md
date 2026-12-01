@@ -988,6 +988,26 @@ test frames):
 - The limit lies elsewhere: in the wiring and the readout, or in the brightness shortcut.
   The ablation's floor diagnoses and saliency (decision 21) test whether the shortcut persists.
 
+## Per-edge ablation (decision 19), level 1: live
+
+**Source:** `runs/live-final/l1-connectome-per-edge-s<seed>`, policy
+`connectome-per-edge-rules-level1-ablation.json`. E6/E7 protocol: turned 90°, the same rules
+controller as the connectome policy, and no scenes not run.
+
+| Level 1 live | E4 connectome + rules | Per-edge ablation + rules |
+|---|---|---|
+| Seed 777 | 10/20 | 8/20 |
+| **Held out (1001–1003)** | **38/60 (63%)** | **38/60 (63%)** |
+| Left the arena (held out) | 0 | 0 |
+| Median steps to reach (held out) | 35.5 | 37 |
+
+**Reading:**
+- Live, the ablation changes nothing: exactly the same held-out count.
+- Its 4 points of offline balanced accuracy (all in detection) do not turn into more reached
+  honey.
+- The per-type gain sharing is therefore not what limits the connectome's navigation on
+  level 1.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
