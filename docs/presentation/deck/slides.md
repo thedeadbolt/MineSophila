@@ -1058,15 +1058,15 @@ routeAlias: paired-replay
 <main class="inspect-plan">
   <span class="section-kicker">06 · Inspect / paired replay</span>
   <h2>Two policies from the <em>same starting pose</em></h2>
-  <div class="inspect-pair-grid">
-    <article><h3>Fly-eye CNN + rules</h3><p>Matched replay pending</p></article>
-    <article><h3>MaleCNS + rules</h3><p>Matched replay pending</p></article>
+  <div class="inspect-pair-grid replay-pair">
+    <figure><h3>Fly-eye CNN + rules</h3><video src="/assets/replay/l1-cnn-s1001-scene4.mp4" autoplay muted loop playsinline aria-label="The fly-eye CNN policy turns toward the honey and reaches it" /><figcaption><b class="reached">Reaches the honey</b> in 79 steps</figcaption></figure>
+    <figure><h3>MaleCNS + rules</h3><video src="/assets/replay/l1-connectome-s1001-scene4.mp4" autoplay muted loop playsinline aria-label="The MaleCNS policy wanders and does not reach the honey" /><figcaption><b class="missed">Times out</b> at 200 steps</figcaption></figure>
   </div>
-  <p class="inspect-trace-note">Align the replays by tick to see where the predictions or commands first differ.</p>
+  <p class="inspect-trace-note">The same Level 1 scene and start: honey 15.8 blocks away, the fly turned 90°. Same clearance model and navigator; only the honey estimate differs. Played at half speed.</p>
 </main>
 
 <!--
-Use the two modular policies with the same clearance model and navigator. Use the same scene and starting pose. Align the initial ticks and mark the first meaningful difference in the prediction or motor command. Label both policies, and check the recorded outcome before naming a failure or success. The detailed Inspect architecture is available in the Annex.
+Held-out Level 1 episode: seed 1001, scene 4. Both policies use the CNN clearance and the same rule navigator; only the honey estimate comes from different models. The CNN policy reaches the honey in 79 steps; MaleCNS + rules wanders and times out at 200. Videos: runs/live-final/l1-{cnn,connectome}-s1001/videos/s1001-scene4.mp4, slowed to half speed. Matching pairs for Levels 2–4 are in public/assets/replay/. The detailed Inspect architecture is in the Annex.
 -->
 
 ---

@@ -2106,4 +2106,10 @@ html, body, #app { background: var(--canvas); }
 .inspect-pair-grid article { min-height: 325px; }
 .inspect-plan h3 { margin: 0 0 9px; color: #dedfc9; font-size: 20px; font-weight: 550; }
 .inspect-plan article p { margin: 0; color: #a5b29f; font-size: 13px; }
+.replay-pair figure { margin: 0; display: grid; gap: 8px; }
+.replay-pair figure h3 { margin: 0; }
+.replay-pair video { width: 100%; display: block; border: 1px solid #35443a; background: #111612; }
+.replay-pair figcaption { color: #c4cdc0; font-size: 15px; }
+.replay-pair .reached { color: #a7d6ba; }
+.replay-pair .missed { color: #e8a08a; }
 .inspect-trace-note { margin: 20px 0 0; padding-left: 12px; border-left: 2px solid #e6b85c; color: #bac5b4; font-size: 14px; }
