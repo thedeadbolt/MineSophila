@@ -30,6 +30,7 @@
       "balanced": 100.0,
       "azimuth": 0.8,
       "direction3d": 1.2,
+      "direction3dExact": 1.1808125145022568,
       "threshold": 0.5
      },
      {
@@ -44,6 +45,7 @@
       "balanced": 99.3,
       "azimuth": 1.0,
       "direction3d": 1.6,
+      "direction3dExact": 1.5910796539843972,
       "threshold": 0.5
      },
      {
@@ -58,6 +60,7 @@
       "balanced": 72.9,
       "azimuth": 7.3,
       "direction3d": 10.0,
+      "direction3dExact": 9.99661372890848,
       "threshold": 0.885
      }
     ]
@@ -81,6 +84,7 @@
       "balanced": 79.8,
       "azimuth": 3.8,
       "direction3d": 5.0,
+      "direction3dExact": 5.044893707719513,
       "threshold": 0.5
      },
      {
@@ -95,6 +99,7 @@
       "balanced": 72.7,
       "azimuth": 10.1,
       "direction3d": 11.2,
+      "direction3dExact": 11.216847440728952,
       "threshold": 0.5
      },
      {
@@ -109,6 +114,7 @@
       "balanced": 64.6,
       "azimuth": 13.8,
       "direction3d": 16.7,
+      "direction3dExact": 16.73165865600857,
       "threshold": 0.41
      }
     ]
@@ -132,6 +138,7 @@
       "balanced": 79.1,
       "azimuth": 5.9,
       "direction3d": 8.2,
+      "direction3dExact": 8.229104592574657,
       "threshold": 0.5
      },
      {
@@ -146,6 +153,7 @@
       "balanced": 71.4,
       "azimuth": 8.5,
       "direction3d": 11.7,
+      "direction3dExact": 11.70255590840503,
       "threshold": 0.5
      },
      {
@@ -160,6 +168,7 @@
       "balanced": 49.8,
       "azimuth": 12.5,
       "direction3d": 20.4,
+      "direction3dExact": 20.426502967139886,
       "threshold": 0.95
      }
     ]
@@ -183,6 +192,7 @@
       "balanced": 77.6,
       "azimuth": 6.3,
       "direction3d": 8.5,
+      "direction3dExact": 8.464494999547911,
       "threshold": 0.5
      },
      {
@@ -197,6 +207,7 @@
       "balanced": 69.0,
       "azimuth": 9.9,
       "direction3d": 14.0,
+      "direction3dExact": 14.045276904669494,
       "threshold": 0.5
      },
      {
@@ -211,6 +222,7 @@
       "balanced": 61.3,
       "azimuth": 15.0,
       "direction3d": 21.8,
+      "direction3dExact": 21.808125668928973,
       "threshold": 0.525
      }
     ]
@@ -1241,7 +1253,7 @@
     {
      "model": "RGB CNN",
      "error3d": 5.0,
-     "skill": 0.67
+     "skill": 0.66
     },
     {
      "model": "Fly-eye CNN",
@@ -1251,7 +1263,7 @@
     {
      "model": "MaleCNS",
      "error3d": 16.7,
-     "skill": -0.11
+     "skill": -0.12
     }
    ]
   },
@@ -1261,7 +1273,7 @@
     {
      "model": "RGB CNN",
      "error3d": 8.2,
-     "skill": 0.67
+     "skill": 0.66
     },
     {
      "model": "Fly-eye CNN",

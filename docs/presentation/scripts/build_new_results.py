@@ -60,6 +60,7 @@ def offline_row(model: str, standard: dict[str, Any]) -> dict[str, Any]:
         "balanced": pct(standard["balanced_accuracy"]),
         "azimuth": round(standard["azimuth_error_deg_median"], 1),
         "direction3d": round(standard["angular_error_deg_median"], 1),
+        "direction3dExact": standard["angular_error_deg_median"],
         "threshold": round(standard["threshold"], 3),
     }
 
@@ -183,7 +184,7 @@ def direction_skill(off: dict[str, Any]) -> dict[str, Any]:
                 {
                     "model": row["model"],
                     "error3d": row["direction3d"],
-                    "skill": round(1 - row["direction3d"] / blind, 2),
+                    "skill": round(1 - row["direction3dExact"] / blind, 2),
                 }
             )
         out[str(level)] = {"blind": blind, "rows": rows}
