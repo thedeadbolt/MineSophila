@@ -1117,6 +1117,30 @@ No scenes were not run.
   descending-neuron steering output, still no better than a constant command, is the
   bottleneck.
 
+## The full fly connectome, trained 2,000 steps (decision 21), level 1: saliency
+
+**Source:** `runs/saliency/l1-full-brain-long`, the same 24 test approach clips and method as
+`runs/saliency/l1`. Chance is 0.008.
+- **The fix that made it run:** commit 6a3eeb1. The saliency command now builds the
+  connectome's inputs as training does: eye ports, then self-motion and touch ports.
+- **Regression check:** E4 rerun after the fix (`runs/saliency/l1-check-after-fix`) gives the
+  same 0.014 and CNN 0.051 as before.
+
+| Map, level 1 | On target | × chance |
+|---|---|---|
+| E4 connectome | 0.014 | 1.8 |
+| Per-edge ablation | 0.017 | 2.1 |
+| Full brain, 2,000 steps | 0.013 | 1.6 |
+| Fly-eye CNN | 0.051 | 6.4 |
+
+**Reading:**
+- The full brain's much better detection (84.5% balanced, 4.3% false alarms) does not come
+  with attention on the honey. Its eye-input gradient sits off target, like E4's.
+- This fits the frozen vision: the input-to-visual-neuron pathway is E4's. The readout and
+  feedback now combine the same visual responses into a far better honey/no-honey decision.
+- Single-frame gradient saliency cannot show which visual features it uses; that is a
+  post-deadline question.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
