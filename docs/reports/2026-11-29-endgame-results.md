@@ -1141,6 +1141,36 @@ No scenes were not run.
 - Single-frame gradient saliency cannot show which visual features it uses; that is a
   post-deadline question.
 
+## Why the connectome misses: floor brightness, level 4 (held-out live runs, pooled)
+
+**Source:** `runs/live-final/l4-<policy>-s100<1,2,3>/diagnosis/diagnosis.json`
+(`endgame-diagnose-l4`), pooled on 12-01 at 06:25. The method is the same as for levels 1–3
+("Why the connectome misses").
+
+| Floor (darkest first) | Connectome: detected | Connectome: false alarms | CNN: detected | CNN: false alarms |
+|---|---|---|---|---|
+| F0 (11,7,11) | 36% of 662 | 1% of 751 | 69% of 636 | 22% of 455 |
+| F1 (29,9,26) | 27% of 802 | 20% of 935 | 62% of 960 | 52% of 967 |
+| F2 (34,11,37) | 21% of 715 | 16% of 758 | 79% of 433 | 60% of 552 |
+| F3 (51,27,50) | 62% of 792 | 30% of 1,331 | 66% of 682 | 37% of 886 |
+| F4 (63,36,61) | 60% of 574 | 68% of 308 | 69% of 380 | 29% of 171 |
+| F5 (91,50,83) | 58% of 201 | 32% of 399 | 59% of 215 | 20% of 181 |
+| F6 (154,82,134) | 94% of 113 | 93% of 126 | 84% of 75 | 32% of 122 |
+| F7 (169,101,168) | 86% of 146 | 93% of 224 | 82% of 141 | 64% of 243 |
+
+**Reading:**
+- **The connectome follows brightness, in level 3's direction:** bright means honey.
+  - On the two brightest floors (F6, F7) it says "honey" on about 93% of honey-free ticks,
+    about as often as when honey is in view (86–94%).
+  - On the darkest floor (F0) it rarely says "honey" either way: 36% detection, 1% false
+    alarms.
+- **The CNN discriminates on every floor except F2:**
+  - detection is above false alarms on 7 of the 8 floors;
+  - its false alarms are high on some floors (52–64% on F1, F2 and F7), but they do not track
+    brightness.
+- **With levels 1–3:** the connectome's shortcut appears on every level, and its direction
+  depends on the level's training floors.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and
