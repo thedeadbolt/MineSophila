@@ -227,9 +227,8 @@
           <figure><img src="assets/panorama-faces.png" alt="Panorama with face labels"></figure>
         </div>
         <figcaption style="margin:-1pt 0 5pt">The six faces (front, right, back, left, up, down) and where each lands in the panorama.</figcaption>
-        <p class="method"><span class="tag">Method</span>In the pinhole model a camera keeps only the rays through one point, so a point
-        at depth <span class="eq">z</span> lands at <span class="eq">x′ = f x / z</span>: far things look small. One flat image cannot cover
-        180°.</p>
+        <p class="method"><span class="tag">Method</span>An equirectangular projection maps viewing directions to a rectangular image.
+        Columns advance in equal steps of azimuth and rows advance in equal steps of elevation.</p>
         <p class="use"><span class="tag">Our use</span>The game renders six 90° views, one per cube face, in the same tick. Each pixel of our
         310° × 160° panorama is a direction, read from the face that direction passes through (0.125° per pixel). The honey mask uses
         the nearest pixel, so a label is always honey or not honey, never a blend.</p>
