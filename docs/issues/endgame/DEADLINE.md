@@ -141,3 +141,6 @@ Without E and F, everything is done by about 19:40.
   2. the full brain at 2,000 steps, about 02:30–05:45;
   3. its gate and live runs, about 05:45–06:30.
   - Slide videos are done: `runs/slides-videos/index.md`.
+- **05:50, the idle slot after the night's live runs:** saliency of `full-brain-l1-long`
+  (`endgame-saliency-fb`, `work/2026-12-01-saliency-full-brain.sh`), about 06:15–06:30. It
+  analyses the finished model; nothing is retrained.
