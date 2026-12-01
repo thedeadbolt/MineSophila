@@ -2,7 +2,7 @@
 
 // The 3D brain (ADR 0029): every model neuron at its soma in MaleCNS space, a sampled
 // cloud of the rest of the brain for its outline, and the strongest connections, drawn
-// with WebGL and additive blending. Drag to turn, scroll to zoom, point at a neuron to
+// with WebGL. Drag to turn, scroll to zoom, point at a neuron to
 // name it. During clip playback each neuron brightens with its cell type's activity.
 // Uses $, element(), number(), humane() from app.js and cssVar() from workspaces.js.
 {
@@ -56,7 +56,7 @@ function buffer(gl, data) {
 
 function build(graph) {
   const canvas = $("brain3d-canvas");
-  const gl = canvas.getContext("webgl", { antialias: true, premultipliedAlpha: false });
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: true });
   if (!gl) {
     $("brain3d-status").textContent = "This browser has no WebGL, so the 3D brain cannot be drawn.";
     return false;
@@ -104,7 +104,7 @@ function build(graph) {
   // Background brain.
   const background = new Float32Array(atlas.background);
   const backgroundColours = new Float32Array((background.length / 3) * 4);
-  for (let k = 0; k < background.length / 3; k++) backgroundColours.set([0.45, 0.56, 0.64, 0.3], 4 * k);
+  for (let k = 0; k < background.length / 3; k++) backgroundColours.set([0.52, 0.56, 0.60, 0.46], 4 * k);
   view3d.backgroundBuffer = buffer(gl, background);
   view3d.backgroundColours = buffer(gl, backgroundColours);
   view3d.backgroundCount = background.length / 3;
@@ -210,10 +210,9 @@ function draw(now) {
   if (view3d.auto && !view3d.dragging) view3d.yaw += Math.min(50, now - (view3d.last || now)) * 0.00012;
   view3d.last = now;
   gl.viewport(0, 0, w, h);
-  gl.clearColor(0, 0, 0, 0);
+  gl.clearColor(0.066, 0.087, 0.113, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
   gl.disable(gl.DEPTH_TEST);
   const m = glMatrix();
   const layer = (prog, positions, colours, mode, count, size, scales = null) => {
@@ -241,7 +240,8 @@ function draw(now) {
     }
     gl.drawArrays(mode, 0, count);
   };
-  if ($("brain3d-background").checked) layer(view3d.points, view3d.backgroundBuffer, view3d.backgroundColours, gl.POINTS, view3d.backgroundCount, 2.2);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  if ($("brain3d-background").checked) layer(view3d.points, view3d.backgroundBuffer, view3d.backgroundColours, gl.POINTS, view3d.backgroundCount, 2.6);
   if ($("brain3d-edges").checked) layer(view3d.lines, view3d.lineBuffer, view3d.lineColours, gl.LINES, view3d.lineCount, 1);
   layer(view3d.points, view3d.neuronBuffer, view3d.neuronColours, gl.POINTS, view3d.neuronCount, 3.2, view3d.neuronScales);
   if (view3d.auto) request();
@@ -253,8 +253,8 @@ function request() {
   requestAnimationFrame(draw);
 }
 
-/** Heat for activity: dark slate, teal, amber, then white at the frame's peak. */
-const HEAT = [[0.12, 0.16, 0.22], [0.1, 0.62, 0.66], [1.0, 0.72, 0.18], [1.0, 0.97, 0.88]];
+/** Quiet cells sit close to the anatomical grey. Warmer colours show higher activity. */
+const HEAT = [[0.40, 0.46, 0.54], [0.58, 0.46, 0.42], [0.88, 0.54, 0.34], [0.99, 0.78, 0.48]];
 function heat(t) {
   const x = Math.max(0, Math.min(1, t)) * (HEAT.length - 1);
   const i = Math.min(HEAT.length - 2, Math.floor(x));
@@ -294,9 +294,8 @@ function paint() {
         const t = (value - low) / span;
         level[k] = t;
         rgb = heat(t);
-        // Thousands of points add up, so quiet neurons stay faint and only active ones burn.
-        alpha = alpha ? 0.06 + 0.55 * t * t : 0;
-        scale = 0.7 + 2.6 * t * t;
+        alpha = alpha ? 0.28 + 0.55 * t : 0;
+        scale = 0.95 + 1.25 * t;
       }
     }
     if (hoverType !== null) {
