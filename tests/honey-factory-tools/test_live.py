@@ -254,3 +254,18 @@ def test_an_episode_without_a_video_shows_grey_frames(tmp_path: Path) -> None:
     frames = LiveCatalog([run], include_unfilmed=True).clip_frames(CLIP)
     image = Image.open(io.BytesIO(frames.frame_png(1, 0.5)))
     assert image.size == (64, 32)
+
+
+def test_live_frames_pad_the_last_frame_to_the_episode_length() -> None:
+    """An episode has one more step than its video has frames; the last step shows the last
+    frame instead of failing."""
+    from PIL import Image
+
+    from honey_factory_tools.live import _padded  # pyright: ignore[reportPrivateUsage]
+
+    frames = [Image.new("RGB", (2, 2), (i, i, i)) for i in range(3)]
+    padded = _padded(frames, 4)
+    assert len(padded) == 4
+    assert padded[3] is frames[2]
+    assert _padded(frames, 3) == frames
+    assert _padded([], 4) == []

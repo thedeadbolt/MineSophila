@@ -54,6 +54,11 @@ PROJECTION: Record = {
 }
 
 
+def _padded(frames: list[Image.Image], count: int) -> list[Image.Image]:
+    """An episode has one more step than its video has frames: repeat the last frame."""
+    return frames + frames[-1:] * max(0, count - len(frames)) if frames else frames
+
+
 class LiveFrames(ClipFrames):
     """An episode video's frames at the capture's size, its status strip cut off, and blank
     masks (live runs have no honey mask)."""
@@ -92,10 +97,13 @@ class LiveFrames(ClipFrames):
             probe = _video_size(self.paths["RGB"])
             width, height = probe
             picture = round(width * self.height / self.width)
-            self._native = [
-                image.crop((0, 0, width, min(picture, height)))
-                for image in decode_frames(self.paths["RGB"], width, height, "RGB")
-            ]
+            self._native = _padded(
+                [
+                    image.crop((0, 0, width, min(picture, height)))
+                    for image in decode_frames(self.paths["RGB"], width, height, "RGB")
+                ],
+                self.count,
+            )
         return self._native
 
 
