@@ -2,6 +2,10 @@
 // Closing slide. Every number is in docs/reports/2026-11-29-endgame-results.md.
 const points = [
   {
+    head: 'Whole-brain training improved honey detection.',
+    body: 'On Level 1, balanced accuracy rose from 72.9% to 84.5% and false alarms fell from 18.9% to 4.3% compared with MaleCNS vision.',
+  },
+  {
     head: 'The fly’s eye carries the honey.',
     body: 'A CNN on the same 1,726 ommatidia finds it: 99% detection on Level 1, and 3D direction far better than a blind guess on every level.',
   },
@@ -9,13 +13,10 @@ const points = [
     head: 'The connectome learned a shortcut.',
     body: 'MaleCNS vision follows the floor’s brightness more than the honey; its attention sits off the honey. One gain per synapse (26× the parameters) did not change that.',
   },
-  {
-    head: 'Seeing is not steering.',
-    body: 'The whole fly brain reached the best connectome perception from the same frozen vision, but its steering never beat a constant command.',
-  },
 ]
 const next = [
-  'Train with the honey masks we already record, not only a yes/no label per frame.',
+  'We found this gain too late in the project. We should have pursued whole-brain training earlier and tested the role of central-brain feedback.',
+  'Use the recorded honey masks as training targets.',
   'Normalise contrast at the input, to take away the brightness shortcut.',
   'Train perception, memory and steering on targeted tasks before combining them.',
 ]
