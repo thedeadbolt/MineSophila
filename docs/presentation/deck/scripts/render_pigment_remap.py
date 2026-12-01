@@ -28,8 +28,11 @@ def main() -> None:
     figure, axes = plt.subplots(1, 2, figsize=(7.0, 1.65), sharex=True, sharey=True)
     for axis, mode in zip(axes, ("physical", "remapped"), strict=True):
         for band, peak, fwhm, colour in zip(
-            primaries.names, primaries.peaks_nm, primaries.fwhm_nm,
-            ("#ff806f", "#6add83", "#5f9dff"), strict=True,
+            primaries.names,
+            primaries.peaks_nm,
+            primaries.fwhm_nm,
+            ("#ff806f", "#6add83", "#5f9dff"),
+            strict=True,
         ):
             sigma = fwhm / FWHM_PER_SIGMA
             profile = np.exp(-0.5 * ((wavelengths - peak) / sigma) ** 2)
@@ -41,13 +44,25 @@ def main() -> None:
             peak = RHODOPSIN_PEAKS_NM[pigment]
             sensitivity = govardovskii_a1(peak, source)
             focus = pigment == "Rh4"
-            axis.plot(wavelengths, sensitivity, color=colour, linewidth=2 if focus else 1,
-                      alpha=1 if focus else 0.75)
+            axis.plot(
+                wavelengths,
+                sensitivity,
+                color=colour,
+                linewidth=2 if focus else 1,
+                alpha=1 if focus else 0.75,
+            )
             if focus:
                 mapped_peak = np.interp(peak, source, wavelengths)
-                axis.annotate(f"Rh4 · {mapped_peak:.0f} nm", (mapped_peak, 1),
-                              xytext=(0, 5), textcoords="offset points",
-                              ha="center", color=colour, fontsize=8, fontweight="bold")
+                axis.annotate(
+                    f"Rh4 · {mapped_peak:.0f} nm",
+                    (mapped_peak, 1),
+                    xytext=(0, 5),
+                    textcoords="offset points",
+                    ha="center",
+                    color=colour,
+                    fontsize=8,
+                    fontweight="bold",
+                )
 
         axis.set(xlim=(300, 700), ylim=(0, 1.23), xticks=[300, 400, 500, 600, 700], yticks=[])
         axis.tick_params(axis="x", colors="#c0c2ba", labelsize=8, length=3, pad=2)

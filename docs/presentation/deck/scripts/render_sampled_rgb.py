@@ -1,7 +1,7 @@
 """Render the eye-aligned linear-RGB samples used before spectral conversion."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
