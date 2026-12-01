@@ -295,7 +295,7 @@ def floor_shortcut_chart(by_level):
         axis.set_ylim(-3, 104)
         percentage_axis(axis, "y")
         axis.set_title(f"Level {level}", loc="left", fontsize=11.5, weight="bold", pad=8)
-    axes[0].set_ylabel("Ticks MaleCNS calls ‘honey’", fontsize=10)  # noqa: RUF001
+    axes[0].set_ylabel("Ticks MaleCNS vision calls ‘honey’", fontsize=10)  # noqa: RUF001
     fig.supxlabel(
         "Floor colour clusters, darkest → brightest", y=0.015, fontsize=10, color="#b7c3b4"
     )

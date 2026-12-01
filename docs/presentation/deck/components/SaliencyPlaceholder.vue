@@ -28,7 +28,7 @@ const levels = [
       </section>
       <section>
         <h3>MaleCNS vision</h3>
-        <img src="/assets/saliency/l1-frame-connectome.png" alt="The MaleCNS input gradient: spread over the floor and the pillar below the honey, little inside the outline" />
+        <img src="/assets/saliency/l1-frame-connectome.png" alt="The MaleCNS vision input gradient: spread over the floor and the pillar below the honey, little inside the outline" />
         <p>Its gradient spreads over the floor and the pillar, not the honey.</p>
       </section>
     </div>
@@ -38,15 +38,15 @@ const levels = [
         <thead><tr><th scope="col"></th><th v-for="row in levels" :key="row.level" scope="col">{{ row.level }}</th></tr></thead>
         <tbody>
           <tr class="cnn"><th scope="row">Fly-eye CNN</th><td v-for="row in levels" :key="row.level">{{ row.cnn.toFixed(1) }}×</td></tr>
-          <tr class="brain"><th scope="row">MaleCNS</th><td v-for="row in levels" :key="row.level">{{ row.connectome.toFixed(1) }}×</td></tr>
+          <tr class="brain"><th scope="row">MaleCNS vision</th><td v-for="row in levels" :key="row.level">{{ row.connectome.toFixed(1) }}×</td></tr>
         </tbody>
       </table>
     </section>
     <section class="saliency-finding">
-      <strong>The CNN looks at the honey. MaleCNS barely does.</strong>
-      <p>On every level the CNN puts 3–7× chance on the honey; MaleCNS stays at 1.3–1.8×. What MaleCNS follows instead is the floor (next slide).</p>
+      <strong>The CNN looks at the honey. MaleCNS vision barely does.</strong>
+      <p>On every level the CNN puts 3–7× chance on the honey; MaleCNS vision stays at 1.3–1.8×. What it follows instead is the floor (next slide).</p>
     </section>
-    <footer>Gradient of the honey score with respect to every input (Simonyan et al., 2014); for MaleCNS, back through its recurrent dynamics to each photoreceptor. 24 test approach clips per level, at the last frame with honey in view. Chance = the share of the eye within 10° (about 0.8%).</footer>
+    <footer>Gradient of the honey score with respect to every input (Simonyan et al., 2014); for MaleCNS vision, back through its recurrent dynamics to each photoreceptor. 24 test approach clips per level, at the last frame with honey in view. Chance = the share of the eye within 10° (about 0.8%).</footer>
   </main>
 </template>
 
