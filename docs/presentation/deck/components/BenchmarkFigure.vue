@@ -20,6 +20,16 @@ const figures = {
     finding: 'Every policy lands between the floor and the ceiling',
     detail: 'With no honey information, the rules reach 23% → 9% (blind floor); with perfect labels, 100% → 72% (oracle). MaleCNS + rules stays nearest the floor on the harder levels: 44% (tied with CNN + GRU), 25%, 30%.',
   },
+  floors: {
+    kicker: '06 · Inspect / before the model · TP13',
+    title: 'What does MaleCNS follow',
+    emphasis: 'instead of the honey?',
+    image: 'floor-shortcut.svg',
+    alt: 'For each level, MaleCNS honey calls per floor colour cluster from dark to bright, with and without honey in view. On Levels 1 and 2 the darkest floors are called honey on 96 to 100% of ticks either way; on Levels 3 and 4 the brightest floors are called honey on 80 to 95% of ticks either way.',
+    context: 'Held-out live runs (seeds 1001–1003), pooled; counts are ticks. Floors are k-means clusters of the floor’s colour in the fly-eye image (R1–6, R7, R8), fit on each level’s training frames; each square shows a cluster’s colour.',
+    finding: 'It follows the floor’s brightness, and the direction flips',
+    detail: 'Where the two lines meet, it answers the same with or without honey. On Levels 1–2 dark floors read as honey; on Levels 3–4 bright floors do (false alarms 80–93%). The fly-eye CNN keeps detection above false alarms on every floor except Level 2’s darkest.',
+  },
 } as const
 
 defineProps<{ figure: keyof typeof figures }>()

@@ -1034,6 +1034,23 @@ If the exports are unavailable at rehearsal, advance to the paired replay.
 -->
 
 ---
+title: What Does MaleCNS Follow? · Floor Brightness
+routeAlias: floor-shortcut
+---
+
+<BenchmarkFigure figure="floors" />
+
+<!--
+A pre-model explanation (TP13): before looking inside the model, group the test ticks by what
+the scene looks like and see where the model's answers change. k-means on the floor colour gives
+eight floor groups per level. For MaleCNS, the share of ticks called "honey" barely depends on
+whether honey is in view; it depends on the floor. On Level 1 the darkest floor is called honey
+on every tick (100% / 100%) and the brighter floors almost never. Levels 3 and 4 flip it.
+The per-edge ablation keeps the same pattern (Level 1 brightest floor: 4% detected).
+Source: the results record, "Why the connectome misses: floor brightness" (levels 1-4).
+-->
+
+---
 title: Inspect · Paired Replay
 routeAlias: paired-replay
 ---

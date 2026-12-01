@@ -594,5 +594,787 @@
         }
       ]
     }
+  },
+  "floorsByLevel": {
+    "1": {
+      "connectome": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 657,
+          "detection": 100,
+          "notInView": 60,
+          "falseAlarms": 100
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            29
+          ],
+          "inView": 1525,
+          "detection": 22,
+          "notInView": 157,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            33,
+            9,
+            38
+          ],
+          "inView": 356,
+          "detection": 82,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            55,
+            30,
+            54
+          ],
+          "inView": 1910,
+          "detection": 22,
+          "notInView": 322,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            93,
+            50,
+            82
+          ],
+          "inView": 255,
+          "detection": 25,
+          "notInView": 21,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            99,
+            58,
+            98
+          ],
+          "inView": 19,
+          "detection": 63,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            102,
+            170
+          ],
+          "inView": 784,
+          "detection": 3,
+          "notInView": 88,
+          "falseAlarms": 0
+        }
+      ],
+      "cnn": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 281,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            29
+          ],
+          "inView": 650,
+          "detection": 99,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            33,
+            9,
+            38
+          ],
+          "inView": 335,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            55,
+            30,
+            54
+          ],
+          "inView": 873,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            93,
+            50,
+            82
+          ],
+          "inView": 113,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            99,
+            58,
+            98
+          ],
+          "inView": 19,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            166,
+            86,
+            141
+          ],
+          "inView": 2,
+          "detection": 100,
+          "notInView": 0,
+          "falseAlarms": null
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            102,
+            170
+          ],
+          "inView": 229,
+          "detection": 97,
+          "notInView": 0,
+          "falseAlarms": null
+        }
+      ]
+    },
+    "2": {
+      "connectome": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 813,
+          "detection": 99,
+          "notInView": 118,
+          "falseAlarms": 96
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            30
+          ],
+          "inView": 1870,
+          "detection": 96,
+          "notInView": 360,
+          "falseAlarms": 96
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            49,
+            23,
+            43
+          ],
+          "inView": 304,
+          "detection": 59,
+          "notInView": 103,
+          "falseAlarms": 43
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            52,
+            29,
+            52
+          ],
+          "inView": 942,
+          "detection": 78,
+          "notInView": 206,
+          "falseAlarms": 76
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            62,
+            35,
+            60
+          ],
+          "inView": 322,
+          "detection": 88,
+          "notInView": 132,
+          "falseAlarms": 69
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            82,
+            46,
+            77
+          ],
+          "inView": 59,
+          "detection": 95,
+          "notInView": 7,
+          "falseAlarms": 100
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            95,
+            51,
+            85
+          ],
+          "inView": 132,
+          "detection": 88,
+          "notInView": 41,
+          "falseAlarms": 78
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            167,
+            98,
+            163
+          ],
+          "inView": 547,
+          "detection": 37,
+          "notInView": 80,
+          "falseAlarms": 24
+        }
+      ],
+      "cnn": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 532,
+          "detection": 59,
+          "notInView": 104,
+          "falseAlarms": 60
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            30
+          ],
+          "inView": 1829,
+          "detection": 54,
+          "notInView": 272,
+          "falseAlarms": 52
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            49,
+            23,
+            43
+          ],
+          "inView": 85,
+          "detection": 61,
+          "notInView": 1,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            52,
+            29,
+            52
+          ],
+          "inView": 654,
+          "detection": 59,
+          "notInView": 63,
+          "falseAlarms": 21
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            62,
+            35,
+            60
+          ],
+          "inView": 290,
+          "detection": 86,
+          "notInView": 13,
+          "falseAlarms": 69
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            82,
+            46,
+            77
+          ],
+          "inView": 37,
+          "detection": 35,
+          "notInView": 3,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            95,
+            51,
+            85
+          ],
+          "inView": 147,
+          "detection": 46,
+          "notInView": 43,
+          "falseAlarms": 33
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            167,
+            98,
+            163
+          ],
+          "inView": 388,
+          "detection": 80,
+          "notInView": 51,
+          "falseAlarms": 57
+        }
+      ]
+    },
+    "3": {
+      "connectome": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 498,
+          "detection": 0,
+          "notInView": 773,
+          "falseAlarms": 0
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            32
+          ],
+          "inView": 2175,
+          "detection": 3,
+          "notInView": 1500,
+          "falseAlarms": 5
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            51,
+            27,
+            50
+          ],
+          "inView": 1163,
+          "detection": 50,
+          "notInView": 1151,
+          "falseAlarms": 49
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            63,
+            36,
+            60
+          ],
+          "inView": 402,
+          "detection": 69,
+          "notInView": 430,
+          "falseAlarms": 62
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            90,
+            49,
+            82
+          ],
+          "inView": 147,
+          "detection": 88,
+          "notInView": 535,
+          "falseAlarms": 82
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            129,
+            73,
+            121
+          ],
+          "inView": 119,
+          "detection": 87,
+          "notInView": 78,
+          "falseAlarms": 71
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            164,
+            86,
+            140
+          ],
+          "inView": 196,
+          "detection": 90,
+          "notInView": 127,
+          "falseAlarms": 80
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            102,
+            169
+          ],
+          "inView": 62,
+          "detection": 95,
+          "notInView": 68,
+          "falseAlarms": 90
+        }
+      ],
+      "cnn": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 417,
+          "detection": 71,
+          "notInView": 773,
+          "falseAlarms": 36
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            32,
+            9,
+            32
+          ],
+          "inView": 1120,
+          "detection": 61,
+          "notInView": 1154,
+          "falseAlarms": 27
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            51,
+            27,
+            50
+          ],
+          "inView": 936,
+          "detection": 72,
+          "notInView": 1015,
+          "falseAlarms": 32
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            63,
+            36,
+            60
+          ],
+          "inView": 412,
+          "detection": 76,
+          "notInView": 246,
+          "falseAlarms": 33
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            90,
+            49,
+            82
+          ],
+          "inView": 169,
+          "detection": 81,
+          "notInView": 361,
+          "falseAlarms": 41
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            129,
+            73,
+            121
+          ],
+          "inView": 21,
+          "detection": 76,
+          "notInView": 10,
+          "falseAlarms": 50
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            164,
+            86,
+            140
+          ],
+          "inView": 59,
+          "detection": 81,
+          "notInView": 41,
+          "falseAlarms": 46
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            102,
+            169
+          ],
+          "inView": 140,
+          "detection": 85,
+          "notInView": 72,
+          "falseAlarms": 60
+        }
+      ]
+    },
+    "4": {
+      "connectome": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 662,
+          "detection": 36,
+          "notInView": 751,
+          "falseAlarms": 1
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            29,
+            9,
+            26
+          ],
+          "inView": 802,
+          "detection": 27,
+          "notInView": 935,
+          "falseAlarms": 20
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            34,
+            11,
+            37
+          ],
+          "inView": 715,
+          "detection": 21,
+          "notInView": 758,
+          "falseAlarms": 16
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            51,
+            27,
+            50
+          ],
+          "inView": 792,
+          "detection": 62,
+          "notInView": 1331,
+          "falseAlarms": 30
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            63,
+            36,
+            61
+          ],
+          "inView": 574,
+          "detection": 60,
+          "notInView": 308,
+          "falseAlarms": 68
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            91,
+            50,
+            83
+          ],
+          "inView": 201,
+          "detection": 58,
+          "notInView": 399,
+          "falseAlarms": 32
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            154,
+            82,
+            134
+          ],
+          "inView": 113,
+          "detection": 94,
+          "notInView": 126,
+          "falseAlarms": 93
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            101,
+            168
+          ],
+          "inView": 146,
+          "detection": 86,
+          "notInView": 224,
+          "falseAlarms": 93
+        }
+      ],
+      "cnn": [
+        {
+          "name": "F0",
+          "centroid": [
+            11,
+            7,
+            11
+          ],
+          "inView": 636,
+          "detection": 69,
+          "notInView": 455,
+          "falseAlarms": 22
+        },
+        {
+          "name": "F1",
+          "centroid": [
+            29,
+            9,
+            26
+          ],
+          "inView": 960,
+          "detection": 62,
+          "notInView": 967,
+          "falseAlarms": 52
+        },
+        {
+          "name": "F2",
+          "centroid": [
+            34,
+            11,
+            37
+          ],
+          "inView": 433,
+          "detection": 79,
+          "notInView": 552,
+          "falseAlarms": 60
+        },
+        {
+          "name": "F3",
+          "centroid": [
+            51,
+            27,
+            50
+          ],
+          "inView": 682,
+          "detection": 66,
+          "notInView": 886,
+          "falseAlarms": 37
+        },
+        {
+          "name": "F4",
+          "centroid": [
+            63,
+            36,
+            61
+          ],
+          "inView": 380,
+          "detection": 69,
+          "notInView": 171,
+          "falseAlarms": 29
+        },
+        {
+          "name": "F5",
+          "centroid": [
+            91,
+            50,
+            83
+          ],
+          "inView": 215,
+          "detection": 59,
+          "notInView": 181,
+          "falseAlarms": 20
+        },
+        {
+          "name": "F6",
+          "centroid": [
+            154,
+            82,
+            134
+          ],
+          "inView": 75,
+          "detection": 84,
+          "notInView": 122,
+          "falseAlarms": 32
+        },
+        {
+          "name": "F7",
+          "centroid": [
+            169,
+            101,
+            168
+          ],
+          "inView": 141,
+          "detection": 82,
+          "notInView": 243,
+          "falseAlarms": 64
+        }
+      ]
+    }
   }
 }

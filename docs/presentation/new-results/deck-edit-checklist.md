@@ -25,7 +25,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - [x] 7. **Slide 23 · What can each benchmark model learn?** — the per-edge ablation result
 - [x] 8. **Slide 25 · Four policies tested on the same scenes** — the blind floor as the fifth reference
 - [x] 9. **New · Can the whole fly brain steer?** (after slide 27)
-- [ ] 10. **Slide 30 · Which inputs change the honey score?** — brightness shortcut (pre-model) and saliency (post-model)
+- [x] 10. **Slide 30 · Which inputs change the honey score?** — brightness shortcut (pre-model) and saliency (post-model)
 - [ ] 11. **Slide 31 · Two policies from the same starting pose** — the paired replay, level 1
 - [ ] 12. **New · What we learned** — the closing slide
 - [ ] 13. **Slide 44 · Four recordings of a run** (annex) — the four loops
@@ -44,3 +44,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - **7 · Slide 23:** the footer shows the per-synapse score (76.9%) and the result (26× the parameters, +4 points, the same 38/60 live; gain sharing is not the main limit); the notes' "follow-up" sentence now reports the ablation. Ratings: story 7.5, accuracy 9, typography 7.
 - **8 · Slide 25:** retitled "Five policies tested on the same scenes"; "Blind · the floor" added as a fourth perception source (no honey information, CNN clearance), with four connector branches. Slide 27's notes now describe the paired 60/41/56/54 scenes and the floor. Ratings: story 7.5, accuracy 9, typography 7.
 - **9 · New slide after the live benchmark:** "Can the whole fly brain steer?". A 400- vs 2,000-step table (seeing, walls, steering vs a constant command, live) and a muted compass-ring clip (`full-brain-compass.mp4`, cut from the Brain take; captioned without claiming the bump tracks the heading). Finding: it sees but does not steer. Ratings: story 8, accuracy 9, typography 7.5.
+- **10 · Slide 30, split in two:** (a) saliency: one matched level-1 frame (input, CNN gradient on the honey, MaleCNS gradient on the floor), the four-level × chance table and a finding line; (b) a new slide right after it, "What does MaleCNS follow instead of the honey?": a four-level floor chart (k-means floor clusters, dark to bright) showing the brightness shortcut and its flip between levels. Ratings: story 8.5, accuracy 9, typography 7.5.

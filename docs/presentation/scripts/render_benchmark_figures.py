@@ -246,6 +246,70 @@ def floor_chart(rows):
     return fig
 
 
+def floor_shortcut_chart(by_level):
+    """MaleCNS, per floor colour cluster (dark to bright): ticks called 'honey' with honey in view
+    and without. Lines that sit together mean the floor, not the honey, sets the answer."""
+    levels = sorted(by_level, key=int)
+    fig, axes = plt.subplots(1, len(levels), sharey=True, figsize=(9.5, 3.4))
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.8, bottom=0.2, wspace=0.12)
+    for axis, level in zip(axes, levels, strict=True):
+        rows = [r for r in by_level[level]["connectome"] if r["detection"] is not None]
+        xs = list(range(len(rows)))
+        axis.plot(
+            xs,
+            [r["detection"] for r in rows],
+            "-o",
+            color=BRAIN,
+            markersize=5,
+            linewidth=1.8,
+            label="honey in view",
+        )
+        alarms = [
+            (x, r["falseAlarms"])
+            for x, r in zip(xs, rows, strict=True)
+            if r["falseAlarms"] is not None
+        ]
+        axis.plot(
+            [a for a, _ in alarms],
+            [b for _, b in alarms],
+            "--o",
+            color=EYE,
+            markersize=5,
+            linewidth=1.5,
+            markerfacecolor=BACKGROUND,
+            label="honey out of view",
+        )
+        for x, r in zip(xs, rows, strict=True):
+            axis.plot(
+                x,
+                -0.12,
+                marker="s",
+                markersize=8,
+                clip_on=False,
+                transform=axis.get_xaxis_transform(),
+                color=[v / 255 for v in r["centroid"]],
+                markeredgecolor="#a4aca5",
+            )
+        axis.set_xticks([])
+        axis.set_xlim(-0.5, len(rows) - 0.5)
+        axis.set_ylim(-3, 104)
+        percentage_axis(axis, "y")
+        axis.set_title(f"Level {level}", loc="left", fontsize=11.5, weight="bold", pad=8)
+    axes[0].set_ylabel("Ticks MaleCNS calls ‘honey’", fontsize=10)  # noqa: RUF001
+    fig.supxlabel(
+        "Floor colour clusters, darkest → brightest", y=0.015, fontsize=10, color="#b7c3b4"
+    )
+    axes[0].legend(
+        loc="lower center",
+        bbox_to_anchor=(2.2, 1.12),
+        ncol=2,
+        fontsize=10,
+        labelcolor=INK,
+        frameon=False,
+    )
+    return fig
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pdf-dir", type=Path, help="Also write vector PDFs to this directory.")
@@ -257,6 +321,7 @@ def main():
         ("offline-detection-distance", offline_chart(data["offline"], data["direction3d"])),
         ("live-navigation-results", live_chart(data["live"])),
         ("floor-diagnosis", floor_chart(data["floors"])),
+        ("floor-shortcut", floor_shortcut_chart(data["floorsByLevel"])),
     ]:
         path = DECK / "public/assets" / f"{name}.svg"
         figure.savefig(path, metadata={"Date": None, "Title": name})
