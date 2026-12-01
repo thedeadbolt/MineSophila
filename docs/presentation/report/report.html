@@ -211,10 +211,10 @@
     <div class="authors"><b>Rafael Correia · João Moutinho</b><br>Page 1 of 2 · from the game to the eye</div>
   </header>
 
-  <p class="intro">A Minecraft mod builds an arena with one honey block. For each frame, a model must say whether the honey is in view
-  and in which direction. The model never sees the game image, only what a simulated fruit-fly eye would see. Page 1 follows the image
-  from the game into the eye; page 2 follows the eye’s signal to a decision. <span class="key">In each section, <b>Method</b> is the
-  idea from the course and <b>Our use</b> is how and why we applied it.</span></p>
+  <p class="intro">Fruit flies find food with compound eyes that capture a coarse view of the world. We ask whether that limited view
+  is enough to guide a search for honey in Minecraft. For each frame, a model uses the simulated eye’s signals to tell whether honey
+  is in view and estimate its direction. Page 1 follows the image into the eye. Page 2 follows the eye’s signal to a decision.
+  <span class="key">In each section, <b>Method</b> is the idea from the course and <b>Our use</b> is how and why we applied it.</span></p>
 
 
   <div class="cols">
@@ -254,12 +254,12 @@
     <div class="col">
       <div class="sec">
         <h2><span class="n">4</span>From colour to receptor signals</h2>
-        <figure style="width:86%"><img src="assets/colour.svg" alt="Fly pigments and screen primaries"><figcaption>Screen red, green and blue (filled) and the fly pigments as we use them (lines). Dotted: the real UV pigments before the stretch.</figcaption></figure>
+        <figure><img src="assets/colour.svg" alt="Two pigment sensitivity plots with identical RGB primaries. Rh4 shifts from 375 nm to 478 nm."><figcaption>Lines show relative pigment sensitivity. The filled RGB primary curves stay fixed in both panels.</figcaption></figure>
         <div class="matrix"><span class="f">R G B</span><span class="to">→</span><span class="m">3 × 3 table<br><small>per facet type</small></span><span class="to">→</span><span class="f">R1–6 · R7 · R8</span></div>
         <p class="method"><span class="tag">Method</span>A colour channel adds up light over all wavelengths, weighted by its sensitivity.
         Our cones see colour; our rods see brightness.</p>
-        <p class="use"><span class="tag">Our use</span>We do the same sum with fly pigments (above). R1–6 ignores colour, like our rods; R7 and R8 carry colour. Minecraft has no ultraviolet, so we stretch the fly’s
-        300–600 nm pigment range onto 420–650 nm; the UV pigments then fall on visible light and still respond.</p>
+        <p class="use"><span class="tag">Our use</span>We weight linear RGB by its overlap with the pigment curves and sum the contributions.
+        Minecraft has no ultraviolet channel, so we map the pigments’ 300–600 nm range onto 420–650 nm. Rh4 then overlaps the blue primary.</p>
       </div>
 
       <div class="sec">

@@ -387,11 +387,12 @@ def aliasing_chart() -> None:
 
 
 def colour_chart() -> None:
-    """The display primaries and the fly pigments as the model uses them (axis stretched)."""
+    """Compare the physical and remapped pigments against the same RGB primaries."""
     _style()
     import matplotlib.pyplot as plt
     import numpy as np
 
+    from fly_vision.config import FWHM_PER_SIGMA
     from fly_vision.spectral import (
         RHODOPSIN_PEAKS_NM,
         SPECTRAL_MODES,
@@ -400,56 +401,52 @@ def colour_chart() -> None:
     )
 
     wl = np.arange(300, 701, dtype=float)
-    remap = SPECTRAL_MODES["remapped"]
     prim = PrimaryConfig()
-    fig, ax = plt.subplots(figsize=(3.3, 1.15))
-    for peak, fwhm, col in zip(
-        prim.peaks_nm, prim.fwhm_nm, ("#e8a598", "#a8d5a2", "#a9c4ea"), strict=False
-    ):
-        g = np.exp(-0.5 * ((wl - peak) / (fwhm / 2.3548)) ** 2)
-        ax.fill_between(wl, g, color=col, lw=0, alpha=0.75)
-    styles = {
-        "Rh1": ("#3b3f3d", "R1–6"),
-        "Rh3": ("#8e6cc4", "R7"),
-        "Rh4": ("#8e6cc4", None),
-        "Rh5": ("#2f6f8f", "R8"),
-        "Rh6": ("#2f6f8f", None),
+    pigment_colours = {
+        "Rh1": "#666d68",
+        "Rh3": "#9d81c7",
+        "Rh4": BRAIN,
+        "Rh5": CNN,
+        "Rh6": "#36805a",
     }
-    for name, (col, label) in styles.items():
-        curve = govardovskii_a1(RHODOPSIN_PEAKS_NM[name], remap.source_wavelength(wl))
-        ax.plot(wl, curve, color=col, lw=1.4, label=label)
-    for name in ("Rh3", "Rh4"):
-        ax.plot(
-            wl,
-            govardovskii_a1(RHODOPSIN_PEAKS_NM[name], wl),
-            color="#8e6cc4",
-            lw=0.9,
-            ls=":",
-            alpha=0.8,
+    panels = (("physical", "Physical pigments"), ("remapped", "Visible remap"))
+    fig, axes = plt.subplots(1, 2, figsize=(3.45, 1.23), sharex=True, sharey=True)
+    for ax, (mode, title) in zip(axes, panels, strict=True):
+        for band, peak, fwhm, colour in zip(
+            prim.names, prim.peaks_nm, prim.fwhm_nm, (RUST, "#36805a", CNN), strict=True
+        ):
+            sigma = fwhm / FWHM_PER_SIGMA
+            profile = np.exp(-0.5 * ((wl - peak) / sigma) ** 2)
+            ax.fill_between(wl, profile, color=colour, lw=0, alpha=0.21)
+            ax.text(peak, 0.04, band, color=colour, ha="center", fontsize=5.8)
+
+        source = SPECTRAL_MODES[mode].source_wavelength(wl)
+        for name, colour in pigment_colours.items():
+            peak = RHODOPSIN_PEAKS_NM[name]
+            curve = govardovskii_a1(peak, source)
+            ax.plot(wl, curve, color=colour, lw=1.5 if name == "Rh4" else 0.65)
+
+        rh4_peak = np.interp(RHODOPSIN_PEAKS_NM["Rh4"], source, wl)
+        ax.text(
+            rh4_peak,
+            1.10,
+            f"Rh4 · {rh4_peak:.0f} nm",
+            color=BRAIN,
+            ha="center",
+            fontsize=6.4,
+            fontweight="bold",
         )
-    ax.axvspan(300, 400, color="#f1ecf7", lw=0, zorder=0)
-    ax.text(350, 1.13, "UV: not in the game", ha="center", fontsize=6.4, color=SOFT)
-    ax.annotate(
-        "",
-        xy=(452, 0.9),
-        xytext=(372, 0.9),
-        arrowprops={"arrowstyle": "->", "color": "#8e6cc4", "lw": 1},
-    )
-    ax.set_xlim(300, 700)
-    ax.set_ylim(0, 1.25)
-    ax.set_yticks([])
-    ax.spines["left"].set_visible(False)
-    ax.set_xlabel("wavelength (nm)")
-    ax.legend(
-        fontsize=6.5,
-        frameon=False,
-        loc="upper right",
-        ncol=3,
-        handlelength=1.4,
-        bbox_to_anchor=(1, 1.12),
-    )
-    fig.tight_layout(pad=0.3)
-    fig.savefig(OUT / "colour.svg")
+        ax.set(title=title, xlim=(300, 700), ylim=(0, 1.28), yticks=[])
+        ax.set_xticks([300, 400, 500, 600, 700])
+        ax.tick_params(axis="x", labelsize=5.8, length=2, pad=1.2)
+        ax.spines["left"].set_visible(False)
+
+    fig.supxlabel("Wavelength (nm)", y=0.02, fontsize=6.3, color=SOFT)
+    fig.subplots_adjust(left=0.045, right=0.955, bottom=0.21, top=0.85, wspace=0.19)
+    output = OUT / "colour.svg"
+    with plt.rc_context({"svg.hashsalt": "minesophila-colour"}):
+        fig.savefig(output, metadata={"Date": None})
+    output.write_text("\n".join(line.rstrip() for line in output.read_text().splitlines()) + "\n")
     plt.close(fig)
 
 
