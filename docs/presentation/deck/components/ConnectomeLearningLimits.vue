@@ -66,13 +66,15 @@ const exampleConnections = [1, 3, 2]
     </section>
 
     <footer class="learning-result">
-      <div><strong>Level 1 · held-out balanced accuracy</strong><span><b>99.3%</b> fly-eye CNN <b>72.9%</b> MaleCNS</span></div>
-      <p>The scores compare the two training setups. To measure the effect of a restriction, change the gain sharing or readout one at a time.</p>
+      <div><strong>Level 1 · held-out balanced accuracy</strong><span><b>99.3%</b> fly-eye CNN <b>72.9%</b> MaleCNS <b class="per-edge">76.9%</b> per synapse</span></div>
+      <p><strong>We tested the gain sharing.</strong> One gain per synapse (about 1.2 million parameters, 26×) gained 4 points offline and reached the honey in the same 38 of 60 live episodes. Sharing gains is not the main limit.</p>
     </footer>
   </main>
 </template>
 
 <style scoped>
+.learning-result .per-edge { color: #b99ee8; }
+.learning-result p strong { color: #e6ecdf; }
 .learning-limits {
   --cnn-colour: #ffc44c;
   --brain-colour: #d3b7ff;

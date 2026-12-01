@@ -916,7 +916,7 @@ every connection in that cell-type pair, preserving their relative strengths.
 The compiler also supports one gain per connection or one gain for the
 entire network. We used the middle setting to limit how much each repeated
 connection pattern could change while retaining more flexibility than a
-single global gain. More flexible gain sharing remains a follow-up experiment.
+single global gain. We then ran that follow-up: the per-edge ablation (decision 19) gives every synapse its own gain, starting from E4's calibrated gains, with the same data, seed and steps. Balanced accuracy rose from 72.9% to 76.9%, all from detection; false alarms stayed at about 19%; live it reached the same 38 of 60. Its saliency (2.1x chance) and floor diagnosis show the brightness shortcut survives.
 
 The CNN backpropagates each frame's loss through the layers for that frame.
 MaleCNS backpropagates through recurrent updates, so earlier activity can

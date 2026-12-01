@@ -22,7 +22,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - [x] 4. **Slide 45 · Offline vision by level** (annex) — 3D angle and skill instead of azimuth; fix the footer
 - [x] 5. **Slide 19 · One visibility score and one direction** — 3D angle is the direction metric; azimuth only in the notes
 - [x] 6. **Slide 20 · How we score the prediction** — the false-alarm line (honey-free-scene hallucinations)
-- [ ] 7. **Slide 23 · What can each benchmark model learn?** — the per-edge ablation result
+- [x] 7. **Slide 23 · What can each benchmark model learn?** — the per-edge ablation result
 - [ ] 8. **Slide 25 · Four policies tested on the same scenes** — the blind floor as the fifth reference
 - [ ] 9. **New · Can the whole fly brain steer?** (after slide 27)
 - [ ] 10. **Slide 30 · Which inputs change the honey score?** — brightness shortcut (pre-model) and saliency (post-model)
@@ -41,3 +41,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 - **4 · Slide 45 (annex, renders as 43):** the median 3D error with skill replaces azimuth; the footer defines skill and the blind errors. Skill is now computed from unrounded errors in the build script, so the chart, the table and the results record agree (level 2: +0.66 and −0.12). Ratings: story 7, accuracy 9, typography 7.
 - **5 · Slide 19:** the Direction box says direction is scored as the 3D angle and steered by azimuth; the notes give the reason (a blind guess gets 4–21° azimuth but 15–32° in 3D). Ratings unchanged: 7 / 9 / 7.
 - **6 · Slide 20:** detection is tied to balanced accuracy; false alarms say where they fall (scenes with no honey, so not near-misses); direction error is the 3D angle against the blind guess. Ratings: story 7, accuracy 9, typography 7.
+- **7 · Slide 23:** the footer shows the per-synapse score (76.9%) and the result (26× the parameters, +4 points, the same 38/60 live; gain sharing is not the main limit); the notes' "follow-up" sentence now reports the ablation. Ratings: story 7.5, accuracy 9, typography 7.
