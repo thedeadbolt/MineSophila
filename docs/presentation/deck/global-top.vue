@@ -11,7 +11,8 @@ function toggle(video: HTMLVideoElement) {
 
 function onClick(event: MouseEvent) {
   const target = event.target as HTMLElement | null
-  if (target instanceof HTMLVideoElement) {
+  // Videos with native controls handle their own clicks (scrubbing, play/pause).
+  if (target instanceof HTMLVideoElement && !target.controls) {
     event.stopPropagation()
     toggle(target)
   }

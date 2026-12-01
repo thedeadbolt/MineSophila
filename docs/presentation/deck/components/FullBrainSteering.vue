@@ -22,8 +22,8 @@ const rows = [
     </header>
     <section class="full-brain-body">
       <figure class="full-brain-clip">
-        <video src="/assets/full-brain-episode.mp4" autoplay muted loop playsinline aria-label="A held-out live episode: the full brain sees the honey a few blocks away, turns away from it and drives off" />
-        <figcaption>One held-out live episode, replayed from its log. The crosshair is where the brain says the honey is (red: a false alarm). It finds the honey 3 blocks away, then turns away and drives off. Click to pause.</figcaption>
+        <video src="/assets/full-brain-episode.mp4" autoplay muted loop playsinline controls aria-label="A held-out live episode: the full brain sees the honey a few blocks away, turns away from it and drives off" />
+        <figcaption>One held-out live episode, replayed from its log. The crosshair is where the brain says the honey is (red: a false alarm). It finds the honey 3 blocks away, then turns away and drives off. Drag the bar to scrub.</figcaption>
       </figure>
       <div class="full-brain-table">
         <table aria-label="The full brain after 400 and 2,000 training steps, Level 1">
