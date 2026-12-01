@@ -991,6 +991,27 @@ results record; data rebuilt from the runs by scripts/build_new_results.py.
 -->
 
 ---
+title: Can the Whole Fly Brain Steer?
+routeAlias: full-brain-steering
+---
+
+<FullBrainSteering />
+
+<!--
+The full brain is E4's visual system, frozen and transferred exactly (all 9,253 cell-type-pair
+gains, 83,284 neurons, 410 types' calibrated dynamics), plus stage 2's central circuits:
+anterior visual pathway, ring neurons, compass, central-complex steering, goal circuit,
+collision relays, 12 descending steering neurons (the action head) and a 224-neuron clearance
+readout. Trained on Level 1 v1 at batch 6, seed 0: 400 steps, then 2,000 steps from the same
+start (decisions 20 and 21).
+Steering is scored against the teacher on 25,084 test frames. The constant baseline always
+gives the mean command. Where the teacher switches turn direction, the full brain follows 50%
+of the time: chance.
+Live: held-out seeds 1001–1003, turned 90°, 200 steps. The blind floor reached 14/60.
+Source: the results record, "The full fly connectome steering the fly" and "trained 2,000 steps".
+-->
+
+---
 title: Section · Inspect
 ---
 
