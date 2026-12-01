@@ -800,9 +800,9 @@ title: Ground Truth and Vision Scoring
   </section>
   <aside class="vision-scoring" aria-label="Aggregate scores on held-out frames">
     <div class="direction-scoring-rule"><strong>Score direction on every in-view frame, including missed detections.</strong><span>In view = visible honey spanning at least 2.5°.</span></div>
-    <section><h3>Detection by distance</h3><div>Share of in-view frames detected in each distance band.</div></section>
-    <section><h3>False alarms</h3><div>Share of negative frames called visible.</div></section>
-    <section><h3>Direction errors</h3><div>Azimuth · elevation · 3D angle<br>3D: acos(û<sub>pred</sub> · û<sub>true</sub>)</div></section>
+    <section><h3>Detection</h3><div>Share of in-view frames detected, overall and by distance. Read with false alarms: balanced accuracy = (detection + 1 − false alarms) ÷ 2.</div></section>
+    <section><h3>False alarms</h3><div>Share of frames without honey in view called visible. Most fall in scenes with no honey at all, so they are not near-misses on tiny honey.</div></section>
+    <section><h3>Direction error</h3><div>3D angle: acos(û<sub>pred</sub> · û<sub>true</sub>), against a blind “always ahead” guess.</div></section>
   </aside>
 </main>
 
