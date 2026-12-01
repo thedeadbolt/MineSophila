@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Issue:** [endgame E1d](../issues/endgame/E1d.md)
+- **Issue:** [endgame E1d](../records/issues/endgame/E1d.md)
 
 ## Context
 

@@ -1,0 +1,26 @@
+{
+ "clip": "/mnt/fastvault/minesophila/datasets/hybrid-l1-v1/slices/fly-brain-hybrid-l1-a4aa1c340724.slice-3-of-6/clips/validation/20/s000105-c02",
+ "frames": [
+  {
+   "frame": 0,
+   "distance_blocks": 14.65,
+   "angular_size_deg": 3.91,
+   "azimuth_deg": 0.26,
+   "elevation_deg": -0.47
+  },
+  {
+   "frame": 24,
+   "distance_blocks": 10.03,
+   "angular_size_deg": 5.71,
+   "azimuth_deg": 0.51,
+   "elevation_deg": -0.69
+  },
+  {
+   "frame": 47,
+   "distance_blocks": 5.07,
+   "angular_size_deg": 11.27,
+   "azimuth_deg": 1.0,
+   "elevation_deg": -1.36
+  }
+ ]
+}

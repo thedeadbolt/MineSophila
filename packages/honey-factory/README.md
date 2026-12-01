@@ -38,7 +38,7 @@ replaying a dataset. Datasets follow the
 language-neutral [data contract](../../schemas/honey-factory/), and
 [`honey-factory-tools`](../honey-factory-tools/) validates them outside Minecraft.
 See the proposed scenario generation and frame capture in the
-[architecture](../../docs/architecture.md).
+[architecture](../../docs/explanation/architecture.md).
 
 This is a Gradle project, separate from the uv workspace. It targets Minecraft 26.3 and
 Java 25; dependency versions live in `gradle.properties`. Java 17+ can start the wrapper;

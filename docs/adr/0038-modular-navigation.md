@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Issue:** [navigation A](../issues/navigation/A.md)
+- **Issue:** [navigation A](../records/issues/navigation/A.md)
 
 ## Context
 
@@ -62,7 +62,7 @@ Conventions, checked on level-1 data:
   `configs/policies/*.json`, and `run-live` registers the `cnn` perception, which needs the eye.
 - `models/perception_cnn.py` and `train-perception`.
 
-Results: issue [navigation A](../issues/navigation/A.md). Level 1 20/20, level 3 7/20, with an
+Results: issue [navigation A](../records/issues/navigation/A.md). Level 1 20/20, level 3 7/20, with an
 18/20 ceiling given perfect perception.
 
 ## Consequences

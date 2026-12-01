@@ -3,7 +3,7 @@
 Recorded 2026-10-25 on the M0 reference setup: Minecraft 26.3, Fabric Loader 0.19.5, Fabric
 API 0.163.0+26.3, Mesa 26.2.5, AMD Radeon RX 7600 (8 GB), Linux. The runs were made while the
 M10 production batch ran in a second game instance on the same machine. Design:
-`docs/superpowers/specs/2026-10-25-m11-animal-like-control-design.md`. Decision:
+`docs/records/plans/2026-10-25-m11-animal-like-control-design.md`. Decision:
 [ADR 0018](../../../docs/adr/0018-lock-step-motor-control.md). Protocol:
 [control-protocol.md](control-protocol.md).
 

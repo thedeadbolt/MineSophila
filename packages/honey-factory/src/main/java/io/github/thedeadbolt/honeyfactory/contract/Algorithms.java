@@ -14,7 +14,7 @@ public final class Algorithms {
 	public static final String LAYOUT = BlockLayout.ALGORITHM;
 	/**
 	 * Scene generation from a recipe of base, layout parts, sight rule and lighting. v2 (the
-	 * 2026-11-25 dataset-bias fixes, docs/issues/dataset-bias): support columns in honey-absent
+	 * 2026-11-25 dataset-bias fixes, docs/records/issues/dataset-bias): support columns in honey-absent
 	 * scenes in varied materials, look-alikes beside the honey, decoy hiding structures,
 	 * structures that rise with raised honey, and per-scene floors and daylight. The version
 	 * also keys every random stream, so v2 scenes differ from v1 for the same seeds.

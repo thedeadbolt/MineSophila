@@ -3,7 +3,7 @@
 Every command of the three Python command-line tools, with its one-line purpose. Run any
 command with `uv run <tool> <command> --help` for its arguments; that help is the authority,
 this page only lists. Development commands (`just …`) are in the [justfile](../../justfile) and
-[contributing](../contributing.md); the in-game `/honeyfactory` commands are in the
+[contributing](../../CONTRIBUTING.md); the in-game `/honeyfactory` commands are in the
 [operator guide](../../packages/honey-factory/docs/operating.md).
 
 Listed from the parsers on 2026-11-30. Descriptions in *italics* are this page's, for commands

@@ -6,7 +6,7 @@ approximate, learned and shortcut variants are compared on the same held-out tas
 
 ## What it does now
 
-The final experiment (the [endgame](../../docs/issues/endgame/README.md)) asks whether the
+The final experiment (the [endgame](../../docs/records/issues/endgame/README.md)) asks whether the
 fly's visual system, wired as in the MaleCNS connectome, can be the perception of a navigating
 fly. It splits the agent in two ([ADR 0038](../../docs/adr/0038-modular-navigation.md)):
 
@@ -53,12 +53,12 @@ Every experiment runs from a JSON config in [`configs/`](configs/README.md).
 | Live runs | `run-live --policy configs/policies/<policy>.json`, then `diagnose-perception` |
 
 `uv run fly-brain <command> --help` gives each command's arguments; the endgame issues and the
-[results record](../../docs/reports/2026-11-29-endgame-results.md) give the exact runs.
+[results record](../../docs/records/reports/2026-11-29-endgame-results.md) give the exact runs.
 
 ## Earlier experiments
 
 The sections below describe the stages before the endgame, kept because their results are in
-[`docs/science/`](../../docs/science/) and the [decision log](../../docs/science/fly-brain-decision-log.md).
+[`docs/records/results/`](../../docs/records/results/) and the [decision log](../../docs/records/decision-log.md).
 
 The foundation (Slices 0–1) defines framework-independent contracts for:
 
@@ -93,9 +93,9 @@ uv run fly-brain train-connectome /path/to/*.fly-brain.npz \
 
 Parameter policies can learn global, cell-type-pair or per-edge gains, optionally apply
 neurotransmitter signs and select named circuit/readout components. See the
-[first result](../../docs/science/first-connectome-model.md), the
-[input and component ablations](../../docs/science/connectome-ablation-results.md), and the
-[foundation plan](../../docs/superpowers/plans/2026-11-19-fly-brain-foundation.md).
+[first result](../../docs/records/results/first-connectome-model.md), the
+[input and component ablations](../../docs/records/results/connectome-ablation-results.md), and the
+[foundation plan](../../docs/records/plans/2026-11-19-fly-brain-foundation.md).
 
 ### Spatial coverage experiment
 

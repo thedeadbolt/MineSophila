@@ -10,7 +10,7 @@ swing past when it walks, and the honey leaves and re-enters view. Still images 
 that. M12-2 generates short motion clips by driving the player through M11's control loop,
 with labels on every frame, and builds the first teacher, the scripted controller M13 and
 M14 will imitate. The design is in
-`docs/superpowers/specs/2026-10-25-m12-2-motion-clips-design.md`; the findings, with the
+`docs/records/plans/2026-10-25-m12-2-motion-clips-design.md`; the findings, with the
 pilot's measurements, are in `packages/honey-factory/docs/m12-2-motion-clips.md`.
 
 ## Decision

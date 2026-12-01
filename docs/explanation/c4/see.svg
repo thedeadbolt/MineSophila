@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -58 1120 545" width="1120" height="545" role="img" aria-label="Inside the fly eye">
+<style>
+text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.background { fill: #10140f; }
+.heading { fill: #e6ecdf; font-size: 20px; font-weight: 650; }
+.caption { fill: #9ba992; font-size: 12px; }
+.boundary rect { fill: #111610; fill-opacity: .28; stroke: #64725c; stroke-dasharray: 7 5; stroke-width: 1; }
+.boundary text { font-size: 11px; fill: #b6c1ad; letter-spacing: .025em; }
+.edge path { fill: none; stroke: #b9c3b2; stroke-width: 1.3; }
+.edge.dashed path { stroke-dasharray: 5 4; }
+.edge text { fill: #c0cbb7; font-size: 11px; text-anchor: middle; stroke: #10140f; stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+.body { fill: #1a231b; stroke-opacity: .8; stroke-width: 1.2; }
+.rim { stroke-opacity: .65; fill: none; stroke-width: 1; }
+.title { font-weight: 650; letter-spacing: -.02em; text-anchor: middle; }
+.type { fill: #9ba992; text-anchor: middle; }
+.description { fill: #d0d8c6; text-anchor: middle; }
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#b9c3b2" stroke-width="1.4"/></marker></defs>
+<rect class="background" x="-10" y="-58" width="1120" height="545"/>
+<text class="heading" x="15" y="-30">Inside the fly eye</text>
+<text class="caption" x="15" y="-12">Module view · fly-vision / Python · The camera supplies viewing rays. The eye samples those rays and estimates receptor responses.</text>
+<g class="boundary"><rect x="15" y="5" width="1070" height="435"/><text x="28" y="26">fly-vision  [Python module inside the agent / experiment application]</text></g>
+<g class="edge"><path d="M430 250 H355 V100 H300" marker-end="url(#arrow)"/><text x="345" y="182"><tspan x="345" dy="0">depends on projection geometry</tspan></text></g>
+<g class="edge"><path d="M552 225 V150" marker-end="url(#arrow)"/><text x="552" y="190"><tspan x="552" dy="0">owns lattice</tspan></text></g>
+<g class="edge"><path d="M675 250 H735 V100 H800" marker-end="url(#arrow)"/><text x="744" y="184"><tspan x="744" dy="0">uses receptor response</tspan></text></g>
+<g class="edge"><path d="M300 285 H430" marker-end="url(#arrow)"/><text x="365" y="269"><tspan x="365" dy="0">supplies RGB</tspan></text></g>
+<g class="edge"><path d="M675 285 H800" marker-end="url(#arrow)"/><text x="737" y="269"><tspan x="737" dy="0">returns</tspan></text></g>
+<g class="edge"><path d="M552 330 V365" marker-end="url(#arrow)"/><text x="609" y="353"><tspan x="609" dy="0">reuses</tspan></text></g>
+<g transform="translate(55,50)"><title>Projection · Protocol: Python · EquirectSpec / PerspectiveSpec. Pixel rays and solid angles</title><rect class="body" style="stroke:#8fcbb7" width="245" height="100" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">Projection</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Protocol: Python]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">EquirectSpec / PerspectiveSpec</tspan><tspan x="122.5" dy="16">Pixel rays and solid angles</tspan></text></g>
+<g transform="translate(430,50)"><title>Lattice · Value object: NumPy · Receptor directions + subtypes. Sampling geometry for both eyes</title><rect class="body" style="stroke:#8fcbb7" width="245" height="100" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">Lattice</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Value object: NumPy]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">Receptor directions + subtypes</tspan><tspan x="122.5" dy="16">Sampling geometry for both eyes</tspan></text></g>
+<g transform="translate(800,50)"><title>SpectralModel · Object: Python / NumPy · Pigment response from linear RGB. Selectable spectral configuration</title><rect class="body" style="stroke:#8fcbb7" width="245" height="100" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">SpectralModel</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Object: Python / NumPy]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">Pigment response from linear RGB</tspan><tspan x="122.5" dy="16">Selectable spectral configuration</tspan></text></g>
+<g transform="translate(430,225)"><title>FlyEye · Facade object: Python · sample(panorama, mask?). Composes the eye implementation</title><rect class="body" style="stroke:#8fcbb7" width="245" height="105" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">FlyEye</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Facade object: Python]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">sample(panorama, mask?)</tspan><tspan x="122.5" dy="16">Composes the eye implementation</tspan></text></g>
+<g transform="translate(55,235)"><title>Panorama · Input: RGB array · Perspective or panoramic image. Converted to linear light</title><rect class="body" style="stroke:#8fcbb7" width="245" height="100" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">Panorama</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Input: RGB array]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">Perspective or panoramic image</tspan><tspan x="122.5" dy="16">Converted to linear light</tspan></text></g>
+<g transform="translate(800,235)"><title>FlyFrame / FlyLabels · Separate value objects: Python · Frame: N × 3 receptor activations. Labels: optional mask coverage</title><rect class="body" style="stroke:#8fcbb7" width="245" height="110" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="27" font-size="18"><tspan x="122.5" dy="0">FlyFrame / FlyLabels</tspan></text><text class="type" x="122.5" y="46" font-size="10.5">[Separate value objects: Python]</text><text class="description" x="122.5" y="68" font-size="12"><tspan x="122.5" dy="0">Frame: N × 3 receptor activations</tspan><tspan x="122.5" dy="16">Labels: optional mask coverage</tspan></text></g>
+<g transform="translate(430,365)"><title>SamplingMatrix · Cached sparse array: SciPy CSR · Angular pooling: W × linear RGB</title><rect class="body" style="stroke:#8fcbb7" width="245" height="70" rx="3"/><text class="title" style="fill:#8fcbb7" x="122.5" y="23" font-size="18"><tspan x="122.5" dy="0">SamplingMatrix</tspan></text><text class="type" x="122.5" y="42" font-size="10.5">[Cached sparse array: SciPy CSR]</text><text class="description" x="122.5" y="64" font-size="12"><tspan x="122.5" dy="0">Angular pooling: W × linear RGB</tspan></text></g>
+</svg>

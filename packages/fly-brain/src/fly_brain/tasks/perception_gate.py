@@ -1,5 +1,5 @@
-"""The endgame E5 offline gate (docs/issues/endgame/E5.md), on the standard perception metrics
-(ADR 0040). The values were set before any result and are not tuned afterwards."""
+"""The endgame E5 offline gate (docs/records/issues/endgame/E5.md), on the standard perception
+metrics (ADR 0040). The values were set before any result and are not tuned afterwards."""
 
 from typing import Any, cast
 

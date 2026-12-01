@@ -2,8 +2,8 @@
 
 - **Date:** 2026-10-26
 - **Decision record:** ADR 0022
-- **Design:** `docs/superpowers/specs/2026-10-25-m12-1-fast-parallel-generation-design.md`
-- **Plan:** `docs/superpowers/plans/2026-10-25-m12-1-fast-parallel-generation.md`
+- **Design:** `docs/records/plans/2026-10-25-m12-1-fast-parallel-generation-design.md`
+- **Plan:** `docs/records/plans/2026-10-25-m12-1-fast-parallel-generation.md`
 
 ## Benchmark
 

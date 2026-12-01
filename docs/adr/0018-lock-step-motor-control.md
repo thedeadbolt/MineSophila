@@ -22,7 +22,7 @@ The M7 actions fall short:
 - a step returns one frame after several ticks;
 - the world runs on between steps.
 
-The design is in `docs/superpowers/specs/2026-10-25-m11-animal-like-control-design.md`.
+The design is in `docs/records/plans/2026-10-25-m11-animal-like-control-design.md`.
 
 ## Decision
 

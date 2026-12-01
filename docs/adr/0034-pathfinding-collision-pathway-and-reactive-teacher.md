@@ -16,7 +16,7 @@ scenes (seed 778):
 | Blind walker | 5 | 0 | 1 | 4 |
 
 On the fly's own states, its turns agree with the teacher's only at chance (47–54%).
-Details are in `docs/science/fly-brain-slice10-live-results.md`.
+Details are in `docs/records/results/fly-brain-slice10-live-results.md`.
 
 Three causes:
 

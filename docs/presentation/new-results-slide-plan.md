@@ -1,8 +1,8 @@
 # New results: where they go in the deck
 
 **Written** 2026-12-01, after the merge to `main` (247cd22). Every number is in
-[the results record](../reports/2026-11-29-endgame-results.md); the slide-facing tables are in
-[reading the results](../reports/2026-11-30-reading-the-results.md).
+[the results record](../records/reports/2026-11-29-endgame-results.md); the slide-facing tables are in
+[reading the results](../explanation/reading-the-results.md).
 
 The deck is `deck/slides.md`; its charts read `deck/figure-data/benchmarks.json`.
 

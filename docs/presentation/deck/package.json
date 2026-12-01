@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "dev": "slidev slides.md",
-    "build": "slidev build slides.md"
+    "build": "slidev build slides.md",
+    "dev:algo": "slidev slides-algorithms.md",
+    "build:algo": "slidev build slides-algorithms.md --out dist/algorithms"
   },
   "devDependencies": {
     "@slidev/cli": "51.8.2",

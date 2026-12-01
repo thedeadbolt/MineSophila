@@ -246,7 +246,7 @@ def test_placement_validation() -> None:
 
 **Files:**
 - Modify: `packages/fly-vision/src/fly_vision/cli.py`, `packages/fly-vision/src/fly_vision/eye.py` (`placement` argument), `packages/fly-vision/src/fly_vision/placement.py` (two constants)
-- Modify: `packages/fly-vision/README.md`, `packages/fly-vision/docs/interface.md`, `packages/fly-vision/docs/assumptions.md`, `docs/adr/0020-image-placement.md` (D5 wording), `docs/architecture.md`, `tests/README.md`
+- Modify: `packages/fly-vision/README.md`, `packages/fly-vision/docs/interface.md`, `packages/fly-vision/docs/assumptions.md`, `docs/adr/0020-image-placement.md` (D5 wording), `docs/explanation/architecture.md`, `tests/README.md`
 - Test: `tests/fly-vision/test_cli.py`, `tests/fly-vision/test_eye.py`
 
 **Interfaces:**

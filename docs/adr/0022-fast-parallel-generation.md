@@ -9,7 +9,7 @@ M12-2 will generate motion clips: panorama frames at the still datasets' resolut
 per game tick, across all five levels. The M10 still datasets and any later ones share the
 same machinery. M12-1 makes that machinery faster on one machine and runs one generation
 job across several game instances. The design is in
-`docs/superpowers/specs/2026-10-25-m12-1-fast-parallel-generation-design.md`.
+`docs/records/plans/2026-10-25-m12-1-fast-parallel-generation-design.md`.
 
 The rule for every change: keep it only with a measured gain and with the quality bar met.
 The bar is masks identical, no half-loaded or stale frames, and RGB identical to a

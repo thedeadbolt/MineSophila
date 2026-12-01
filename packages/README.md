@@ -28,5 +28,5 @@ just check            # Python checks and tests, then the mod build
 Put production code inside each package and tests in [`tests/<package>/`](../tests/).
 Follow the [test guide](../tests/README.md) for configuration and fixture scope.
 
-See the [architecture](../docs/architecture.md) for how the packages fit together. See the [contributing guide](../docs/contributing.md)
+See the [architecture](../docs/explanation/architecture.md) for how the packages fit together. See the [contributing guide](../CONTRIBUTING.md)
 for the development workflow.

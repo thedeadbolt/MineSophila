@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Issue:** [endgame E1](../issues/endgame/E1.md)
+- **Issue:** [endgame E1](../records/issues/endgame/E1.md)
 
 ## Context
 
@@ -210,4 +210,3 @@ opsin's signal.
 
 **Consequence.** Receptor and eye-image caches must be regenerated with the fly lattice. They
 are, with E2's data. Earlier caches and results used fly-vision's random map.
-

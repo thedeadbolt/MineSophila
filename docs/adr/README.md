@@ -48,7 +48,7 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0040](0040-standard-perception-metrics.md) | One standard set of perception metrics | Accepted |
 
 **Numbering notes.**
-- **0041** is reserved for the final evaluation (endgame [E7](../issues/endgame/E7.md)).
+- **0041** is reserved for the final evaluation (endgame [E7](../records/issues/endgame/E7.md)).
 - ADRs 0028 and 0030–0034 were implemented while still marked Proposed. Their statuses were
   set on 2026-11-30: the central-complex work (0028, 0030–0032) and 0034's circuit layers are
   superseded by 0038, which steers with a rule navigator instead.

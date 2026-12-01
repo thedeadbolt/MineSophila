@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seeing like a fly · MineSophila · Computer Vision project report</title>
+<style>
+  @page { size: A4; margin: 11mm 12mm 10mm 12mm; }
+  :root {
+    --ink: #1d2321; --soft: #646d68; --rule: #d9d6cc; --tint: #f6f5f1;
+    --eye: #b7791f; --eye-bg: #fbf3e4;
+    --cnn: #2f6f8f; --cnn-bg: #e9f2f6;
+    --brain: #6b4c9a; --brain-bg: #f1ecf7;
+    --rust: #a0463a; --rust-bg: #f8ebe8;
+  }
+  * { box-sizing: border-box; }
+  html { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 7.9pt; line-height: 1.42; color: var(--ink); }
+  body { margin: 0; }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  h1, h2 { font-family: "Noto Serif", "DejaVu Serif", serif; margin: 0; font-weight: 700; }
+  p { margin: 0 0 3pt; text-align: justify; hyphens: auto; }
+  sub, sup { line-height: 0; font-size: 0.72em; }
+  .eq { font-family: "DejaVu Serif", serif; font-style: italic; white-space: nowrap; }
+
+  /* header */
+  .mast { border-bottom: 1.2pt solid var(--ink); padding-bottom: 4pt; margin-bottom: 6pt; display: table; width: 100%; }
+  .mast > div { display: table-cell; vertical-align: bottom; }
+  .kicker { font-size: 6.6pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); font-weight: 700; margin-bottom: 3pt; }
+  h1 { font-size: 22pt; line-height: 1.1; }
+  .subtitle { font-size: 9pt; color: var(--soft); margin-top: 2pt; }
+  .authors { text-align: right; font-size: 7.4pt; color: var(--soft); }
+  .authors b { color: var(--ink); }
+  .intro { font-size: 8.3pt; margin-bottom: 7pt; }
+  .intro .key { color: var(--soft); }
+
+  /* strip */
+  .strip { display: table; width: 100%; table-layout: fixed; margin-bottom: 8pt; }
+  .stage { display: table-cell; vertical-align: top; padding-right: 10pt; }
+  .stage:last-child { padding-right: 0; }
+  .stage img { width: 100%; height: 12mm; object-fit: cover; border-radius: 2pt; display: block; }
+  .stage .lbl { font-size: 6.6pt; margin-top: 2pt; line-height: 1.3; color: var(--soft); }
+  .stage .lbl b { display: block; color: var(--ink); font-size: 7pt; }
+
+  /* two columns with a divider */
+  .cols { display: table; width: 100%; table-layout: fixed; }
+  .col { display: table-cell; vertical-align: top; }
+  .col:first-child { padding-right: 9mm; }
+  .col + .col { padding-left: 9mm; border-left: 0.6pt solid var(--rule); }
+
+  .sec { margin-bottom: 9pt; }
+  h2 { font-size: 10.5pt; line-height: 1.2; margin-bottom: 4pt; }
+  h2 .n { font-family: "Noto Sans", sans-serif; display: inline-block; font-size: 6.8pt; color: #fff; background: var(--ink);
+          border-radius: 50%; width: 11pt; height: 11pt; line-height: 11pt; text-align: center; margin-right: 4pt; vertical-align: 1.5pt; }
+  .method { color: var(--soft); }
+  .tag { font-size: 6.2pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 3pt; }
+  .method .tag { color: var(--soft); }
+  .use .tag { color: var(--eye); }
+  .learn .use .tag { color: var(--cnn); }
+  .brain .use .tag { color: var(--brain); }
+
+  figure { margin: 0 0 4pt; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 6.5pt; color: var(--soft); margin-top: 2pt; line-height: 1.3; }
+  .duo { display: table; width: 100%; table-layout: fixed; margin-bottom: 4pt; }
+  .duo > * { display: table-cell; vertical-align: middle; }
+  .duo > * + * { padding-left: 6pt; }
+  .duo.top > * { vertical-align: top; }
+  .arrowcell { width: 10pt; text-align: center; color: var(--soft); font-size: 11pt; }
+  .figtext { display: table; width: 100%; table-layout: fixed; }
+  .figtext > * { display: table-cell; vertical-align: top; }
+  .figtext > figure { padding-right: 8pt; }
+
+  /* Nyquist feature */
+  .nyq { border-top: 1.2pt solid var(--rust); background: #fffcfa; padding: 7pt 0 2pt; margin-top: 2pt; }
+  .nyq h2 .n { background: var(--rust); }
+  .nyq .use .tag { color: var(--rust); }
+  .nyq .grid { display: table; width: 100%; table-layout: fixed; }
+  .nyq .grid > div { display: table-cell; vertical-align: top; }
+  .nyq .grid > div + div { padding-left: 9mm; }
+  .chips { display: table; width: 100%; table-layout: fixed; border-spacing: 3pt 0; margin: 0 -3pt 5pt; }
+  .chip { display: table-cell; background: var(--rust-bg); border-radius: 2pt; padding: 3pt 2pt; text-align: center; font-size: 6.5pt; color: var(--soft); line-height: 1.25; }
+  .chip b { display: block; font-family: "Noto Serif", serif; font-size: 11pt; color: var(--rust); }
+  ul.choices { margin: 2pt 0 0; padding-left: 9pt; }
+  ul.choices li { margin-bottom: 2.5pt; text-align: justify; hyphens: auto; }
+
+  /* diagrams */
+  .arch { display: table; width: 100%; table-layout: auto; border-spacing: 0; margin: 2pt 0 2pt; font-size: 6.5pt; line-height: 1.3; }
+  .arch > div { display: table-cell; vertical-align: middle; text-align: center; }
+  .arch .blk { border: 0.8pt solid var(--cnn); background: var(--cnn-bg); border-radius: 2pt; padding: 3pt 2pt; white-space: nowrap; }
+  .arch .blk b { display: block; color: var(--cnn); font-size: 6.8pt; }
+  .arch .in { border-color: var(--soft); background: var(--tint); }
+  .arch .in b { color: var(--ink); }
+  .arch .out { border-color: var(--eye); background: var(--eye-bg); }
+  .arch .out b { color: var(--eye); }
+  .arch .to { color: var(--soft); width: 7pt; }
+
+  table.loss { width: 100%; border-collapse: collapse; font-size: 7pt; margin: 1pt 0 4pt; }
+  table.loss th { text-align: left; font-weight: 700; color: var(--soft); font-size: 6.3pt; letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 0.8pt solid var(--ink); padding: 1.5pt 3pt; }
+  table.loss td { border-bottom: 0.5pt solid var(--rule); padding: 2pt 3pt; }
+  table.loss td:first-child { font-weight: 700; color: var(--cnn); }
+
+  .tiles { display: table; width: 100%; table-layout: fixed; border-spacing: 2pt 0; margin: 0 -2pt; }
+  .tile { display: table-cell; height: 17mm; border-radius: 1.5pt; }
+  .tile.tr { background-color: var(--cnn); } .tile.va { background-color: #8fb3c4; } .tile.te { background-color: var(--ink); }
+  .legend { font-size: 6.4pt; color: var(--soft); margin-top: 3pt; }
+  .legend i { display: inline-block; width: 7pt; height: 7pt; border-radius: 1pt; vertical-align: -1pt; margin: 0 2pt 0 6pt; }
+  .legend i:first-child { margin-left: 0; }
+
+  .pipes { font-size: 6.6pt; line-height: 1.3; margin: 2pt 0 5pt; }
+  .pipe { display: table; width: 100%; table-layout: auto; margin-bottom: 3pt; }
+  .pipe > div { display: table-cell; vertical-align: middle; text-align: center; }
+  .pipe .name { width: 17mm; text-align: left; font-weight: 700; color: var(--soft); font-size: 6.3pt; letter-spacing: 0.06em; text-transform: uppercase; }
+  .pipe .b { border-radius: 2pt; padding: 3pt 3pt; white-space: nowrap; }
+  .pipe .made { background: var(--eye-bg); border: 0.8pt solid var(--eye); }
+  .pipe .learned { background: var(--cnn-bg); border: 0.8pt solid var(--cnn); }
+  .pipe .rules { background: var(--tint); border: 0.8pt solid var(--soft); }
+  .pipe .act { font-weight: 700; }
+  .pipe .to { color: var(--soft); width: 8pt; }
+
+  .sal { display: table; width: 100%; table-layout: fixed; margin-bottom: 3pt; }
+  .sal figure { display: table-cell; padding-right: 3pt; }
+  .sal figure:last-child { padding-right: 0; }
+  .sal figcaption { text-align: center; }
+
+  .bars { margin-top: 4pt; font-size: 6.6pt; }
+  .bar { display: table; width: 100%; table-layout: fixed; margin-bottom: 2pt; }
+  .bar > * { display: table-cell; vertical-align: middle; }
+  .bar span { width: 17mm; font-weight: 700; color: var(--soft); font-size: 6.3pt; letter-spacing: 0.06em; text-transform: uppercase; }
+  .bar .track { }
+  .bar b { width: 30mm; padding-left: 4pt; font-weight: 400; color: var(--ink); }
+  .poolfig { display: table; width: 100%; table-layout: fixed; margin: 2pt 0 6pt; }
+  .poolfig > div { display: table-cell; vertical-align: middle; }
+  .pf-maps { width: 46%; }
+  .pf-maps > div { display: inline-block; width: 48%; margin-right: 2%; text-align: center; }
+  .pf-maps small { display: block; font-size: 6.2pt; color: var(--soft); margin-top: 1pt; }
+  table.fmap { border-collapse: separate; border-spacing: 1pt; width: 100%; }
+  table.fmap td { height: 7.5pt; background: var(--cnn-bg); border-radius: 0.5pt; }
+  table.fmap td.hot { background: var(--eye); }
+  .pf-out { padding-left: 8pt; }
+  .pf-row { font-size: 7pt; line-height: 1.3; padding: 2pt 4pt; border-radius: 2pt; margin-bottom: 2pt; }
+  .pf-row.bad { background: var(--tint); color: var(--soft); }
+  .pf-row.good { background: var(--cnn-bg); }
+  .pf-row b { margin-right: 3pt; }
+  .figtext .pipe .b { padding: 2pt 2pt; }
+  .figtext .bar span { width: 13mm; }
+  .figtext .bar b { width: auto; }
+  .pf-maps { display: table-cell; }
+  .pf-maps .pm { display: inline-block; vertical-align: top; }
+  .chain { white-space: nowrap; font-size: 6.8pt; margin: 2pt 0 1pt; }
+  .chain span { display: inline-block; }
+  .chain .f { background: var(--eye-bg); border: 0.8pt solid var(--eye); border-radius: 2pt; padding: 1.5pt 3pt; }
+  .chain .u { background: var(--brain-bg); border: 0.8pt solid var(--brain); border-radius: 2pt; padding: 1.5pt 3pt; }
+  .chain .n2 { background: var(--cnn-bg); border: 0.8pt solid var(--cnn); border-radius: 2pt; padding: 1.5pt 3pt; }
+  .chain .u2 { background: var(--tint); border: 0.8pt solid var(--soft); border-radius: 2pt; padding: 1.5pt 3pt; }
+  .chain .to { color: var(--soft); padding: 0 2pt; }
+  .chain.loop { margin: 0 0 5pt; }
+  .mini { font-size: 6.4pt; color: var(--soft); margin: 1pt 0 5pt; }
+  .figtext .bar span { width: 14mm; }
+  .figtext .bar b { width: 13mm; }
+  .p1 .sec { margin-bottom: 11pt; }
+  .p1 .col + .col .sec:first-child { margin-bottom: 26pt; }
+  .p1 .col:first-child .sec:first-child { margin-bottom: 20pt; }
+  .col .sec:last-child { margin-bottom: 0; }
+  .figtext p { text-align: left; hyphens: auto; }
+  .p1 .strip { margin-bottom: 11pt; }
+  .p1 .nyq { margin-top: 6pt; padding-top: 9pt; }
+  .swatches { display: table-cell; vertical-align: middle; }
+  .sw { display: table; width: 100%; margin-bottom: 4pt; font-size: 6.8pt; line-height: 1.25; }
+  .sw > * { display: table-cell; vertical-align: middle; }
+  .sw img, .sw i { width: 13mm; height: 7mm; border-radius: 1.5pt; display: block; }
+  .sw span { padding-left: 5pt; color: var(--soft); }
+  .matrix { white-space: nowrap; font-size: 6.8pt; margin: 1pt 0 5pt; }
+  .matrix span { display: inline-block; vertical-align: middle; }
+  .matrix .f { background: var(--eye-bg); border: 0.8pt solid var(--eye); border-radius: 2pt; padding: 2pt 4pt; }
+  .matrix .m { background: var(--tint); border: 0.8pt solid var(--soft); border-radius: 2pt; padding: 1pt 5pt; text-align: center; line-height: 1.15; }
+  .matrix small { font-size: 5.8pt; color: var(--soft); }
+  .matrix .to { color: var(--soft); padding: 0 3pt; }
+  .maskrow { display: table; width: 100%; table-layout: fixed; margin-bottom: 4pt; }
+  .maskrow > * { display: table-cell; vertical-align: top; padding-right: 6pt; }
+  .maskrow > figure { width: 25mm; }
+  .maskrow figcaption { text-align: center; }
+  .labelcard { background: var(--tint); border-radius: 2pt; padding: 4pt 5pt; font-size: 6.6pt; line-height: 1.45; color: var(--soft); }
+  .labelcard b { display: block; color: var(--ink); font-size: 6.8pt; margin-bottom: 1pt; }
+  .labelcard span { display: block; }
+  .pipe .note { font-size: 6.2pt; color: var(--soft); text-align: right; white-space: nowrap; }
+  .p2 { font-size: 8.25pt; }
+  .p2 .sec { margin-bottom: 15pt; }
+  .p2 .col:first-child .sec { margin-bottom: 14pt; }
+  .p2 .refs { margin-top: 14pt; }
+  .p2 .arch { font-size: 7pt; }
+  .p2 .arch .blk { padding: 4pt 3pt; }
+  .p2 .arch .blk b { font-size: 7.3pt; }
+  .p2 table.loss { font-size: 7.5pt; }
+  .p2 table.loss td { padding: 3.2pt 3pt; }
+  .p2 .pipes, .p2 .bars { font-size: 7pt; }
+  .p2 .bar i { height: 8pt !important; }
+  .refs { border-top: 0.6pt solid var(--rule); padding-top: 3pt; margin-top: 2pt; font-size: 6.2pt; color: var(--soft); line-height: 1.35; text-align: justify; }
+  .refs b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- ============================ PAGE 1 ============================ -->
+<section class="page p1">
+  <header class="mast">
+    <div>
+      <div class="kicker">Computer Vision · Project report · MineSophila</div>
+      <h1>Seeing like a fly</h1>
+      <div class="subtitle">A simulated fruit-fly eye looks for honey in Minecraft</div>
+    </div>
+    <div class="authors"><b>Rafael Correia · João Moutinho</b><br>Page 1 of 2 · from the game to the eye</div>
+  </header>
+
+  <p class="intro">A Minecraft mod builds an arena with one honey block. For each frame, a model must say whether the honey is in view
+  and in which direction. The model never sees the game image, only what a simulated fruit-fly eye would see. Page 1 follows the image
+  from the game into the eye; page 2 follows the eye’s signal to a decision. <span class="key">In each section, <b>Method</b> is the
+  idea from the course and <b>Our use</b> is how and why we applied it.</span></p>
+
+
+  <div class="cols">
+    <div class="col">
+      <div class="sec">
+        <h2><span class="n">1</span>One panorama from six views</h2>
+        <div class="duo">
+          <figure><img src="assets/cube.png" alt="Six cube faces"></figure>
+          <div class="arrowcell">→</div>
+          <figure><img src="assets/panorama-faces.png" alt="Panorama with face labels"></figure>
+        </div>
+        <figcaption style="margin:-1pt 0 5pt">The six faces (front, right, back, left, up, down) and where each lands in the panorama.</figcaption>
+        <p class="method"><span class="tag">Method</span>In the pinhole model a camera keeps only the rays through one point, so a point
+        at depth <span class="eq">z</span> lands at <span class="eq">x′ = f x / z</span>: far things look small. One flat image cannot cover
+        180°.</p>
+        <p class="use"><span class="tag">Our use</span>The game renders six 90° views, one per cube face, in the same tick. Each pixel of our
+        310° × 160° panorama is a direction, read from the face that direction passes through (0.125° per pixel). The honey mask uses
+        the nearest pixel, so a label is always honey or not honey, never a blend.</p>
+      </div>
+
+      <div class="sec">
+        <h2><span class="n">2</span>Undoing the gamma</h2>
+        <div class="figtext">
+          <figure style="width: 48%"><img src="assets/gamma.svg" alt="sRGB curve"></figure>
+          <div class="swatches">
+            <div class="sw"><img src="assets/checker.png" alt="" style="image-rendering: pixelated"><span>half black, half white pixels</span></div>
+            <div class="sw"><i style="background:#808080"></i><span>averaged as stored: <b style="color:var(--rust)">too dark</b></span></div>
+            <div class="sw"><i style="background:#bcbcbc"></i><span>averaged as light: <b style="color:var(--cnn)">matches</b></span></div>
+          </div>
+        </div>
+        <p class="method"><span class="tag">Method</span>A point operation changes each pixel using only its own value, like a negative or
+        contrast stretching.</p>
+        <p class="use"><span class="tag">Our use</span>Game images are gamma-encoded (sRGB) for screens, and mid-grey holds only 21% of full
+        light. A facet averages light, so we undo the encoding first. Otherwise every facet that mixes bright and dark pixels comes out too dark.</p>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="sec">
+        <h2><span class="n">4</span>From colour to receptor signals</h2>
+        <figure style="width:86%"><img src="assets/colour.svg" alt="Fly pigments and screen primaries"><figcaption>Screen red, green and blue (filled) and the fly pigments as we use them (lines). Dotted: the real UV pigments before the stretch.</figcaption></figure>
+        <div class="matrix"><span class="f">R G B</span><span class="to">→</span><span class="m">3 × 3 table<br><small>per facet type</small></span><span class="to">→</span><span class="f">R1–6 · R7 · R8</span></div>
+        <p class="method"><span class="tag">Method</span>A colour channel adds up light over all wavelengths, weighted by its sensitivity.
+        Our cones see colour; our rods see brightness.</p>
+        <p class="use"><span class="tag">Our use</span>We do the same sum with fly pigments (above). R1–6 ignores colour, like our rods; R7 and R8 carry colour. Minecraft has no ultraviolet, so we stretch the fly’s
+        300–600 nm pigment range onto 420–650 nm; the UV pigments then fall on visible light and still respond.</p>
+      </div>
+
+      <div class="sec">
+        <h2><span class="n">5</span>Labels from masks</h2>
+        <div class="maskrow">
+          <figure><img src="assets/mask-rgb.png" alt="" style="image-rendering: pixelated"><figcaption>RGB</figcaption></figure>
+          <figure><img src="assets/mask-visible.png" alt="" style="image-rendering: pixelated"><figcaption>visible mask</figcaption></figure>
+          <div class="labelcard"><b>Labels</b>
+            <span>in view: yes</span><span>visible: 88% of the block</span><span>size: ≥ 2.5°</span><span>direction: to its centre</span></div>
+        </div>
+        <p class="method"><span class="tag">Method</span>Segmentation splits an image into regions. A supervised model needs those regions as labels.</p>
+        <p class="use"><span class="tag">Our use</span>The game draws the regions for us: the whole block (amodal mask) and only its uncovered
+        pixels after depth testing (visible mask). Like YOLO, the model predicts a confidence, but with a
+        direction where YOLO has a box.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="nyq">
+    <h2><span class="n">3</span>Sampling and Nyquist: why the eye blurs before it samples</h2>
+    <div class="grid">
+      <div>
+        <figure><img src="assets/aliasing.svg" alt="Aliasing demo"><figcaption>Ticks: one facet every 5°. Without blur the eye reports stripes that are not there; with the 5° blur it reports grey.</figcaption></figure>
+        <figure style="margin-top:3pt"><img src="assets/facets.svg" alt="Facet acceptance Gaussians"><figcaption>Each facet’s blur (Δρ) is as wide as the gap between facets (Δφ): no blind gaps, little extra blur.</figcaption></figure>
+      </div>
+      <div>
+        <p class="method"><span class="tag">Method</span>Sampling every <span class="eq">x<sub>0</sub></span> repeats the spectrum every
+        <span class="eq">1/x<sub>0</sub></span>. Detail finer than the Nyquist limit, <span class="eq">f<sub>N</sub> = 1/(2x<sub>0</sub>)</span>,
+        overlaps its copies and returns as a false pattern (aliasing). The fix is to blur before sampling; a Gaussian does it without ringing.</p>
+        <p class="use"><span class="tag">Our use</span>Each facet is one sample, and facets sit 5° apart, so the eye cannot show a pattern finer than
+        10°. Each facet averages the pixels around its axis with a 5° Gaussian: we blur, then sample. The blur keeps 41% of the contrast
+        at the Nyquist limit and almost none beyond. Real fly eyes work the same way.</p>
+      </div>
+      <div>
+        <p style="margin-bottom:1pt"><b>Choices that follow</b></p>
+        <ul class="choices">
+          <li>The panorama is 40 times finer than the facet grid, so the eye, not the game image, sets the limit.</li>
+          <li>A honey block is 2.5° wide, half the facet spacing, at about 23 blocks. Below that it can slip between facets, so it does not count as in view.</li>
+          <li>The CNN reads the facets on a 2.5° grid, twice as dense, so no facet is lost.</li>
+          <li>The RGB baseline is box-filtered to 2.5° pixels, twice the eye’s limit. Training the same CNN on both shows what the eye loses.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ PAGE 2 ============================ -->
+<section class="page p2">
+  <header class="mast">
+    <div>
+      <div class="kicker">Computer Vision · Project report · MineSophila</div>
+      <h1 style="font-size:17pt">From the eye to a decision</h1>
+    </div>
+    <div class="authors"><b>Rafael Correia · João Moutinho</b><br>Page 2 of 2 · learn, test, explain</div>
+  </header>
+
+  <div class="cols">
+    <div class="col learn">
+      <div class="sec">
+        <h2><span class="n">6</span>A CNN that keeps position</h2>
+        <figure><img src="assets/cnn.svg" alt="CNN layers"><figcaption>Height: image size; width: number of filters. 3 × 3 stride-2 convolutions with ReLU, no pooling.</figcaption></figure>
+        <div class="poolfig">
+          <div class="pf-maps"><div class="pm"><table class="fmap"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="hot"></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><small>honey on the left</small></div><div class="pm"><table class="fmap"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class="hot"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><small>honey on the right</small></div></div>
+          <div class="pf-out">
+            <div class="pf-row bad"><b>Pooling</b> both give the same maximum, so <i>where</i> is lost</div>
+            <div class="pf-row good"><b>Flatten</b> cell 10 vs cell 15: the dense layer knows where</div>
+          </div>
+        </div>
+        <p class="method"><span class="tag">Method</span>A convolution slides small learned kernels over the image. Pooling shrinks the
+        map and makes the answer ignore small shifts.</p>
+        <p class="use"><span class="tag">Our use</span>Ignoring shifts helps to say <i>whether</i> honey is there but hurts saying
+        <i>where</i>. So we shrink with stride 2 and no pooling, and the dense layer sees the whole 4 × 8 map, where position means direction.</p>
+      </div>
+
+      <div class="sec">
+        <h2><span class="n">7</span>Training: losses, backpropagation, Adam</h2>
+        <table class="loss">
+          <tr><th>Output</th><th>Turned into</th><th>Loss</th></tr>
+          <tr><td>Honey seen?</td><td>probability (sigmoid)</td><td>cross-entropy</td></tr>
+          <tr><td>Direction</td><td>unit vector</td><td>angle error (cosine)</td></tr>
+          <tr><td>Distance</td><td>log distance</td><td>absolute error</td></tr>
+          <tr><td>Clearance</td><td>18 wall and drop rays</td><td>absolute error</td></tr>
+        </table>
+        <figure style="margin:2pt 0 4pt"><img src="assets/training.svg" alt="Forward and backward pass"></figure>
+        <p class="method"><span class="tag">Method</span>Backpropagation uses the chain rule to find how each weight should change. Two
+        classes need a sigmoid; softmax is for more.</p>
+        <p class="use"><span class="tag">Our use</span>Direction only counts when honey is in view. We train on mini-batches of 64 frames
+        with Adam, which gives each weight its own step size.</p>
+      </div>
+
+      <div class="sec brain">
+        <h2><span class="n">8</span>The fly’s wiring as a recurrent network</h2>
+        <p class="method"><span class="tag">Method</span>A recurrent network keeps a state from frame to frame and is trained by
+        backpropagation through time.</p>
+        <p class="use"><span class="tag">Our use</span>The weights are the fly’s synapse counts (MaleCNS connectome); each neuron drifts
+        towards the sum of its inputs, and activity carries over between frames. We learn one gain per pair of cell types, shared like a
+        CNN’s kernels, because the fly repeats one circuit behind every facet.</p>
+        <div class="figtext" style="margin-top:3pt">
+          <figure style="width: 60%"><img src="assets/columns.svg" alt="Repeated columns with shared gains"></figure>
+          <div>
+            <div class="mini" style="margin-top:4pt">Over time</div>
+            <div class="chain"><span class="f">frame t</span><span class="to">→</span><span class="u">4 updates</span><span class="to">→</span><span class="f">t+1</span></div>
+            <div class="mini" style="margin-top:7pt">Learned weights</div>
+            <div class="bars">
+              <div class="bar"><span>CNN</span><em><i style="display:block;height:7pt;border-radius:1pt;width:100%;background:var(--cnn)"></i></em></div>
+              <div class="bar"><span>MaleCNS</span><em><i style="display:block;height:7pt;border-radius:1pt;width:14.4%;background:var(--brain)"></i></em></div>
+            </div>
+            <div class="mini">325,751 vs 46,881</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col learn">
+      <div class="sec">
+        <h2><span class="n">9</span>Generalisation and overfitting</h2>
+        <div class="duo top">
+          <figure style="width:44%"><img src="assets/split.svg" alt="Frame split vs scene split"></figure>
+          <figure><img src="assets/learning.svg" alt="Learning curve"></figure>
+        </div>
+        <p class="method"><span class="tag">Method</span>A model must work on data it has not seen. Validation data is for choices; test
+        data is only for the final score.</p>
+        <p class="use"><span class="tag">Our use</span>Frames of one scene are near-copies, so we split whole scenes. The MaleCNS
+        threshold is set on validation and then frozen. We stop generating scenes when doubling the data would gain under a point (right).
+        We used no augmentation, dropout or early stopping, so the held-out scenes are our check against overfitting.</p>
+      </div>
+
+      <div class="sec">
+        <h2><span class="n">10</span>Explainability: where each model looks</h2>
+        <div class="sal">
+          <figure><img src="assets/saliency-eye.png" alt=""><figcaption>Eye input</figcaption></figure>
+          <figure><img src="assets/saliency-cnn.png" alt=""><figcaption>CNN: on the honey</figcaption></figure>
+          <figure><img src="assets/saliency-connectome.png" alt=""><figcaption>MaleCNS: on the floor</figcaption></figure>
+        </div>
+        <figure><img src="assets/floor.svg" alt="MaleCNS answers by floor colour"></figure>
+        <p class="method"><span class="tag">Method</span>A model can be right for the wrong reason. Saliency maps show which pixels a
+        decision depends on; Grad-CAM builds one from the last layer’s feature maps.</p>
+        <p class="use"><span class="tag">Our use</span>The CNN’s saliency sits on the honey; MaleCNS looks at the floor. Grouping frames by
+        floor colour with k-means shows why: MaleCNS says “honey” depending on the floor’s brightness, honey or not. It learned a shortcut.</p>
+      </div>
+
+      <div class="sec">
+        <h2><span class="n">11</span>Designed features or end-to-end learning</h2>
+        <div class="pipes">
+          <div class="pipe"><div class="name">Modular</div><div class="b made">eye<br>designed</div><div class="to">→</div><div class="b learned">CNN<br>learned</div><div class="to">→</div><div class="b rules">rules<br>written</div><div class="to">→</div><div class="act">move</div></div>
+          <div class="pipe"><div class="name">End-to-end</div><div class="b made">frames</div><div class="to">→</div><div class="b learned">CNN + GRU<br>learned from a teacher</div><div class="to">→</div><div class="act">move</div></div>
+        </div>
+        <figcaption style="margin:-2pt 0 4pt">Modular: parts built or trained separately, each easy to check. End-to-end: one gradient through everything.</figcaption>
+        <p class="method"><span class="tag">Method</span>Classic vision designs features by hand; deep learning learns everything from
+        pixels to answer, needing more data.</p>
+        <p class="use"><span class="tag">Our use</span>We use both: the eye is designed and never trained, the CNN learns its own features,
+        and a CNN + GRU learns movement straight from frames.</p>
+      </div>
+      <div class="refs"><b>References.</b> Szeliski, <i>Computer Vision: Algorithms and Applications</i>, 2022 · Simonyan et al.,
+      saliency maps, ICLR-W 2014 · Selvaraju et al., Grad-CAM, ICCV 2017 · Kingma &amp; Ba, Adam, ICLR 2015 · Land, visual acuity in
+      insects, <i>Annu. Rev. Entomol.</i> 1997 · MaleCNS v1.0 (Janelia FlyEM), CC BY 4.0 · course slides (Coimbra, Oliveira).</div>
+    </div>
+  </div>
+
+</section>
+
+</body>
+</html>

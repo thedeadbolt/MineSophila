@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 74" font-family="Noto Sans" font-size="6.6">
+<defs><marker id="c" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#6b746f"/></marker></defs>
+<rect x="9.5" y="4.0" width="5.0" height="52.1" rx="1" fill="#f6f5f1" stroke="#6b746f" stroke-width="0.8"/>
+<text x="12.0" y="66" text-anchor="middle" fill="#1d2321">64×128</text>
+<text x="12.0" y="73" text-anchor="middle" fill="#6b746f">3 ch</text>
+<line x1="25" y1="30" x2="31" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="40.4" y="15.5" width="9.1" height="29.0" rx="1" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="45.0" y="66" text-anchor="middle" fill="#1d2321">32×64</text>
+<text x="45.0" y="73" text-anchor="middle" fill="#6b746f">16 ch</text>
+<line x1="58" y1="30" x2="64" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="70.9" y="21.2" width="14.2" height="17.5" rx="1" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="78.0" y="66" text-anchor="middle" fill="#1d2321">16×32</text>
+<text x="78.0" y="73" text-anchor="middle" fill="#6b746f">32 ch</text>
+<line x1="91" y1="30" x2="97" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="99.0" y="24.1" width="24.5" height="11.8" rx="1" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="111.2" y="66" text-anchor="middle" fill="#1d2321">8×16</text>
+<text x="111.2" y="73" text-anchor="middle" fill="#6b746f">64 ch</text>
+<line x1="124.48" y1="30" x2="130.48000000000002" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="132.5" y="25.6" width="24.5" height="8.9" rx="1" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="144.7" y="66" text-anchor="middle" fill="#1d2321">4×8</text>
+<text x="144.7" y="73" text-anchor="middle" fill="#6b746f">64 ch</text>
+<line x1="157.96" y1="30" x2="163.96" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="165.96" y="8" width="5" height="44" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="168.46" y="66" text-anchor="middle" fill="#1d2321">2,048</text><text x="168.46" y="73" text-anchor="middle" fill="#6b746f">flat</text>
+<line x1="171.96" y1="30" x2="179.96" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="183.96" y="18" width="5" height="24" fill="#e9f2f6" stroke="#2f6f8f" stroke-width="0.8"/>
+<text x="186.46" y="66" text-anchor="middle" fill="#1d2321">128</text><text x="186.46" y="73" text-anchor="middle" fill="#6b746f">dense</text>
+<line x1="189.96" y1="30" x2="197.96" y2="30" stroke="#6b746f" stroke-width="0.8" marker-end="url(#c)"/>
+<rect x="201.96" y="9" width="40" height="9" rx="1.5" fill="#fbf3e4" stroke="#b7791f" stroke-width="0.7"/>
+<text x="221.96" y="15.5" text-anchor="middle" fill="#1d2321">seen</text>
+<rect x="201.96" y="20" width="40" height="9" rx="1.5" fill="#fbf3e4" stroke="#b7791f" stroke-width="0.7"/>
+<text x="221.96" y="26.5" text-anchor="middle" fill="#1d2321">direction</text>
+<rect x="201.96" y="31" width="40" height="9" rx="1.5" fill="#fbf3e4" stroke="#b7791f" stroke-width="0.7"/>
+<text x="221.96" y="37.5" text-anchor="middle" fill="#1d2321">distance</text>
+<rect x="201.96" y="42" width="40" height="9" rx="1.5" fill="#fbf3e4" stroke="#b7791f" stroke-width="0.7"/>
+<text x="221.96" y="48.5" text-anchor="middle" fill="#1d2321">clearance</text>
+</svg>

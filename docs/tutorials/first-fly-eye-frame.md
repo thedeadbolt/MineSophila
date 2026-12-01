@@ -1,102 +1,82 @@
-# Tutorial: see a scene through the fly's eye
+# See a scene through the fly's eye
 
-In this tutorial you set up the repository, run its checks, and turn a picture into what the
-fly's compound eye receives: 1,726 ommatidia, each with three photoreceptor signals (R1_6, R7,
-R8). This is the first step of every experiment in the project. It needs neither Minecraft
-nor the project's data drive, and takes a few minutes.
+Draw a simple panorama, then see how the eye turns its pixels into signals for the
+perception models. You need Python 3.13 or later and [uv](https://docs.astral.sh/uv/).
+You can do this exercise without Minecraft or the experiment datasets.
 
-You need [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/) (or run each
-`just` recipe's command from the [justfile](../../justfile)).
+## Draw a panorama
 
-## 1. Set up and check
-
-From the repository root:
+From the repository root, save its path and create a temporary working directory.
+The first `uv run` installs the eye package and its dependencies in the repository's
+Python environment.
 
 ```sh
-just setup            # install the Python workspace
-just test fly-vision  # the eye model's tests
+repo="$PWD"
+demo="$(mktemp -d)"
+cd "$demo"
 ```
 
-The tests end with a line such as `... passed`. If they fail, stop here: the rest depends on
-the eye model.
-
-## 2. Draw a scene
-
-The game's panoramic capture is a 310 × 160 equirectangular image: 360° around, 180° from
-straight down to straight up. Make one by hand: sky, grass, and an orange "honey" block just
-ahead and below the horizon, with a mask that marks the honey. Save this as `make_scene.py` in
-an empty folder outside the repository:
+Save the following as `make_scene.py` in that directory. The image has 310 columns
+and 160 rows, representing a field of view of 310° by 160°. The game projection
+spans from 70° below the horizon to 90° above it, so the horizon is at row 90.
+The mask marks the orange block just below it.
 
 ```python
-"""Draw a 310 x 160 panorama: sky, grass and one honey-coloured block, plus its mask."""
-
 import numpy as np
 from PIL import Image
 
 height, width = 160, 310
 image = np.zeros((height, width, 3), dtype=np.uint8)
-image[: height // 2] = (135, 180, 235)  # sky
-image[height // 2 :] = (90, 150, 60)  # grass
+image[:90] = (135, 180, 235)
+image[90:] = (90, 150, 60)
+
 mask = np.zeros((height, width), dtype=np.uint8)
-mask[70:95, 140:170] = 255  # the honey block
+mask[94:109, 140:170] = 255
 image[mask > 0] = (235, 160, 30)
+
 Image.fromarray(image).save("panorama.png")
 Image.fromarray(mask).save("mask.png")
 ```
 
-Run it in that folder with the repository's environment (replace the path):
-
 ```sh
-uv run --project /path/to/MineSophila python make_scene.py
+uv run --locked --project "$repo" --package fly-vision python make_scene.py
 ```
 
-You now have `panorama.png` and `mask.png`.
-
-## 3. Look through the eye
+## Convert the image
 
 ```sh
-uv run --project /path/to/MineSophila fly-vision convert \
+uv run --locked --project "$repo" --package fly-vision fly-vision convert \
     --image panorama.png --mask mask.png \
     --scene-id tutorial --frame-id frame-0001 --out out/ --plot
 ```
 
-`out/` now holds:
+Open `out/frame-0001.R8.png`. Each hexagon is one facet of the compound eye, with
+the two eyes plotted side by side. Look near the centre of each eye plot for the
+patch where the block is visible to both eyes. The three plots show the R1–6, R7
+and R8 receptor responses separately.
 
-- `frame-0001.fly.npz`: the eye's signals, `activations` of shape 1,726 × 3;
-- `frame-0001.labels.npz`: `honey_coverage`, how much of each ommatidium sees honey;
-- `frame-0001.R1_6.png`, `.R7.png`, `.R8.png`: one plot per receptor type.
+## Check the signals
 
-Open `frame-0001.R8.png`. Each hexagon is one ommatidium, the left and right eyes side by side.
-The sky is bright, the grass dark, and the honey block is a small patch near 0° azimuth, seen
-by both eyes where their fields overlap. That patch, about a hundred of the 1,726
-ommatidia, is all the fly gets to find the honey with.
-
-## 4. Count what the fly sees
+`out/frame-0001.fly.npz` holds the receptor responses. The separate
+`out/frame-0001.labels.npz` holds the weighted coverage of the marked block
+for each facet. Count the facets that sampled any of the marked area.
 
 ```sh
-uv run --project /path/to/MineSophila python -c "
+uv run --locked --project "$repo" --package fly-vision python - <<'PY'
 import numpy as np
-frame = np.load('out/frame-0001.fly.npz')
-labels = np.load('out/frame-0001.labels.npz')
-print(frame['activations'].shape)
-print(int((labels['honey_coverage'] > 0).sum()), 'ommatidia see some honey')
-"
+
+with np.load("out/frame-0001.fly.npz") as frame:
+    print(frame["activations"].shape)
+with np.load("out/frame-0001.labels.npz") as labels:
+    print(int(np.count_nonzero(labels["honey_coverage"] > 0)), "facets sampled the block")
+PY
 ```
 
-It prints `(1726, 3)` and `110 ommatidia see some honey`.
+The first line prints `(1726, 3)`, one row per facet and one column per receptor
+channel. With this image, the second line prints `74 facets sampled the block`. The
+perception models receive the receptor responses. The mask gives you a reference
+for interpreting the output.
 
-## What you did
-
-You made the input the perception models in this project see. In the experiments, the
-pictures come from Minecraft instead ([honey-factory](../../packages/honey-factory/README.md)),
-fly-brain samples every frame of every clip this way, and two perceptions (a CNN and the
-connectome's visual system) learn to say from these 1,726 × 3 values whether honey is in view
-and where.
-
-## Next
-
-- Generate a real dataset in the game: the
-  [honey-factory operator guide](../../packages/honey-factory/docs/operating.md).
-- How the eye works and why: [the *Drosophila* visual system](../science/fly-vision.md) and
-  [ADR 0019](../adr/0019-fly-vision-v0-eye-model.md).
-- Every `fly-vision convert` option: the [fly-vision README](../../packages/fly-vision/README.md).
+See the [code walkthrough](../explanation/code-walkthrough.md) to follow these signals
+into the two models. The [fly-vision usage guide](../../packages/fly-vision/README.md#usage)
+also shows how to convert a normal perspective photograph.

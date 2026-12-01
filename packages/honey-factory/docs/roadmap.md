@@ -57,7 +57,7 @@ this package.
 | M11 | Animal-like control: lock-step continuous commands, one frame per tick | M7, M9 | Exit gate passed; [findings](m11-animal-like-control.md), ADR 0018 |
 | M12-1 | Fast and parallel generation | M10, M11 | Exit gate passed; [findings](m12-1-fast-parallel-generation.md), ADR 0022 |
 | M12-2 | Motion clips generated through that control, and the first teacher | M12-1 | Built and used for every clip dataset the fly brain trained on; the 1,000-clip gate pilot over levels 1–5 was not run (level 5 last piloted in the third pilot); [findings](m12-2-motion-clips.md), ADR 0023 |
-| M13 | Level-6 active-search environment and teacher episodes | M11, M12 | Not built: the final evaluation runs live on the existing levels ([endgame](../../../docs/issues/endgame/README.md), ADR 0038) |
+| M13 | Level-6 active-search environment and teacher episodes | M11, M12 | Not built: the final evaluation runs live on the existing levels ([endgame](../../../docs/records/issues/endgame/README.md), ADR 0038) |
 | M14 | Live adapter for the fly brain | M13 | Covered outside this package: fly-brain's live loop (`fly_brain.live`) runs the brain through the control protocol, with DAgger and evaluation episodes on unseen scenes |
 
 ### M0 — Minecraft 26.3 rendering feasibility
@@ -384,7 +384,7 @@ Deliverables:
 
 Faster still datasets and control steps on one machine, and one generation job on several
 game instances, before M12-2 builds clips on the same machinery. Design:
-`docs/superpowers/specs/2026-10-25-m12-1-fast-parallel-generation-design.md`.
+`docs/records/plans/2026-10-25-m12-1-fast-parallel-generation-design.md`.
 
 Delivered:
 
@@ -400,7 +400,7 @@ Delivered:
 
 Short frame streams for training motion-sensitive vision offline, made by driving the
 player through M11's control, and the first teacher. Design:
-`docs/superpowers/specs/2026-10-25-m12-2-motion-clips-design.md`.
+`docs/records/plans/2026-10-25-m12-2-motion-clips-design.md`.
 
 Delivered:
 

@@ -44,4 +44,4 @@ Put a concise Markdown summary and two machine-readable tables in a stable, shar
 - **Visual examples:** one labeled frame shared by the three perception models, with RGB/receptor view, ground truth and each predicted score/bearing. For Act, provide paths to one success and one informative failure with matching traces, using the same scene where possible.
 - **Status:** enumerate missing cells and why. Keep the earlier static RGB/spatial benchmark and the seed-777 8/20 connectome run separate from these final comparisons.
 
-Use the repo’s [endgame plan](../issues/endgame/README.md), [offline gate](../issues/endgame/E5.md), [final evaluation protocol](../issues/endgame/E7.md), and [navigation design](../adr/0038-modular-navigation.md) as the starting point.
+Use the repo’s [endgame plan](../records/issues/endgame/README.md), [offline gate](../records/issues/endgame/E5.md), [final evaluation protocol](../records/issues/endgame/E7.md), and [navigation design](../adr/0038-modular-navigation.md) as the starting point.

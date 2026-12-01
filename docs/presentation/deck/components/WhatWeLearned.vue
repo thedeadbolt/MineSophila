@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Closing slide. Every number is in docs/reports/2026-11-29-endgame-results.md.
+// Closing slide. Every number is in docs/records/reports/2026-11-29-endgame-results.md.
 const points = [
   {
     head: 'Whole-brain training improved honey detection.',

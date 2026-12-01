@@ -1,0 +1,34 @@
+{
+ "run": "/mnt/fastvault/minesophila/runs/perception-benchmark/l1-eye-s0",
+ "cache": "/mnt/fastvault/minesophila/derived/hybrid-l1-all-eye-image-fly/receptors-eye-image.fly-brain.npz",
+ "clip_index": 21,
+ "row": 2463,
+ "scene": "s000030",
+ "distance_blocks": 7.880813121795654,
+ "true_bearing_deg": 1.1599344598433285,
+ "true_elevation_deg": 6.411223821891692,
+ "before": {
+  "seen_probability": 0.46490445733070374,
+  "bearing_deg": -117.28511810302734,
+  "elevation_deg": 73.6142349243164,
+  "direction": [
+   -0.12932133674621582,
+   -0.2507152259349823,
+   0.9593840837478638
+  ],
+  "seen_loss": 0.7659233626122574,
+  "direction_loss": 1.0264015143332628
+ },
+ "after": {
+  "seen_probability": 1.0,
+  "bearing_deg": 1.619855284690857,
+  "elevation_deg": 6.086533546447754,
+  "direction": [
+   0.9939655065536499,
+   0.028108691796660423,
+   0.10603035986423492
+  ],
+  "seen_loss": 1.0000000494736474e-07,
+  "direction_loss": 4.7893233585005746e-05
+ }
+}

@@ -1,7 +1,7 @@
 # M12-2 findings: motion clips and the first teacher
 
-Design: `docs/superpowers/specs/2026-10-25-m12-2-motion-clips-design.md`. Decisions:
-ADR 0023. Plan: `docs/superpowers/plans/2026-10-26-m12-2-motion-clips.md`.
+Design: `docs/records/plans/2026-10-25-m12-2-motion-clips-design.md`. Decisions:
+ADR 0023. Plan: `docs/records/plans/2026-10-26-m12-2-motion-clips.md`.
 
 ## First pilot (2026-10-26, level 1 only)
 

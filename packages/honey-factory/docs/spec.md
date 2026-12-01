@@ -438,7 +438,7 @@ Doubling both dimensions quadruples pixel count, not necessarily runtime. If the
 eye adapter supplies the same number of receptor signals at the same rate, capture
 resolution does not increase the network's per-step computation. Offline derived
 inputs can be cached; live capture/preprocessing still contributes to response time.
-See [eye-model sampling](../../../docs/architecture.md#eye-model-sampling) for the
+See [eye-model sampling](../../../docs/explanation/architecture.md#eye-model-sampling) for the
 separate downstream setting.
 
 At the proposed sizes, 100,000 uncompressed RGB8 + 8-bit-mask samples occupy about
@@ -1035,7 +1035,7 @@ new recorded controller version.
 ### Lock-step control (M11)
 
 Agreed 2026-10-25 ([ADR 0018](../../../docs/adr/0018-lock-step-motor-control.md), design in
-`docs/superpowers/specs/2026-10-25-m11-animal-like-control-design.md`):
+`docs/records/plans/2026-10-25-m11-animal-like-control-design.md`):
 
 - **The loop.** A control reset builds a platform scene and freezes the world. Each control
   step applies one motor command for exactly one game tick, captures that tick and freezes
