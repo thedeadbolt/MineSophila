@@ -1164,8 +1164,9 @@ No scenes were not run.
     about as often as when honey is in view (86–94%).
   - On the darkest floor (F0) it rarely says "honey" either way: 36% detection, 1% false
     alarms.
-- **The CNN discriminates on every floor except F2:**
-  - detection is above false alarms on 7 of the 8 floors;
+- **The CNN discriminates on every floor:**
+  - detection is above false alarms on all 8 floors (the margin is narrowest on F1: 62% against
+    52%);
   - its false alarms are high on some floors (52–64% on F1, F2 and F7), but they do not track
     brightness.
 - **With levels 1–3:** the connectome's shortcut appears on every level, and its direction
