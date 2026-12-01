@@ -17,7 +17,7 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 ## Order
 
 - [x] 1. **Slide 27 · Does better vision help the fly reach the honey?** — 4 levels × 5 policies, with the blind floor (live data)
-- [ ] 2. **Slide 22 · Is the fly-eye model nearsighted?** — all 4 levels, false alarms beside detection, 3D skill vs blind
+- [x] 2. **Slide 22 · Is the fly-eye model nearsighted?** — all 4 levels, false alarms beside detection, 3D skill vs blind
 - [ ] 3. **Slide 46 · Reaches by seed** (annex) — levels 2 and 4 and the blind floor
 - [ ] 4. **Slide 45 · Offline vision by level** (annex) — 3D angle and skill instead of azimuth; fix the footer
 - [ ] 5. **Slide 19 · One visibility score and one direction** — 3D angle is the direction metric; azimuth only in the notes
@@ -36,3 +36,4 @@ Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
 (one line per finished item: what changed, the ratings after, the commit)
 
 - **1 · Slide 27:** one panel, reach rate by level, with the blind floor and the oracle ceiling, Wilson whiskers, labels nudged apart; text tells the floor-to-ceiling story. The live data in `benchmarks.json` now comes from the runs. Ratings: story 6.5, accuracy 7.5, typography 7.
+- **2 · Slide 22:** retitled "How well does each model see the honey?". Left: detection vs false alarms per model and level, with a no-gap label on level 3's MaleCNS. Right: 3D skill vs the blind guess. Distance bands move to the annex (item 4). Ratings: story 7, accuracy 8, typography 7.

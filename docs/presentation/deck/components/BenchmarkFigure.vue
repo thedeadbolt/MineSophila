@@ -2,13 +2,13 @@
 const figures = {
   offline: {
     kicker: '04 · Process / offline benchmark',
-    title: 'Is the fly-eye model',
-    emphasis: 'nearsighted?',
+    title: 'How well does each model',
+    emphasis: 'see the honey?',
     image: 'offline-detection-distance.svg',
-    alt: 'Detection at 10–16 blocks on Level 1 is 100% for RGB CNN, 95.1% for fly-eye CNN and 41.9% for MaleCNS. On Level 3 detection falls with distance for both CNNs.',
-    context: 'All three models see the same test scenes and visibility labels within each level.',
-    finding: 'At 10–16 blocks on Level 1',
-    detail: 'The fly-eye CNN detected 95.1% of visible targets. MaleCNS detected 41.9% from the same receptor samples.',
+    alt: 'Left: detection and false alarms per model and level. RGB CNN 100/0, 87/28, 71/13, 82/27 percent; fly-eye CNN 99/0, 78/33, 69/26, 69/31; MaleCNS 65/19, 91/62, 47/48, 62/39. Right: 3D direction skill against a blind always-ahead guess. RGB CNN 0.94, 0.66, 0.66, 0.74; fly-eye CNN 0.92, 0.25, 0.52, 0.57; MaleCNS 0.48, -0.12, 0.17, 0.33.',
+    context: 'Held-out test scenes; within a level every model sees the same frames and labels. CNN cutoff 0.5; MaleCNS uses its validation-selected cutoff. Skill = 1 − median 3D error ÷ the blind guess’s error (0 = blind, 1 = perfect).',
+    finding: 'Seeing is the gap between ● and ○',
+    detail: 'Both CNNs keep a wide gap on every level. MaleCNS’s gap shrinks: on Level 2 it detects 91% but calls 62% of honey-free frames “honey”, with 3D direction no better than blind; on Level 3 the gap is gone.',
   },
   live: {
     kicker: '05 · Act / held-out navigation',

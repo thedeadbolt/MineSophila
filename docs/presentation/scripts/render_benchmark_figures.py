@@ -53,51 +53,101 @@ def percentage_axis(axis, direction):
         axis.spines[side].set_visible(False)
 
 
-def offline_chart(data):
-    fig, axes = plt.subplots(1, 2, sharey=True, figsize=(9.5, 3.65))
-    fig.subplots_adjust(left=0.085, right=0.979, top=0.765, bottom=0.22, wspace=0.12)
-    model_styles = [(RGB, "o"), (EYE, "D"), (BRAIN, "s")]
-    models = data["models"]
-    bands = data["distanceBands"]
-    legend_handles = []
-    for axis, level in zip(axes, ("1", "3"), strict=True):
-        results = data["levels"][level]
-        axis.set_title(f"Level {level}", loc="left", fontsize=13, weight="bold", pad=10)
-        axis.set_ylim(0, 110)
-        axis.set_xlim(-0.18, 2.18)
-        axis.set_yticks(range(0, 101, 25))
-        labels = [
-            f"{band}\nn={count:,}"
-            for band, count in zip(bands, results["inViewByBand"], strict=True)
-        ]
-        axis.set_xticks(range(len(bands)), labels)
-        percentage_axis(axis, "y")
-        for model, (colour, marker), row in zip(models, model_styles, results["rows"], strict=True):
-            assert model == row["model"]
-            (line,) = axis.plot(
-                range(len(bands)),
-                row["byDistance"],
-                label=model,
-                color=colour,
-                marker=marker,
-                linewidth=1.8,
-                markersize=6.4,
-                markerfacecolor=BACKGROUND if model == "RGB CNN" else colour,
-            )
-            if level == "1":
-                legend_handles.append(line)
-    axes[0].set_ylabel("In-view frames detected")
-    fig.supxlabel("Distance to honey (blocks)", y=0.04, fontsize=11, color=INK)
-    fig.legend(
-        handles=legend_handles,
-        loc="upper center",
-        bbox_to_anchor=(0.53, 0.995),
-        ncol=3,
-        labelcolor=INK,
-        fontsize=11,
-        frameon=False,
-        handlelength=1.6,
+def offline_chart(data, direction):
+    """Left: detection against false alarms (the gap is what the model really sees).
+    Right: 3D direction skill against the blind "always ahead" guess."""
+    fig, (left, right) = plt.subplots(
+        1, 2, figsize=(9.5, 3.65), gridspec_kw={"width_ratios": [1.45, 1]}
     )
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.83, bottom=0.17, wspace=0.28)
+    levels = sorted(data["levels"], key=int)
+    colours = {"RGB CNN": RGB, "Fly-eye CNN": EYE, "MaleCNS": BRAIN}
+    offsets = {"RGB CNN": -0.22, "Fly-eye CNN": 0.0, "MaleCNS": 0.22}
+    for x, level in enumerate(levels):
+        for row in data["levels"][level]["rows"]:
+            colour, at = colours[row["model"]], x + offsets[row["model"]]
+            left.vlines(
+                at, row["falseAlarms"], row["detection"], color=colour, linewidth=5, alpha=0.45
+            )
+            left.plot(at, row["detection"], "o", color=colour, markersize=7)
+            left.plot(
+                at,
+                row["falseAlarms"],
+                "o",
+                markerfacecolor=BACKGROUND,
+                markeredgecolor=colour,
+                markeredgewidth=1.6,
+                markersize=7,
+            )
+            if row["detection"] - row["falseAlarms"] < 3:
+                left.annotate(
+                    "no gap",
+                    (at, row["detection"]),
+                    (0, 11),
+                    textcoords="offset points",
+                    ha="center",
+                    color=colour,
+                    fontsize=9,
+                    weight="bold",
+                )
+    left.set_xticks(range(len(levels)), [f"Level {lv}" for lv in levels])
+    left.set_xlim(-0.5, len(levels) - 0.5)
+    left.set_ylim(-3, 104)
+    percentage_axis(left, "y")
+    left.set_title(
+        "Detection ●  vs  false alarms ○", loc="left", fontsize=12, weight="bold", pad=10
+    )
+    for x, level in enumerate(levels):
+        rows = direction[level]["rows"]
+        for row in rows:
+            right.plot(
+                x + offsets[row["model"]] * 0.6,
+                row["skill"],
+                "o",
+                color=colours[row["model"]],
+                markersize=7,
+            )
+    for model, colour in colours.items():
+        skills = [
+            next(r["skill"] for r in direction[lv]["rows"] if r["model"] == model) for lv in levels
+        ]
+        right.plot(
+            [x + offsets[model] * 0.6 for x in range(len(levels))],
+            skills,
+            color=colour,
+            linewidth=1.4,
+            alpha=0.8,
+        )
+        right.annotate(
+            model,
+            (len(levels) - 1 + offsets[model] * 0.6, skills[-1]),
+            (8, 0),
+            textcoords="offset points",
+            va="center",
+            color=colour,
+            fontsize=9.5,
+            weight="bold",
+        )
+    right.axhline(0, color=BLIND, linewidth=1.2, linestyle=(0, (4, 3)))
+    right.annotate(
+        "blind guess",
+        (len(levels) - 1, 0),
+        (8, -11),
+        textcoords="offset points",
+        color=BLIND,
+        fontsize=9,
+    )
+    right.set_xticks(range(len(levels)), [f"L{lv}" for lv in levels])
+    right.set_xlim(-0.4, len(levels) + 0.35)
+    right.set_ylim(-0.25, 1.05)
+    right.grid(axis="y", color="#344139", linewidth=0.65)
+    right.set_axisbelow(True)
+    right.tick_params(length=0, pad=6, labelsize=10)
+    for side in ("left", "bottom"):
+        right.spines[side].set_color("#63736a")
+    for side in ("right", "top"):
+        right.spines[side].set_visible(False)
+    right.set_title("3D direction skill vs blind", loc="left", fontsize=12, weight="bold", pad=36)
     return fig
 
 
@@ -204,7 +254,7 @@ def main():
         args.pdf_dir.mkdir(parents=True, exist_ok=True)
     data = json.loads((DECK / "figure-data/benchmarks.json").read_text())
     for name, figure in [
-        ("offline-detection-distance", offline_chart(data["offline"])),
+        ("offline-detection-distance", offline_chart(data["offline"], data["direction3d"])),
         ("live-navigation-results", live_chart(data["live"])),
         ("floor-diagnosis", floor_chart(data["floors"])),
     ]:

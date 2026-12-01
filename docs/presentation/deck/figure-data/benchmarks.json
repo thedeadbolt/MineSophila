@@ -23,24 +23,28 @@
             "detection": 99.9,
             "byDistance": [
               99.9,
-              100,
-              100
+              100.0,
+              100.0
             ],
             "falseAlarms": 0.0,
             "balanced": 100.0,
-            "azimuth": 0.8
+            "azimuth": 0.8,
+            "direction3d": 1.2,
+            "threshold": 0.5
           },
           {
             "model": "Fly-eye CNN",
             "detection": 98.9,
             "byDistance": [
               99.8,
-              100,
+              100.0,
               95.1
             ],
             "falseAlarms": 0.2,
             "balanced": 99.3,
-            "azimuth": 1.0
+            "azimuth": 1.0,
+            "direction3d": 1.6,
+            "threshold": 0.5
           },
           {
             "model": "MaleCNS",
@@ -52,11 +56,18 @@
             ],
             "falseAlarms": 18.9,
             "balanced": 72.9,
-            "azimuth": 7.3
+            "azimuth": 7.3,
+            "direction3d": 10.0,
+            "threshold": 0.885
           }
         ]
       },
       "2": {
+        "inViewByBand": [
+          4668,
+          2468,
+          1859
+        ],
         "rows": [
           {
             "model": "RGB CNN",
@@ -68,7 +79,9 @@
             ],
             "falseAlarms": 27.8,
             "balanced": 79.8,
-            "azimuth": 3.8
+            "azimuth": 3.8,
+            "direction3d": 5.0,
+            "threshold": 0.5
           },
           {
             "model": "Fly-eye CNN",
@@ -80,7 +93,23 @@
             ],
             "falseAlarms": 32.9,
             "balanced": 72.7,
-            "azimuth": 10.1
+            "azimuth": 10.1,
+            "direction3d": 11.2,
+            "threshold": 0.5
+          },
+          {
+            "model": "MaleCNS",
+            "detection": 91.0,
+            "byDistance": [
+              94.2,
+              89.3,
+              85.1
+            ],
+            "falseAlarms": 61.8,
+            "balanced": 64.6,
+            "azimuth": 13.8,
+            "direction3d": 16.7,
+            "threshold": 0.41
           }
         ]
       },
@@ -101,7 +130,9 @@
             ],
             "falseAlarms": 13.1,
             "balanced": 79.1,
-            "azimuth": 5.9
+            "azimuth": 5.9,
+            "direction3d": 8.2,
+            "threshold": 0.5
           },
           {
             "model": "Fly-eye CNN",
@@ -113,7 +144,9 @@
             ],
             "falseAlarms": 26.2,
             "balanced": 71.4,
-            "azimuth": 8.5
+            "azimuth": 8.5,
+            "direction3d": 11.7,
+            "threshold": 0.5
           },
           {
             "model": "MaleCNS",
@@ -125,11 +158,18 @@
             ],
             "falseAlarms": 48.0,
             "balanced": 49.8,
-            "azimuth": 12.5
+            "azimuth": 12.5,
+            "direction3d": 20.4,
+            "threshold": 0.95
           }
         ]
       },
       "4": {
+        "inViewByBand": [
+          4845,
+          1808,
+          1135
+        ],
         "rows": [
           {
             "model": "RGB CNN",
@@ -141,7 +181,9 @@
             ],
             "falseAlarms": 27.0,
             "balanced": 77.6,
-            "azimuth": 6.3
+            "azimuth": 6.3,
+            "direction3d": 8.5,
+            "threshold": 0.5
           },
           {
             "model": "Fly-eye CNN",
@@ -153,7 +195,23 @@
             ],
             "falseAlarms": 31.4,
             "balanced": 69.0,
-            "azimuth": 9.9
+            "azimuth": 9.9,
+            "direction3d": 14.0,
+            "threshold": 0.5
+          },
+          {
+            "model": "MaleCNS",
+            "detection": 61.6,
+            "byDistance": [
+              62.5,
+              64.9,
+              52.4
+            ],
+            "falseAlarms": 39.0,
+            "balanced": 61.3,
+            "azimuth": 15.0,
+            "direction3d": 21.8,
+            "threshold": 0.525
           }
         ]
       }
@@ -442,5 +500,87 @@
       "detection": 0,
       "falseAlarms": 0
     }
-  ]
+  ],
+  "direction3d": {
+    "1": {
+      "blind": 19.3,
+      "rows": [
+        {
+          "model": "RGB CNN",
+          "error3d": 1.2,
+          "skill": 0.94
+        },
+        {
+          "model": "Fly-eye CNN",
+          "error3d": 1.6,
+          "skill": 0.92
+        },
+        {
+          "model": "MaleCNS",
+          "error3d": 10.0,
+          "skill": 0.48
+        }
+      ]
+    },
+    "2": {
+      "blind": 15.0,
+      "rows": [
+        {
+          "model": "RGB CNN",
+          "error3d": 5.0,
+          "skill": 0.67
+        },
+        {
+          "model": "Fly-eye CNN",
+          "error3d": 11.2,
+          "skill": 0.25
+        },
+        {
+          "model": "MaleCNS",
+          "error3d": 16.7,
+          "skill": -0.11
+        }
+      ]
+    },
+    "3": {
+      "blind": 24.5,
+      "rows": [
+        {
+          "model": "RGB CNN",
+          "error3d": 8.2,
+          "skill": 0.67
+        },
+        {
+          "model": "Fly-eye CNN",
+          "error3d": 11.7,
+          "skill": 0.52
+        },
+        {
+          "model": "MaleCNS",
+          "error3d": 20.4,
+          "skill": 0.17
+        }
+      ]
+    },
+    "4": {
+      "blind": 32.4,
+      "rows": [
+        {
+          "model": "RGB CNN",
+          "error3d": 8.5,
+          "skill": 0.74
+        },
+        {
+          "model": "Fly-eye CNN",
+          "error3d": 14.0,
+          "skill": 0.57
+        },
+        {
+          "model": "MaleCNS",
+          "error3d": 21.8,
+          "skill": 0.33
+        }
+      ]
+    }
+  }
 }
