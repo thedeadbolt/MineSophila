@@ -1,0 +1,36 @@
+# Deck edits: checklist
+
+Worked one slide at a time, on `main` in `../MineSophila-merge`. The deck runs at
+http://localhost:3031.
+
+**Data:** `new-results.json` (`../scripts/build_new_results.py`). **Drafts:**
+`slides-draft.md`.
+
+**Done means:**
+- the slide renders;
+- its screenshot is checked;
+- story, scientific accuracy and typography are each re-rated;
+- one commit per slide.
+
+Ratings at the start: story 6, accuracy 7, typography 7. Target: 8.5 / 9 / 8.
+
+## Order
+
+- [ ] 1. **Slide 27 · Does better vision help the fly reach the honey?** — 4 levels × 5 policies, with the blind floor (live data)
+- [ ] 2. **Slide 22 · Is the fly-eye model nearsighted?** — all 4 levels, false alarms beside detection, 3D skill vs blind
+- [ ] 3. **Slide 46 · Reaches by seed** (annex) — levels 2 and 4 and the blind floor
+- [ ] 4. **Slide 45 · Offline vision by level** (annex) — 3D angle and skill instead of azimuth; fix the footer
+- [ ] 5. **Slide 19 · One visibility score and one direction** — 3D angle is the direction metric; azimuth only in the notes
+- [ ] 6. **Slide 20 · How we score the prediction** — the false-alarm line (honey-free-scene hallucinations)
+- [ ] 7. **Slide 23 · What can each benchmark model learn?** — the per-edge ablation result
+- [ ] 8. **Slide 25 · Four policies tested on the same scenes** — the blind floor as the fifth reference
+- [ ] 9. **New · Can the whole fly brain steer?** (after slide 27)
+- [ ] 10. **Slide 30 · Which inputs change the honey score?** — brightness shortcut (pre-model) and saliency (post-model)
+- [ ] 11. **Slide 31 · Two policies from the same starting pose** — the paired replay, level 1
+- [ ] 12. **New · What we learned** — the closing slide
+- [ ] 13. **Slide 44 · Four recordings of a run** (annex) — the four loops
+- [ ] 14. **Final pass** — re-rate the whole deck; a readability pass on the densest slides if time allows
+
+## Log
+
+(one line per finished item: what changed, the ratings after, the commit)
