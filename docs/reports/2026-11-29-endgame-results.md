@@ -1094,6 +1094,29 @@ balanced accuracy 87.2% (79.3%), wall error 0.15 blocks, drop error 0.51 blocks.
   - "Only undertrained" is ruled out for steering at this budget.
 - Its live runs show whether the better perception helps behaviour at all.
 
+## The full fly connectome, trained 2,000 steps (decision 21), level 1: live
+
+**Source:** `runs/live-final/l1-full-brain-long-s<seed>`, policy
+`end-to-end-full-connectome-long-level1.json`, E6/E7 protocol (turned 90°, at most 200 steps).
+No scenes were not run.
+
+| Level 1 live | Full brain, 400 steps | Full brain, 2,000 steps | Blind + rules (floor) |
+|---|---|---|---|
+| Seed 777 | 0/20 | 2/20 | — |
+| **Held out reached (1001–1003)** | **1/60 (2%)** | **5/60 (8%)** | 14/60 (23%) |
+| Left the arena (held out) | 38 (63%) | 16 (27%) | — |
+| Median episode length (steps) | 140.5 | 200 (most time out) | — |
+
+**Reading:**
+- Longer training helps behaviour a little, but the full brain still does not navigate.
+  - It reaches 5 of 60, below the blind floor.
+  - It leaves the arena much less often: 27% against 63%, in line with its better clearance
+    readout.
+  - Most episodes now time out: the fly stays in the arena but does not steer to the honey.
+- **Perception is no longer the problem** (84.5% balanced accuracy offline). The
+  descending-neuron steering output, still no better than a constant command, is the
+  bottleneck.
+
 ## Rulings made along the way
 
 All are in `docs/science/fly-brain-decision-log.md` (2026-11-28 "Endgame E2 rulings" and

@@ -57,20 +57,27 @@ and "The full fly connectome steering the fly".
   the CNN (99% / 0.2%).
 - Live it changes nothing: the same 38 of 60 held-out episodes reached.
 
-**Table 4: can the whole fly brain steer, not just see?** (level 1, 400 training steps)
+**Table 4: can the whole fly brain steer, not just see?** (level 1)
 
-| | Full brain (vision + central complex + descending neurons) |
-|---|---|
-| Honey perception, balanced accuracy | 73.3% (E4's frozen vision) |
-| Walls and drops ahead, from its own circuits (AUC) | 0.997 |
-| Steering error vs a constant command | 3.59 vs 3.59 (no better) |
-| Live, held-out episodes reached | **2%** (1/60); blind floor 23% |
-| Live, walked out of the arena | 63% |
+| | Full brain, 400 steps | Full brain, 2,000 steps |
+|---|---|---|
+| Honey perception, balanced accuracy | 73.3% | **84.5%** (best connectome result) |
+| Honey false alarms | 35.1% | **4.3%** |
+| Walls and drops ahead, from its own circuits (AUC) | 0.997 | 0.998 |
+| Steering error vs a constant command | 3.59 vs 3.59 (no better) | 3.77 vs 3.59 (no better) |
+| Live, held-out episodes reached | **2%** (1/60) | **8%** (5/60) |
+| Live, walked out of the arena | 63% | 27% |
 
-- It sees, and it senses walls, but it never learned to turn that into steering.
-- That is why the main experiment uses the connectome as the eyes with a fixed controller.
-- A 2,000-step retrain (decision 21) runs tonight to test "only undertrained"; its row is
-  added here when it finishes.
+Blind floor, live: 23%. Main connectome + rules: 63%.
+
+- The full brain uses E4's visual circuit, frozen, plus the central complex and descending
+  neurons.
+- **It sees.** With longer training, its perception becomes the best of any connectome model,
+  with the same frozen vision as E4. The information is in the fly's visual system; reading it
+  out was the limit.
+- **It does not steer.** The descending-neuron output never beats a constant command, even
+  at 5× the training, so the fly stays in the arena but wanders.
+- This is why the main experiment uses the connectome as the eyes with a fixed controller.
 
 ## 2. What the perception metrics mean
 
