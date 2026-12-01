@@ -979,13 +979,15 @@ routeAlias: live-navigation-benchmark
 <!--
 The held-out runs use seeds 1001–1003, the same scene and starting pose for
 each policy, and a 200-tick budget. A reach requires visible honey and the eye
-within 1.5 blocks of the nearest point on the honey block. All four policies
-could run 60 Level 1 scenes and 56 Level 3 scenes. Level 3 resets failed in
-the same four scenes for every policy, and leaving the arena counts as a miss.
-Only the two learned modular policies share the CNN clearance estimates and
-the rule navigator. The oracle gives the navigator simulator labels. The
+within 1.5 blocks of the nearest point on the honey block. Scoring is paired: a scene
+that failed setup for any of the five policies is dropped for all, leaving 60, 41, 56
+and 54 scenes on Levels 1–4 (Level 2 lost 19). Leaving the arena counts as a miss.
+The fly-eye CNN, MaleCNS and blind policies share the CNN clearance estimates and the
+rule navigator; the blind floor gets no honey information, so it shows what the
+controller finds by wandering. The oracle gives the navigator simulator labels. The
 CNN + GRU is a separate policy. The bars are per-policy 95% Wilson intervals,
-not intervals for paired differences. Source: E7 and P3 in the results record.
+not intervals for paired differences. Source: E7, P3 and decision 16 (the floor) in the
+results record; data rebuilt from the runs by scripts/build_new_results.py.
 -->
 
 ---

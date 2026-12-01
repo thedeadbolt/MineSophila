@@ -2,19 +2,20 @@
   <main class="eye-encoding-slide navigation-lineup">
     <header class="eye-encoding-heading">
       <span class="section-kicker">05 · Act / live navigation</span>
-      <h2>Four policies tested on <em>the same scenes</em></h2>
+      <h2>Five policies tested on <em>the same scenes</em></h2>
     </header>
 
     <section class="navigation-experiment">
       <div class="navigation-policies">
-        <div class="modular-path" aria-label="Three perception sources each feed the same rule navigator">
+        <div class="modular-path" aria-label="Four perception sources each feed the same rule navigator">
           <div class="navigation-sources">
             <header>Perception</header>
             <div class="oracle-source"><strong>Oracle</strong><span>Simulator ground truth</span></div>
             <div class="cnn-source"><strong>Fly-eye CNN</strong><span>Honey and clearance from the CNN</span></div>
             <div class="connectome-source"><strong>MaleCNS vision</strong><span>Honey from MaleCNS, clearance from the CNN</span></div>
+            <div class="blind-source"><strong>Blind · the floor</strong><span>No honey information, clearance from the CNN</span></div>
           </div>
-          <div class="policy-join" aria-hidden="true"><i></i><i></i><i></i><span>→</span></div>
+          <div class="policy-join" aria-hidden="true"><i></i><i></i><i></i><i></i><span>→</span></div>
           <div class="navigator">
             <header>Control</header>
             <div>
@@ -46,7 +47,7 @@
       </figure>
     </section>
 
-    <footer class="navigation-note"><b>Matched tests</b><span>Within each level, give all four policies the same scenes, starting poses, tick limit and reach criterion.</span></footer>
+    <footer class="navigation-note"><b>Matched tests</b><span>Within each level, give all five policies the same scenes, starting poses, tick limit and reach criterion.</span></footer>
   </main>
 </template>
 
@@ -59,6 +60,7 @@
 .modular-path header { color: #aeafa6; font-size: .74rem; font-weight: 650; }
 .navigation-sources > div { display: flex; flex-direction: column; justify-content: center; padding: .43rem .68rem; border-left: 2px solid var(--series); background: #161a16; }
 .oracle-source { --series: #a9d9e9; }
+.blind-source { --series: #9aa59c; }
 .cnn-source { --series: #ffc44c; }
 .connectome-source { --series: #d3b7ff; }
 .navigation-sources strong { color: var(--series); font-size: 1rem; }
@@ -68,11 +70,12 @@
 .navigator small { padding-top: .35rem; border-top: 1px solid #55492d; color: #efc56a; font-size: .68rem; }
 
 .policy-join { position: relative; margin-top: 1.55rem; color: #efc56a; }
-.policy-join::before { position: absolute; left: 42%; top: 16.67%; bottom: 16.67%; border-left: 1px solid #837247; content: ''; }
+.policy-join::before { position: absolute; left: 42%; top: 12.5%; bottom: 12.5%; border-left: 1px solid #837247; content: ''; }
 .policy-join i { position: absolute; left: 0; width: 42%; border-top: 1px solid #837247; }
-.policy-join i:nth-child(1) { top: 16.67%; }
-.policy-join i:nth-child(2) { top: 50%; }
-.policy-join i:nth-child(3) { top: 83.33%; }
+.policy-join i:nth-child(1) { top: 12.5%; }
+.policy-join i:nth-child(2) { top: 37.5%; }
+.policy-join i:nth-child(3) { top: 62.5%; }
+.policy-join i:nth-child(4) { top: 87.5%; }
 .policy-join span { position: absolute; left: 41%; top: 50%; transform: translateY(-53%); font-size: 1.35rem; }
 
 .direct-policy { display: flex; align-items: center; gap: .65rem; padding: .6rem .68rem; border: 1px solid #3d4738; border-left: 2px solid #b7dbae; background: #151b15; }
