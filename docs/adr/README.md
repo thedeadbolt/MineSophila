@@ -34,6 +34,7 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0026](0026-jax-first-learning-backend.md) | JAX as the first learning backend | Accepted |
 | [0027](0027-signed-resting-potential-connectome-dynamics.md) | Signed, resting-potential connectome dynamics | Accepted |
 | [0028](0028-thresholded-release-and-fitted-compass-integrator.md) | Thresholded release per cell type and a fitted compass integrator | Superseded by 0038 |
+| [0029](0029-viewer-workspaces.md) | Viewer workspaces for the eye and the brain | Accepted |
 | [0030](0030-fan-shaped-body-goal-memory.md) | Fan-shaped-body goal memory with a learned egocentric vector input | Superseded by 0038 |
 | [0031](0031-whole-connectome-weights-and-two-ended-headings.md) | Whole-connectome input fractions and two-ended heading angles | Superseded by 0038 |
 | [0032](0032-synaptic-goal-store-in-the-fan-shaped-body.md) | A synaptic goal store in the fan-shaped body | Superseded by 0038 |
@@ -47,8 +48,6 @@ Preserve accepted decisions. To change one, write a new ADR that supersedes it.
 | [0040](0040-standard-perception-metrics.md) | One standard set of perception metrics | Accepted |
 
 **Numbering notes.**
-- **0029** (viewer workspaces for the eye and the brain) is accepted on the visualizer branch
-  (PR #31) and is not on this branch yet; ADR 0033 refers to it.
 - **0041** is reserved for the final evaluation (endgame [E7](../issues/endgame/E7.md)).
 - ADRs 0028 and 0030–0034 were implemented while still marked Proposed. Their statuses were
   set on 2026-11-30: the central-complex work (0028, 0030–0032) and 0034's circuit layers are
